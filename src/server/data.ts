@@ -24,6 +24,7 @@ import type {
   ImportKontext,
   ImportProtokoll,
   IsoDate,
+  KiStatus,
   MailModus,
   MailVorschauSeite,
   MangelAnsicht,
@@ -46,6 +47,7 @@ import { holeSystemRepository } from './erinnerungen/system';
 import { mailModus as mailModusIntern } from './mail/index';
 import * as etiketten from './dienste-etiketten';
 import * as importDienste from './dienste-import';
+import * as kiDienste from './dienste-ki';
 import * as maengel from './dienste-maengel';
 import * as mitarbeiter from './dienste-mitarbeiter';
 import * as verwaltung from './dienste-verwaltung';
@@ -321,7 +323,7 @@ export async function holeAbmeldeSeite(token: string): Promise<AbmeldeSeite | nu
 /** geraet.importieren (sonst notFound()). */
 export async function holeImportKontext(): Promise<ImportKontext> {
   const sitzung = await erfordereSitzung('geraet.importieren');
-  return importDienste.holeImportKontext(sitzung, await holeRepository(sitzung), betriebsmodusIntern() === 'demo');
+  return importDienste.holeImportKontext(sitzung, await holeRepository(sitzung), betriebsmodusIntern() === 'demo', heuteIntern());
 }
 
 /** geraet.importieren (sonst notFound()). ADM alle der Organisation, VER nur eigene; neueste zuerst. */
@@ -335,4 +337,12 @@ export async function holeImportProtokoll(id: Id): Promise<ImportProtokoll | nul
   const sitzung = await erfordereSitzung();
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;
   return importDienste.holeImportProtokoll(sitzung, await holeRepository(sitzung), id);
+}
+
+// ---------- KI-Import (I4b, §15.7, BE-39) ----------
+
+/** null, wenn kiModus() === null. Sonst Status der Organisation (ADM und VER; andere Rollen null). Ohne Sitzung: redirect('/login'). */
+export async function holeKiStatus(): Promise<KiStatus | null> {
+  const sitzung = await erfordereSitzung();
+  return kiDienste.holeKiStatus(sitzung, await holeRepository(sitzung), heuteIntern());
 }

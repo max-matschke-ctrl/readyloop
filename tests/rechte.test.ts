@@ -20,7 +20,7 @@ import {
   type Rolle,
 } from '@/domain/types';
 
-// requirements.md §6 (Rollenebene, Stand I4a) – vollständige Matrix Aktion × Rolle
+// requirements.md §6 (Rollenebene, Stand I4b) – vollständige Matrix Aktion × Rolle
 const MATRIX: Record<Aktion, Record<Rolle, boolean>> = {
   'geraet.lesen':        { admin: true,  sifa: true,  verantwortlicher: true,  pruefer: true,  mitarbeiter: false },
   'geraet.anlegen':      { admin: true,  sifa: false, verantwortlicher: true,  pruefer: false, mitarbeiter: false },
@@ -51,6 +51,7 @@ const MATRIX: Record<Aktion, Record<Rolle, boolean>> = {
   'mail.vorschau':          { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false },
   'benachrichtigung.eigene':{ admin: true, sifa: true,  verantwortlicher: true,  pruefer: true,  mitarbeiter: true },
   'geraet.importieren':     { admin: true, sifa: false, verantwortlicher: true,  pruefer: false, mitarbeiter: false },
+  'ki.einstellen':          { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4b
 };
 
 describe('can', () => {

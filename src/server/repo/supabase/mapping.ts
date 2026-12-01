@@ -14,6 +14,7 @@ import type {
   GbuDokument,
   Geraet,
   GeraetImport,
+  KiEinstellung,
   GeraetPruefart,
   GeraetToken,
   KatalogEintrag,
@@ -943,10 +944,12 @@ export interface GeraetImportZeile {
   erstellt_von: string;
   erstellt_von_name: string;
   erstellt_am: string;
+  ki_modell?: string | null; // I4b; ältere Lesezugriffe ohne Spalte → null
 }
 
 export const SPALTEN_I4A = {
-  geraetImport: 'id, organisation_id, quelle, dateiname, datei_typ, datei_groesse, datei_sha256, zeilen_gesamt, angelegt, erstellt_von, erstellt_von_name, erstellt_am',
+  geraetImport:
+    'id, organisation_id, quelle, dateiname, datei_typ, datei_groesse, datei_sha256, zeilen_gesamt, angelegt, erstellt_von, erstellt_von_name, erstellt_am, ki_modell',
 } as const;
 
 export const zuGeraetImport = (z: GeraetImportZeile): GeraetImport => ({
@@ -962,7 +965,7 @@ export const zuGeraetImport = (z: GeraetImportZeile): GeraetImport => ({
   erstelltVon: z.erstellt_von,
   erstelltVonName: z.erstellt_von_name,
   erstelltAm: isoZeit(z.erstellt_am),
-  kiModell: null, // I4a: keine Spalte (I4b: ki_modell)
+  kiModell: z.ki_modell ?? null, // I4b
 });
 export const vonGeraetImport = (i: GeraetImport): GeraetImportZeile => ({
   id: i.id,
@@ -977,6 +980,7 @@ export const vonGeraetImport = (i: GeraetImport): GeraetImportZeile => ({
   erstellt_von: i.erstelltVon,
   erstellt_von_name: i.erstelltVonName,
   erstellt_am: i.erstelltAm,
+  ki_modell: i.kiModell,
 });
 
 /** p_import der RPC geraete_importieren. erstellt_von/_name/_am und angelegt setzt die Datenbank (Trigger, Anzahl). */
@@ -989,6 +993,7 @@ export const vonImportKopf = (i: Omit<GeraetImport, 'erstelltVonName' | 'erstell
   datei_groesse: i.dateiGroesse,
   datei_sha256: i.dateiSha256,
   zeilen_gesamt: i.zeilenGesamt,
+  ...(i.kiModell !== null ? { ki_modell: i.kiModell } : {}), // I4b: nur bei KI-Quelle (Check in der Datenbank)
 });
 
 /** p_geraete[i] der RPC geraete_importieren (snake_case wie geraet_anlegen). Bewusst ohne Frist-Felder (F-55). */
@@ -1031,6 +1036,59 @@ export function importFehlerText(code: string | undefined, nachricht: string | u
   const grund = code === '23505' ? 'Inventarnummer ist bereits vergeben.' : pgFehlerText(code, m[2]);
   return `Zeile ${m[1]}: ${grund}`;
 }
+
+// ---------- I4b (BE-41) ----------
+
+export interface KiEinstellungZeile {
+  organisation_id: string;
+  aktiv: boolean;
+  zustimmung_version: number | null;
+  modell: string | null;
+  geaendert_von: string | null;
+  geaendert_von_name: string | null;
+  geaendert_am: string | null;
+}
+
+export const SPALTEN_I4B = {
+  kiEinstellung: 'organisation_id, aktiv, zustimmung_version, modell, geaendert_von, geaendert_von_name, geaendert_am',
+} as const;
+
+/** Fehlende Zeile → aus (F-58). */
+export const kiEinstellungStandard = (organisationId: string): KiEinstellung => ({
+  organisationId,
+  aktiv: false,
+  zustimmungVersion: null,
+  modell: null,
+  geaendertVon: null,
+  geaendertVonName: null,
+  geaendertAm: null,
+});
+
+export const zuKiEinstellung = (z: KiEinstellungZeile): KiEinstellung => ({
+  organisationId: z.organisation_id,
+  aktiv: z.aktiv === true,
+  zustimmungVersion: z.zustimmung_version === null || z.zustimmung_version === undefined ? null : Number(z.zustimmung_version),
+  modell: z.modell ?? null,
+  geaendertVon: z.geaendert_von ?? null,
+  geaendertVonName: z.geaendert_von_name ?? null,
+  geaendertAm: z.geaendert_am ? isoZeit(z.geaendert_am) : null,
+});
+export const vonKiEinstellung = (e: KiEinstellung): KiEinstellungZeile => ({
+  organisation_id: e.organisationId,
+  aktiv: e.aktiv,
+  zustimmung_version: e.zustimmungVersion,
+  modell: e.modell,
+  geaendert_von: e.geaendertVon,
+  geaendert_von_name: e.geaendertVonName,
+  geaendert_am: e.geaendertAm,
+});
+
+/** Antwort von ki_aufruf_reservieren: uuid oder null (Limit). */
+export const zuKiAufrufId = (daten: unknown): string | null => (typeof daten === 'string' && daten !== '' ? daten : null);
+
+/** Antwort von ki_bekannte_namen: text[]; Leerwerte verworfen. */
+export const zuBekannteNamen = (daten: unknown): string[] =>
+  Array.isArray(daten) ? daten.filter((n): n is string => typeof n === 'string' && n.trim() !== '').map((n) => n.trim()) : [];
 
 // ---------- Fehler ----------
 

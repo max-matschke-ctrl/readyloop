@@ -23,6 +23,8 @@ import type {
   IsoDate,
   IsoDateTime,
   KatalogEintrag,
+  KiEinstellung,
+  KiQuelle,
   LaufAusloeser,
   LaufStatus,
   MailFehlerCode,
@@ -255,4 +257,27 @@ export interface Repository {
   listeImporte(organisationId: Id, nurVon: Id | null): Promise<GeraetImport[]>;
   holeImport(id: Id): Promise<GeraetImport | null>;
   listeGeraeteVonImport(importId: Id): Promise<Geraet[]>;
+
+  // I4b (§15.6, F-58, F-61, F-63)
+  /** Fehlt die Zeile → aktiv false, alles andere null. Supabase: Tabelle ki_einstellung (SELECT ADM/VER). */
+  holeKiEinstellung(organisationId: Id): Promise<KiEinstellung>;
+  /** Upsert; stempelt geaendert_* und schreibt ki_import_eingestellt (Supabase: Trigger mit auth.uid(), `akteur` ignoriert;
+   *  Demo: aus `akteur`). Nur ADM (RLS). */
+  speichereKiEinstellung(
+    organisationId: Id,
+    aktiv: boolean,
+    zustimmungVersion: number | null,
+    modell: string | null,
+    akteur?: { id: Id; name: string },
+  ): Promise<KiEinstellung>;
+  /** Atomar (Limit KI_MAX_AUFRUFE_TAG je Organisation und Tag Europe/Berlin); null = Limit erreicht oder KI nicht aktiv.
+   *  Supabase: RPC ki_aufruf_reservieren (heute = app.heute() in der Datenbank; der Parameter dient der Demo). */
+  kiAufrufReservieren(organisationId: Id, quelle: KiQuelle, modell: string, heute: IsoDate): Promise<Id | null>;
+  /** Nur Zeilen im Status 'reserviert' der eigenen Organisation. Supabase: RPC ki_aufruf_abschliessen. */
+  kiAufrufAbschliessen(id: Id, status: 'ok' | 'fehler', tokenEin: number | null, tokenAus: number | null): Promise<void>;
+  /** Supabase: RPC ki_aufrufe_heute. */
+  kiAufrufeHeute(organisationId: Id, heute: IsoDate): Promise<number>;
+  /** F-61 (b): Anzeigenamen aller Mitgliedschaften (auch inaktive) + Prüfernamen aus Nachweisen. Verlässt den Server nie.
+   *  Supabase: RPC ki_bekannte_namen (nur ADM/VER). */
+  bekannteNamen(organisationId: Id): Promise<string[]>;
 }

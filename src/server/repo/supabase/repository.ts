@@ -10,6 +10,12 @@ import {
   SPALTEN_I3,
   SPALTEN_I4A,
   importFehlerText,
+  kiEinstellungStandard,
+  SPALTEN_I4B,
+  zuBekannteNamen,
+  zuKiAufrufId,
+  zuKiEinstellung,
+  type KiEinstellungZeile,
   vonImportAnlage,
   vonImportKopf,
   zuGeraetImport,
@@ -515,6 +521,46 @@ export function supabaseRepository(
       const filter: [string, unknown][] = [['import_id', importId]];
       if (organisationId) filter.push(['organisation_id', organisationId]);
       return (await liste<GeraetZeile>('geraet', SPALTEN.geraet, filter)).map(zuGeraet);
+    },
+
+    // ---------- I4b (§15.6, BE-41) ----------
+    /** RLS: ADM und VER lesen; fehlt die Zeile → aus (F-58). */
+    async holeKiEinstellung(org) {
+      const z = (pruefe(
+        await client.from('ki_einstellung').select(SPALTEN_I4B.kiEinstellung).eq('organisation_id', org).maybeSingle(),
+        'ki_einstellung lesen',
+      ) ?? null) as KiEinstellungZeile | null;
+      return z ? zuKiEinstellung(z) : kiEinstellungStandard(org);
+    },
+    /** Upsert (RLS: nur ADM); geaendert_* stempelt und ki_import_eingestellt schreibt der Trigger (akteur wird ignoriert). */
+    async speichereKiEinstellung(org, aktiv, zustimmungVersion, modell) {
+      const z = (pruefe(
+        await client
+          .from('ki_einstellung')
+          .upsert({ organisation_id: org, aktiv, zustimmung_version: zustimmungVersion, modell }, { onConflict: 'organisation_id' })
+          .select(SPALTEN_I4B.kiEinstellung)
+          .maybeSingle(),
+        'ki_einstellung speichern',
+      ) ?? null) as KiEinstellungZeile | null;
+      return z ? zuKiEinstellung(z) : { ...kiEinstellungStandard(org), aktiv, zustimmungVersion, modell };
+    },
+    /** RPC ki_aufruf_reservieren: atomar; null = Tageslimit erreicht (heute bestimmt die Datenbank, app.heute()). */
+    async kiAufrufReservieren(org, quelle, modell) {
+      return zuKiAufrufId(pruefe(await client.rpc('ki_aufruf_reservieren', { p_org: org, p_quelle: quelle, p_modell: modell }), 'ki_aufruf_reservieren'));
+    },
+    async kiAufrufAbschliessen(id, status, tokenEin, tokenAus) {
+      pruefe(
+        await client.rpc('ki_aufruf_abschliessen', { p_id: id, p_status: status, p_token_ein: tokenEin, p_token_aus: tokenAus }),
+        'ki_aufruf_abschliessen',
+      );
+    },
+    async kiAufrufeHeute(org) {
+      const n = pruefe(await client.rpc('ki_aufrufe_heute', { p_org: org }), 'ki_aufrufe_heute');
+      return typeof n === 'number' ? n : Number(n ?? 0) || 0;
+    },
+    /** RPC ki_bekannte_namen (nur ADM/VER); die Namen verlassen den Server nie (F-61). */
+    async bekannteNamen(org) {
+      return zuBekannteNamen(pruefe(await client.rpc('ki_bekannte_namen', { p_org: org }), 'ki_bekannte_namen'));
     },
   };
 }

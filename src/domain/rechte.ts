@@ -43,6 +43,7 @@ export const RECHTE: Record<Aktion, readonly Rolle[]> = {
   'mail.vorschau': ['admin'],
   'benachrichtigung.eigene': ['admin', 'sifa', 'verantwortlicher', 'pruefer', 'mitarbeiter'],
   'geraet.importieren': ['admin', 'verantwortlicher'],
+  'ki.einstellen': ['admin'], // I4b (F-58); KI nutzen = geraet.importieren + KiStatus.verfuegbar
 };
 
 export function can(rolle: Rolle, aktion: Aktion): boolean {

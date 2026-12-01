@@ -6,6 +6,7 @@ import { mangelUebergangErlaubt } from '@/domain/maengel';
 import { imUebernahmeVerlauf } from '@/domain/nutzung';
 import {
   IMPORT_MAX_ZEILEN,
+  KI_MAX_AUFRUFE_TAG,
   PROTOKOLL_PRO_SEITE,
   VERSAND_PROBLEME,
   type AbbestellbareMailArt,
@@ -17,6 +18,9 @@ import {
   type GeraetPruefart,
   type GeraetToken,
   type Id,
+  type IsoDate,
+  type KiEinstellung,
+  type KiQuelle,
   type Mangel,
   type Nachweis,
   type Uebernahme,
@@ -486,6 +490,7 @@ export class DemoRepository implements Repository {
     if (anlagen.length < 1 || anlagen.length > IMPORT_MAX_ZEILEN) throw new Error('Import: 1 bis 500 Geräte je Import');
     if (anlagen.length > imp.zeilenGesamt) throw new Error('Import: mehr Geräte als Zeilen');
     if (this.stand.importe.some((i) => i.id === imp.id)) throw new Error('Import existiert bereits');
+    if ((imp.quelle === 'datei') !== (imp.kiModell === null)) throw new Error('Import: Modell nur und immer bei KI-Quelle');
     const bereichIds = new Set(this.stand.bereiche.filter((b) => b.organisationId === org).map((b) => b.id));
     const vergeben = new Set(
       this.stand.geraete.filter((g) => g.organisationId === org && g.inventarnummer !== null).map((g) => g.inventarnummer!),
@@ -499,7 +504,10 @@ export class DemoRepository implements Repository {
         vergeben.add(a.geraet.inventarnummer);
       }
       for (const p of a.pruefarten) {
-        if (p.letztePruefungHerkunft !== 'import' && p.letztePruefungHerkunft !== 'unbekannt') {
+        // I4b: 'ki_vorschlag' nur bei Quelle 'ki_dokument' (wie RPC geraete_importieren)
+        const erlaubt = p.letztePruefungHerkunft === 'import' || p.letztePruefungHerkunft === 'unbekannt' ||
+          (p.letztePruefungHerkunft === 'ki_vorschlag' && imp.quelle === 'ki_dokument');
+        if (!erlaubt) {
           throw fehler(`Herkunft ${p.letztePruefungHerkunft} ist beim Import nicht erlaubt`);
         }
         if ((p.letztePruefung === null) !== (p.letztePruefungHerkunft === 'unbekannt')) throw fehler('Datum und Herkunft passen nicht');
@@ -523,6 +531,7 @@ export class DemoRepository implements Repository {
         zeilenGesamt: imp.zeilenGesamt,
         angelegt: anlagen.length,
         bereichIds: [...new Set(anlagen.map((a) => a.geraet.bereichId))],
+        ...(imp.kiModell !== null ? { modell: imp.kiModell } : {}), // I4b (F-65)
       }),
     ];
     for (const a of anlagen) {
@@ -556,7 +565,7 @@ export class DemoRepository implements Repository {
           herstellerfristQuelle: p.herstellerfristMonate === null ? null : p.herstellerfristQuelle,
           frist: null, // F-55: nie eine Frist aus dem Import
           letztePruefung: p.letztePruefung,
-          letztePruefungHerkunft: p.letztePruefung === null ? 'unbekannt' : 'import',
+          letztePruefungHerkunft: p.letztePruefung === null ? 'unbekannt' : p.letztePruefungHerkunft,
           zugewiesenerPrueferId: null,
           gbuDokument: null,
         });
@@ -593,6 +602,76 @@ export class DemoRepository implements Repository {
 
   async listeGeraeteVonImport(importId: Id): Promise<Geraet[]> {
     return kopie(this.stand.geraete.filter((g) => g.importId === importId));
+  }
+
+  // ---------- I4b (§15.6, BE-39) ----------
+
+  async holeKiEinstellung(organisationId: Id): Promise<KiEinstellung> {
+    const e = this.stand.kiEinstellungen.find((x) => x.organisationId === organisationId);
+    return kopie(
+      e ?? { organisationId, aktiv: false, zustimmungVersion: null, modell: null, geaendertVon: null, geaendertVonName: null, geaendertAm: null },
+    );
+  }
+
+  /** Wie Tabelle ki_einstellung + Trigger: stempelt geaendert_* und schreibt ki_import_eingestellt.
+   *  akteur: nur Demo (Supabase nimmt auth.uid() im Trigger). */
+  async speichereKiEinstellung(
+    organisationId: Id,
+    aktiv: boolean,
+    zustimmungVersion: number | null,
+    modell: string | null,
+    akteur?: { id: Id; name: string },
+  ): Promise<KiEinstellung> {
+    if (aktiv && zustimmungVersion === null) throw new Error('KI-Import: Einschalten nur mit Zustimmung');
+    const jetzt = new Date().toISOString();
+    const akteurId = akteur?.id ?? null;
+    const name = akteur?.name ?? 'System';
+    const neu: KiEinstellung = { organisationId, aktiv, zustimmungVersion, modell, geaendertVon: akteurId, geaendertVonName: akteurId ? name : null, geaendertAm: jetzt };
+    this.stand.kiEinstellungen = [...this.stand.kiEinstellungen.filter((x) => x.organisationId !== organisationId), neu];
+    this.stand.ereignisse.push({
+      id: randomUUID(),
+      organisationId,
+      geraetId: null,
+      typ: 'ki_import_eingestellt',
+      akteurId: akteurId ?? 'system',
+      akteurName: name,
+      zeitpunkt: jetzt,
+      daten: { aktiv, zustimmungVersion, modell },
+    });
+    return kopie(neu);
+  }
+
+  /** Wie RPC ki_aufruf_reservieren: nur mit aktiver Einstellung; ≥ KI_MAX_AUFRUFE_TAG nicht abgelehnte Aufrufe am Tag → null
+   *  (abgelehnter Versuch wird ohne Personenbezug gezählt). Synchron, daher ohne Wettlauf. */
+  async kiAufrufReservieren(organisationId: Id, quelle: KiQuelle, modell: string, heute: IsoDate): Promise<Id | null> {
+    const einstellung = this.stand.kiEinstellungen.find((x) => x.organisationId === organisationId);
+    if (!einstellung?.aktiv) return null;
+    const anzahl = this.stand.kiAufrufe.filter((a) => a.organisationId === organisationId && a.datum === heute && a.status !== 'abgelehnt').length;
+    const id = randomUUID();
+    const status = anzahl >= KI_MAX_AUFRUFE_TAG ? 'abgelehnt' : 'reserviert';
+    this.stand.kiAufrufe.push({ id, organisationId, zeitpunkt: new Date().toISOString(), datum: heute, quelle, modell, status, tokenEin: null, tokenAus: null });
+    return status === 'abgelehnt' ? null : id;
+  }
+
+  async kiAufrufAbschliessen(id: Id, status: 'ok' | 'fehler', tokenEin: number | null, tokenAus: number | null): Promise<void> {
+    const a = this.stand.kiAufrufe.find((x) => x.id === id && x.status === 'reserviert');
+    if (!a) throw new Error('KI-Aufruf nicht gefunden oder schon abgeschlossen');
+    a.status = status;
+    a.tokenEin = tokenEin;
+    a.tokenAus = tokenAus;
+  }
+
+  async kiAufrufeHeute(organisationId: Id, heute: IsoDate): Promise<number> {
+    return this.stand.kiAufrufe.filter((a) => a.organisationId === organisationId && a.datum === heute && a.status !== 'abgelehnt').length;
+  }
+
+  /** F-61 (b): Namen aller Mitgliedschaften (auch inaktive) + Prüfernamen der Nachweise der Organisation. */
+  async bekannteNamen(organisationId: Id): Promise<string[]> {
+    const ids = new Set(this.stand.mitgliedschaften.filter((m) => m.organisationId === organisationId).map((m) => m.benutzerId));
+    const namen = new Set<string>();
+    for (const b of this.stand.benutzer) if (ids.has(b.id) && b.name.trim() !== '') namen.add(b.name.trim());
+    for (const n of this.stand.nachweise) if (n.organisationId === organisationId && n.prueferName.trim() !== '') namen.add(n.prueferName.trim());
+    return [...namen].sort((a, b) => a.localeCompare(b, 'de'));
   }
 }
 

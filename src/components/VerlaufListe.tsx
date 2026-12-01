@@ -169,6 +169,9 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
       if (angelegt !== null && dateiname) details.push(`${angelegt} ${angelegt === 1 ? 'Gerät' : 'Geräte'} aus ${dateiname}`);
       return { titel, details };
     }
+    // I4b (F-65, BE-36): ohne Gerätebezug, minimaler Fall
+    case 'ki_import_eingestellt':
+      return { titel: d.aktiv === true ? 'KI-Import eingeschaltet' : d.aktiv === false ? 'KI-Import ausgeschaltet' : titel, details };
   }
 }
 

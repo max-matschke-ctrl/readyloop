@@ -135,7 +135,7 @@ describe('Beispieldatei (F-57, US-47, US-48)', () => {
     const adm = await holeImportKontext(await sitzung('admin'), repo, false);
     expect(adm.bereiche.length).toBeGreaterThan(1);
     expect(adm.beispielVerfuegbar).toBe(false);
-    expect(await holeImportKontext(await sitzung('sifa'), repo, true)).toEqual({ eingerichtet: false, bereiche: [], gruppen: [], beispielVerfuegbar: false });
+    expect(await holeImportKontext(await sitzung('sifa'), repo, true)).toEqual({ eingerichtet: false, bereiche: [], gruppen: [], beispielVerfuegbar: false, ki: null });
   });
 });
 

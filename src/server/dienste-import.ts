@@ -17,7 +17,9 @@ import type {
   IsoDate,
   Sitzung,
 } from '@/domain/types';
+import { heuteBerlin } from '@/domain/datum';
 import { listeGeraetegruppen } from './dienste';
+import { holeKiStatus } from './dienste-ki';
 import { BEISPIEL_CSV, BEISPIEL_DATEINAME } from './import/beispiel';
 import { leseImportDatei, type HochgeladeneDatei } from './import/datei';
 import { importSchluessel, signiereTabelle, tabelleGueltig } from './import/signatur';
@@ -40,14 +42,25 @@ function erlaubteBereiche(sitzung: Sitzung, alle: readonly Bereich[]): Bereich[]
   return alle.filter((b) => imGeltungsbereich(sitzung, ziel(b.id))).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
-export async function holeImportKontext(sitzung: Sitzung, repo: Repository, demo: boolean): Promise<ImportKontext> {
-  if (!can(sitzung.rolle, 'geraet.importieren')) return { eingerichtet: false, bereiche: [], gruppen: [], beispielVerfuegbar: false };
-  const [bereiche, gruppen] = await Promise.all([repo.listeBereiche(sitzung.organisation.id), listeGeraetegruppen(repo)]);
+/** I4b: ki = Status der Organisation (null, wenn kiModus() === null); KI-Elemente nur bei ki.verfuegbar (F-58). */
+export async function holeImportKontext(
+  sitzung: Sitzung,
+  repo: Repository,
+  demo: boolean,
+  heute: IsoDate = heuteBerlin(),
+): Promise<ImportKontext> {
+  if (!can(sitzung.rolle, 'geraet.importieren')) return { eingerichtet: false, bereiche: [], gruppen: [], beispielVerfuegbar: false, ki: null };
+  const [bereiche, gruppen, ki] = await Promise.all([
+    repo.listeBereiche(sitzung.organisation.id),
+    listeGeraetegruppen(repo),
+    holeKiStatus(sitzung, repo, heute),
+  ]);
   return {
     eingerichtet: importSchluessel() !== null,
     bereiche: erlaubteBereiche(sitzung, bereiche),
     gruppen,
     beispielVerfuegbar: demo,
+    ki,
   };
 }
 
@@ -162,7 +175,7 @@ export async function uebernimmImport(
     zeilenGesamt: t.zeilen.length,
     angelegt: auswahl.anlagen.length,
     erstelltVon: sitzung.benutzer.id,
-    kiModell: null,
+    kiModell: t.quelle === 'datei' ? null : (t.ki?.modell ?? null), // I4b (F-65): Modell bei KI-Quelle
   };
   try {
     const importId = await repo.geraeteImportieren(imp, auswahl.anlagen);

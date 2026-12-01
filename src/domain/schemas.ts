@@ -1,4 +1,4 @@
-// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a – siehe docs/backlog.md §3.2, §5.2, §7.2, §9.2 und §13.2
+// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a + I4b – siehe docs/backlog.md §3.2, §5.2, §7.2, §9.2, §13.2 und §15.2
 import { z } from 'zod';
 import {
   ABBESTELLBARE_MAIL_ARTEN,
@@ -18,6 +18,9 @@ import {
   IMPORT_MAX_ZELLE,
   IMPORT_QUELLEN,
   IMPORT_ZIELFELDER,
+  KI_BILD_MAX_BYTES,
+  KI_PDF_MAX_BYTES,
+  KI_QUELLEN,
   MAIL_ARTEN,
   MANGEL_SCHWEREN,
   PRUEF_ERGEBNISSE,
@@ -26,6 +29,7 @@ import {
   STAFFEL_MAX_WERTE,
   VERSAND_STATUS,
   WAEHLBARER_BETRIEBSSTATUS,
+  type ImportDateiTyp,
   type ImportEntwurf,
 } from './types';
 
@@ -358,6 +362,32 @@ export const importDateiSchema = z.object({
   kopfzeile: z.preprocess(leerZuNull, z.coerce.number().int().min(1).max(IMPORT_MAX_KOPFZEILE).nullable()),
 });
 
+const MAX_BYTES_JE_TYP: Record<ImportDateiTyp, number> = {
+  xlsx: IMPORT_MAX_BYTES,
+  csv: IMPORT_MAX_BYTES,
+  pdf: KI_PDF_MAX_BYTES,
+  bild: KI_BILD_MAX_BYTES,
+};
+
+const kiZeilenMetaSchema = z.object({
+  gruppeVorschlag: z
+    .object({ schluessel: z.string().min(1).max(100), label: z.string().max(200), konfidenz: z.number().min(0).max(1) })
+    .nullable(),
+  datumZitat: z.string().max(IMPORT_MAX_ZELLE).nullable(),
+  entfernt: z.array(z.enum(IMPORT_ZIELFELDER)).max(IMPORT_ZIELFELDER.length),
+});
+
+/** I4b (§15.1): KI-Daten einer Tabelle; ohne Transformationen (Signatur). */
+const kiTabellenMetaSchema = z.object({
+  modell: z.string().min(1).max(100),
+  quelle: z.enum(KI_QUELLEN),
+  bereinigung: z.object({
+    spaltenEntfernt: z.array(z.string().max(IMPORT_MAX_ZELLE)).max(IMPORT_MAX_SPALTEN),
+    ersetzungen: z.number().int().min(0),
+  }),
+  zeilen: z.array(z.object({ nr: z.number().int().min(1), meta: kiZeilenMetaSchema })).max(IMPORT_MAX_ZEILEN),
+});
+
 // Tabelle ohne Transformationen: die Signatur (F-50) gilt für exakt diese Werte.
 const importZeileSchema = z.object({
   nr: z.number().int().min(1),
@@ -370,20 +400,31 @@ const importTabelleSchema = z
     quelle: z.enum(IMPORT_QUELLEN),
     dateiname: z.string().min(1).max(200),
     dateiTyp: z.enum(IMPORT_DATEITYPEN),
-    dateiGroesse: z.number().int().min(1).max(IMPORT_MAX_BYTES),
+    dateiGroesse: z.number().int().min(1).max(Math.max(IMPORT_MAX_BYTES, KI_PDF_MAX_BYTES, KI_BILD_MAX_BYTES)),
     dateiSha256: z.string().regex(/^[0-9a-f]{64}$/),
     blatt: z.string().max(100).nullable(),
     blaetter: z.array(z.string().max(100)).max(IMPORT_MAX_SPALTEN),
     kopfzeile: z.number().int().min(1),
     spalten: z.array(z.string().max(IMPORT_MAX_ZELLE)).min(1).max(IMPORT_MAX_SPALTEN),
     zeilen: z.array(importZeileSchema).max(IMPORT_MAX_ZEILEN),
-    ki: z.null(),
+    ki: kiTabellenMetaSchema.nullable(),
     signatur: z.string().min(1).max(200),
   })
   .refine((t) => t.zeilen.every((r) => r.zellen.length === t.spalten.length), {
     message: 'Importdaten unlesbar',
     path: ['zeilen'],
-  });
+  })
+  // I4b: Quelle, Dateityp, Größe und KI-Daten müssen zusammenpassen (die Signatur deckt sie ohnehin ab).
+  .refine((t) => t.dateiGroesse <= MAX_BYTES_JE_TYP[t.dateiTyp], { message: 'Importdaten unlesbar', path: ['dateiGroesse'] })
+  .refine(
+    (t) =>
+      t.quelle === 'datei'
+        ? t.ki === null && (t.dateiTyp === 'xlsx' || t.dateiTyp === 'csv')
+        : t.quelle === 'ki_tabelle'
+          ? t.ki !== null && t.ki.quelle === 'tabelle' && (t.dateiTyp === 'xlsx' || t.dateiTyp === 'csv')
+          : t.ki !== null && (t.dateiTyp === 'pdf' || t.dateiTyp === 'bild') && t.ki.quelle === t.dateiTyp,
+    { message: 'Importdaten unlesbar', path: ['ki'] },
+  );
 
 const importZuordnungSchema = z.partialRecord(z.enum(IMPORT_ZIELFELDER), z.number().int().min(0).max(IMPORT_MAX_SPALTEN - 1));
 
@@ -429,3 +470,13 @@ export const importPruefenSchema = z.object({ entwurfJson: jsonText.pipe(importE
 export const importUebernehmenSchema = importPruefenSchema.extend({
   zeilen: z.array(z.coerce.number().int().min(1)).min(1, 'Bitte mindestens eine Zeile auswählen.').max(IMPORT_MAX_ZEILEN),
 });
+
+// ---------- KI-Import (I4b, §15.2, F-58) ----------
+
+export const kiEinstellungSchema = z
+  .object({ aktiv: z.enum(['ja', 'nein']), zustimmung: checkbox })
+  .refine((v) => v.aktiv === 'nein' || v.zustimmung, { message: 'Bitte bestätigen Sie den Text.', path: ['zustimmung'] });
+
+/** Pflicht der Bestätigung nur bei Bildern (prüft der Dienst). */
+export const kiDokumentSchema = z.object({ keineNamenBestaetigt: checkbox });
+// kiSpaltenVorschlagen nutzt importPruefenSchema (entwurfJson)

@@ -71,7 +71,7 @@ export const PRUEFER_TYP_LABEL: Record<PrueferTyp, string> = {
   benutzer: 'Benutzer',
 };
 
-export const DATUMSHERKUNFT = ['nachweis', 'pruefbericht', 'plakette', 'import', 'unbekannt'] as const; // I4a: + 'import' (F-55)
+export const DATUMSHERKUNFT = ['nachweis', 'pruefbericht', 'plakette', 'import', 'ki_vorschlag', 'unbekannt'] as const; // I4a: + 'import' (F-55); I4b: + 'ki_vorschlag' (F-62)
 export type Datumsherkunft = (typeof DATUMSHERKUNFT)[number];
 
 /** Herkunftswerte, die bei der Ersterfassung wählbar sind ('nachweis' entsteht nur durch erfassten Nachweis,
@@ -84,6 +84,7 @@ export const DATUMSHERKUNFT_LABEL: Record<Datumsherkunft, string> = {
   pruefbericht: 'Prüfbericht (Altbestand)',
   plakette: 'Prüfplakette am Gerät',
   import: 'Import aus Datei',
+  ki_vorschlag: 'KI-Vorschlag aus Dokument (bestätigt)',
   unbekannt: 'unbekannt',
 };
 
@@ -213,6 +214,7 @@ export const EREIGNIS_TYPEN = [
   'etikett_erneuert',
   'erinnerung_einstellung_gespeichert', // I3 (F-42)
   'geraete_importiert', // I4a (F-56)
+  'ki_import_eingestellt', // I4b (F-65)
 ] as const;
 export type EreignisTyp = (typeof EREIGNIS_TYPEN)[number];
 
@@ -235,6 +237,7 @@ export const EREIGNIS_LABEL: Record<EreignisTyp, string> = {
   etikett_erneuert: 'Aufkleber erneuert',
   erinnerung_einstellung_gespeichert: 'Erinnerungen eingestellt',
   geraete_importiert: 'Geräte importiert',
+  ki_import_eingestellt: 'KI-Import eingestellt',
 };
 
 export const AKTIONEN = [
@@ -267,6 +270,7 @@ export const AKTIONEN = [
   'mail.vorschau', // I3: /admin/mails, nur Mail-Modus 'vorschau' (F-37)
   'benachrichtigung.eigene', // I3: eigene Mails ansehen, abbestellbare ab-/anbestellen (F-40)
   'geraet.importieren', // I4a: Excel/CSV-Import (F-49–F-57)
+  'ki.einstellen', // I4b: KI-Import ein-/ausschalten (F-58), nur ADM
 ] as const;
 export type Aktion = (typeof AKTIONEN)[number];
 
@@ -1182,10 +1186,10 @@ export const IMPORT_MAX_ZELLE = 500;
 export const IMPORT_MAX_KOPFZEILE = 20;
 export const IMPORT_PRUEFART_STANDARD = 'Wiederkehrende Prüfung';
 
-export const IMPORT_DATEITYPEN = ['xlsx', 'csv'] as const; // I4b: + 'pdf', 'bild'
+export const IMPORT_DATEITYPEN = ['xlsx', 'csv', 'pdf', 'bild'] as const; // I4b: + 'pdf', 'bild'
 export type ImportDateiTyp = (typeof IMPORT_DATEITYPEN)[number];
 
-export const IMPORT_QUELLEN = ['datei'] as const; // I4b: + 'ki_tabelle', 'ki_dokument'
+export const IMPORT_QUELLEN = ['datei', 'ki_tabelle', 'ki_dokument'] as const; // I4b: + 'ki_tabelle', 'ki_dokument'
 export type ImportQuelle = (typeof IMPORT_QUELLEN)[number];
 
 export const IMPORT_ZIELFELDER = [
@@ -1241,7 +1245,7 @@ export interface ImportTabelle {
   kopfzeile: number; // 1-basiert
   spalten: string[];
   zeilen: ImportZeile[]; // ≤ IMPORT_MAX_ZEILEN
-  ki: null; // I4b GEÄNDERT: KiTabellenMeta | null
+  ki: KiTabellenMeta | null; // I4b
   signatur: string; // base64url HMAC-SHA256 über alle übrigen Felder (F-50)
 }
 
@@ -1315,7 +1319,7 @@ export interface ImportZeilenErgebnis {
   pruefarten: ImportPruefartVorschau[];
   meldungen: ImportMeldung[];
   dubletten: ImportDublette[];
-  ki: null; // I4b GEÄNDERT: KiZeilenMeta | null
+  ki: KiZeilenMeta | null; // I4b
 }
 
 export interface ImportVorschau {
@@ -1338,7 +1342,7 @@ export interface GeraetImport {
   erstelltVon: Id;
   erstelltVonName: string;
   erstelltAm: IsoDateTime;
-  kiModell: string | null; // I4a immer null
+  kiModell: string | null; // gesetzt nur bei KI-Quelle (I4b)
 }
 
 export interface ImportProtokoll {
@@ -1351,13 +1355,115 @@ export interface ImportKontext {
   bereiche: Bereich[]; // nur Bereiche, in denen die Sitzung anlegen darf
   gruppen: GeraetegruppeOption[];
   beispielVerfuegbar: boolean; // nur Demo-Modus
+  ki: KiStatus | null; // I4b: null = kiModus() === null
 }
 
 export interface ImportDateiState extends ActionState {
   tabelle?: ImportTabelle;
   zuordnung?: ImportZuordnung; // Vorschlag (F-51)
+  zuordnungKonfidenz?: Partial<Record<ImportZielfeld, number>>; // I4b: nur nach KI-Spaltenvorschlag
 }
 
 export interface ImportVorschauState extends ActionState {
   vorschau?: ImportVorschau;
 }
+
+// ---------- KI-Import (I4b, F-58–F-65) ----------
+
+export type KiModus = 'claude' | 'fake' | null;
+
+export const KI_QUELLEN = ['tabelle', 'pdf', 'bild'] as const; // Q-78: 'bild' streichen = Fotos aus
+export type KiQuelle = (typeof KI_QUELLEN)[number];
+
+export const KI_MODELL_STANDARD = 'claude-sonnet-5-5';
+export const KI_MAX_AUFRUFE_TAG = 20;
+export const KI_MAX_AUSGABE_TOKEN = 8_000;
+export const KI_ZEITLIMIT_MS = 60_000;
+export const KI_BEISPIELZEILEN = 5;
+export const KI_MAX_VORSCHLAEGE = 200;
+export const KI_PDF_MAX_BYTES = 10 * 1024 * 1024;
+export const KI_PDF_MAX_SEITEN = 20;
+export const KI_TEXT_MAX_ZEICHEN = 60_000;
+export const KI_BILD_MAX_BYTES = 5 * 1024 * 1024; // nach Verkleinerung
+export const KI_BILD_MAX_KANTE = 1568;
+export const KI_GRUPPE_SCHWELLE = 0.8;
+
+export const KI_ZUSTIMMUNG_VERSION = 1;
+/** Fassung 1 (docs/design/designsystem-i3k-i4.md §8.27), rechtlich mit G-7 abstimmen. Platzhalter {betrieb}, {modell}.
+ *  Absätze durch Leerzeile getrennt, Zeilen mit „- “ sind Listenpunkte. */
+export const KI_ZUSTIMMUNG_TEXT = `Mit dem KI-Import schlägt Readyloop Gerätedaten aus Ihren Dateien vor. Dafür sendet Readyloop Inhalte an den KI-Anbieter Anthropic (Modell {modell}).
+
+Übertragen werden:
+- bei Excel- oder CSV-Dateien nur die Spaltenköpfe und höchstens 5 Beispielzeilen,
+- bei PDF-Dateien nur der Text, nicht die Datei,
+- bei Fotos das Foto des Typenschilds.
+
+Vorher entfernt Readyloop Spalten mit Personenbezug, die Namen der Personen in {betrieb}, E-Mail-Adressen und Telefonnummern. Auf Fotos lassen sich Namen nicht sicher entfernen. Fotografieren Sie deshalb nur das Typenschild.
+
+Die Verarbeitung beim Anbieter kann außerhalb der EU stattfinden. Readyloop speichert die hochgeladene Datei nicht, nur Dateiname, Größe, Prüfsumme und die Gerätedaten, die Sie bestätigen.
+
+Für {betrieb} sind höchstens 20 KI-Vorschläge je Tag möglich.
+
+Die KI macht nur Vorschläge. Sie legt keine Fristen fest. Jede Zeile prüfen und bestätigen Sie selbst.
+
+Sie können den KI-Import jederzeit ausschalten.`;
+export const KI_FOTO_BESTAETIGUNG = 'Auf dem Foto sind keine Personen und keine Namen zu sehen (nur das Typenschild).';
+
+export interface KiEinstellung {
+  organisationId: Id;
+  aktiv: boolean; // Default false
+  zustimmungVersion: number | null;
+  modell: string | null; // Modell bei der Einschaltung
+  geaendertVon: Id | null;
+  geaendertVonName: string | null;
+  geaendertAm: IsoDateTime | null;
+}
+
+export interface KiStatus {
+  modus: Exclude<KiModus, null>;
+  modell: string;
+  einstellung: KiEinstellung;
+  verfuegbar: boolean; // einstellung.aktiv
+  aufrufeHeute: number;
+  maxAufrufe: number; // KI_MAX_AUFRUFE_TAG
+}
+
+export interface KiZeilenMeta {
+  gruppeVorschlag: { schluessel: string; label: string; konfidenz: number } | null;
+  datumZitat: string | null;
+  entfernt: ImportZielfeld[]; // wegen Personenbezug verworfene Felder
+}
+
+export interface KiTabellenMeta {
+  modell: string;
+  quelle: KiQuelle;
+  bereinigung: { spaltenEntfernt: string[]; ersetzungen: number };
+  zeilen: { nr: number; meta: KiZeilenMeta }[]; // nur ki_dokument; bei ki_tabelle []
+}
+
+// Ein- und Ausgabe des KiAdapters (§15.5). Hier statt in src/server/ki/types.ts, damit die Domäne nichts aus
+// src/server importiert (BE-36); src/server/ki/types.ts exportiert sie erneut.
+export interface KiKatalogGruppe {
+  schluessel: string;
+  label: string;
+}
+
+export type KiEingabe =
+  | { art: 'spalten'; spalten: string[]; beispiele: string[][]; zielfelder: ImportZielfeld[] } // ohne herstellerfrist*
+  | { art: 'text'; text: string; gruppen: KiKatalogGruppe[] } // PDF-Text nach Namensentfernung
+  | { art: 'bild'; daten: Uint8Array; mime: 'image/jpeg' | 'image/png' | 'image/webp'; gruppen: KiKatalogGruppe[] };
+
+export interface KiGeraetVorschlag {
+  bezeichnung: string | null;
+  hersteller: string | null;
+  typ: string | null;
+  seriennummer: string | null;
+  inventarnummer: string | null;
+  baujahr: number | null;
+  geraetegruppe: { schluessel: string; konfidenz: number } | null;
+  letztePruefung: { datum: IsoDate; zitat: string } | null;
+}
+
+export type KiAusgabe =
+  | { art: 'spalten'; zuordnung: { zielfeld: ImportZielfeld; spalte: number; konfidenz: number }[]; kopfzeile: number | null }
+  | { art: 'geraete'; geraete: KiGeraetVorschlag[] };

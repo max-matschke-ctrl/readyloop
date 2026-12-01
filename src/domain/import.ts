@@ -7,7 +7,9 @@ import {
   IMPORT_MAX_ZEILEN,
   IMPORT_PRUEFART_STANDARD,
   IMPORT_ZIELFELDER,
+  IMPORT_ZIELFELD_LABEL,
   KATEGORIE_LABEL,
+  KI_GRUPPE_SCHWELLE,
   type Bereich,
   type Datumsherkunft,
   type GeraeteKategorie,
@@ -23,6 +25,7 @@ import {
   type ImportZielfeld,
   type ImportZuordnung,
   type IsoDate,
+  type KiZeilenMeta,
 } from './types';
 
 /** Normalisierte Synonyme je Zielfeld (F-51); Vergleich exakt vor „beginnt mit“, bei Gleichstand die linke Spalte.
@@ -296,13 +299,35 @@ function eindeutigNormalisiert(werte: readonly string[]): string[] {
 }
 
 /** Werte für die Bestandsabfrage (normalisiert, eindeutig, je ≤ IMPORT_MAX_ZEILEN). */
-export function dublettenWerte(entwurf: ImportEntwurf): { inventarnummern: string[]; seriennummern: string[] } {
+export function dublettenWerte(roh: ImportEntwurf): { inventarnummern: string[]; seriennummern: string[] } {
+  const entwurf = wirksamerEntwurf(roh);
   const { zeilen } = entwurf.tabelle;
   return {
     inventarnummern: eindeutigNormalisiert(zeilen.map((z) => zellwert(z, entwurf.zuordnung, 'inventarnummer'))),
     seriennummern: eindeutigNormalisiert(zeilen.map((z) => zellwert(z, entwurf.zuordnung, 'seriennummer'))),
   };
 }
+
+/** I4b: Bei Tabellen aus KI-Vorschlägen (quelle 'ki_dokument') gilt immer die feste 1:1-Zuordnung über die Spaltenköpfe –
+ *  eine vom Browser geänderte Zuordnung (z. B. auf Herstellerfrist, Q-82) wird ignoriert. Gleiche Logik wie
+ *  kiZuordnungFuerTabelle (ki-import.ts), hier ohne Import, um einen Modulzyklus zu vermeiden. */
+export function wirksamerEntwurf(entwurf: ImportEntwurf): ImportEntwurf {
+  if (entwurf.tabelle.quelle !== 'ki_dokument') return entwurf;
+  const zuordnung: ImportZuordnung = {};
+  for (const feld of IMPORT_ZIELFELDER) {
+    if (feld === 'herstellerfristMonate' || feld === 'herstellerfristQuelle') continue;
+    const i = entwurf.tabelle.spalten.indexOf(IMPORT_ZIELFELD_LABEL[feld]);
+    if (i >= 0) zuordnung[feld] = i;
+  }
+  return { ...entwurf, zuordnung };
+}
+
+/** Konfidenz als ganze Prozent, abgerundet (Design §6.36). */
+export function konfidenzProzent(k: number): number {
+  return Math.floor(k * 100 + 1e-9);
+}
+
+export const KI_HINWEIS_ABGEWAEHLT = 'Alle KI-Vorschläge sind abgewählt. Prüfen Sie jede Zeile, bevor Sie sie auswählen.';
 
 const SONSTIGES = 'sonstiges';
 const SONSTIGES_LABEL = 'Sonstiges (ohne Katalogeintrag)';
@@ -337,6 +362,14 @@ function pruefeZeile(zeile: ImportZeile, zk: ZeilenKontext): ImportZeilenErgebni
   const hinweis = (feld: ImportZielfeld | null, text: string) => meldungen.push({ art: 'hinweis', feld, text });
   const wert = (feld: ImportZielfeld) => zellwert(zeile, zuordnung, feld);
   const ueber = [...entwurf.ueberschreibungen].reverse().find((u) => u.nr === zeile.nr);
+  // I4b: KI-Zeile (nur quelle 'ki_dokument'); 'ki_tabelle' verhält sich wie eine Datei (Werte aus der Datei, F-60).
+  const kiDokument = entwurf.tabelle.quelle === 'ki_dokument';
+  const ki: KiZeilenMeta | null = kiDokument
+    ? (entwurf.tabelle.ki?.zeilen.find((z) => z.nr === zeile.nr)?.meta ?? { gruppeVorschlag: null, datumZitat: null, entfernt: [] })
+    : null;
+  if (ki) {
+    for (const feld of ki.entfernt) warnung(feld, 'Angabe entfernt (Personenbezug)');
+  }
 
   // Gekürzte Zellen (F-50) – nur zugeordnete Spalten zählen
   for (const feld of IMPORT_ZIELFELDER) {
@@ -438,6 +471,11 @@ function pruefeZeile(zeile: ImportZeile, zk: ZeilenKontext): ImportZeilenErgebni
       fehler('geraetegruppe', 'Die vorgegebene Gerätegruppe gibt es nicht.');
     }
   }
+  // I4b (F-62, Q-81): KI-Vermutung unter der Schwelle nur als Hinweis; die Zelle ist dann leer (kiGeraeteZuTabelle).
+  const vermutung = ki?.gruppeVorschlag ?? null;
+  if (vermutung && vermutung.konfidenz < KI_GRUPPE_SCHWELLE && ueber?.geraetegruppe === undefined) {
+    hinweis('geraetegruppe', `KI vermutet: ${vermutung.label} (${konfidenzProzent(vermutung.konfidenz)} %). Bitte selbst wählen.`);
+  }
 
   // Prüfarten (F-52): Katalog-Gruppe → alle Prüfarten der Gruppe; Sonstiges → eine freie Prüfart
   const pruefartSpalte = wert('pruefart');
@@ -485,7 +523,7 @@ function pruefeZeile(zeile: ImportZeile, zk: ZeilenKontext): ImportZeilenErgebni
     bezeichnung: v.bezeichnung,
     katalogEntwurf: v.katalogEntwurf,
     letztePruefung: i === 0 ? datum : null,
-    letztePruefungHerkunft: i === 0 && datum !== null ? 'import' : 'unbekannt',
+    letztePruefungHerkunft: i === 0 && datum !== null ? (kiDokument ? 'ki_vorschlag' : 'import') : 'unbekannt',
     herstellerfristMonate: i === 0 ? herstellerfristMonate : null,
     herstellerfristQuelle: i === 0 ? herstellerfristQuelle : null,
   }));
@@ -536,7 +574,7 @@ function pruefeZeile(zeile: ImportZeile, zk: ZeilenKontext): ImportZeilenErgebni
     nr: zeile.nr,
     status,
     waehlbar: status !== 'fehler',
-    vorausgewaehlt: status === 'bereit',
+    vorausgewaehlt: status === 'bereit' && !kiDokument, // F-60: KI-Zeilen sind nie vorausgewählt
     bezeichnung,
     inventarnummer,
     seriennummer,
@@ -551,7 +589,7 @@ function pruefeZeile(zeile: ImportZeile, zk: ZeilenKontext): ImportZeilenErgebni
     pruefarten,
     meldungen,
     dubletten,
-    ki: null,
+    ki,
   };
 }
 
@@ -577,7 +615,8 @@ function kurz(w: string): string {
 }
 
 /** F-52, F-53: deterministisch; gleiche Eingabe → gleiche Ausgabe. Setzt nie eine Frist. */
-export function pruefeImport(entwurf: ImportEntwurf, kontext: ImportPruefKontext): ImportVorschau {
+export function pruefeImport(roh: ImportEntwurf, kontext: ImportPruefKontext): ImportVorschau {
+  const entwurf = wirksamerEntwurf(roh);
   const { zuordnung, tabelle } = entwurf;
   const bestandInventar = new Map(kontext.bestand.inventarnummern.map((d) => [normalisiereNummer(d.wert), d.geraetId] as const));
   const bestandSerie = new Map(kontext.bestand.seriennummern.map((d) => [normalisiereNummer(d.wert), d.geraetId] as const));
@@ -601,7 +640,7 @@ export function pruefeImport(entwurf: ImportEntwurf, kontext: ImportPruefKontext
       fehler: zeilen.filter((z) => z.status === 'fehler').length,
     },
     ignorierteSpalten: tabelle.spalten.filter((_, i) => !zugeordnet.has(i)),
-    hinweise: [...zk.hinweise],
+    hinweise: tabelle.quelle === 'ki_dokument' && zeilen.length > 0 ? [KI_HINWEIS_ABGEWAEHLT, ...zk.hinweise] : [...zk.hinweise],
   };
 }
 
@@ -624,7 +663,7 @@ export interface ImportGeraetAnlage {
     herstellerfristMonate: number | null;
     herstellerfristQuelle: string | null;
     letztePruefung: IsoDate | null;
-    letztePruefungHerkunft: Datumsherkunft; // nur 'import' | 'unbekannt' (I4b: + 'ki_vorschlag')
+    letztePruefungHerkunft: Datumsherkunft; // nur 'import' | 'ki_vorschlag' (I4b) | 'unbekannt'
   }[];
 }
 
@@ -657,14 +696,14 @@ export function importAnlagen(
         kategorie: z.kategorie,
         geraetegruppe: z.geraetegruppe,
       },
-      // Kein Feld für Fristen (F-55); Herkunft nur 'import' (mit Datum) oder 'unbekannt'.
+      // Kein Feld für Fristen (F-55); Herkunft nur 'import'/'ki_vorschlag' (mit Datum) oder 'unbekannt'.
       pruefarten: z.pruefarten.map((p) => ({
         katalogSchluessel: p.katalogSchluessel,
         bezeichnung: p.bezeichnung,
         herstellerfristMonate: p.herstellerfristMonate,
         herstellerfristQuelle: p.herstellerfristMonate === null ? null : p.herstellerfristQuelle,
         letztePruefung: p.letztePruefung,
-        letztePruefungHerkunft: p.letztePruefung === null ? 'unbekannt' : 'import',
+        letztePruefungHerkunft: p.letztePruefung === null ? 'unbekannt' : p.letztePruefungHerkunft === 'ki_vorschlag' ? 'ki_vorschlag' : 'import',
       })),
     });
   }

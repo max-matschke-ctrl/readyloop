@@ -13,6 +13,9 @@ import {
   EREIGNIS_TYPEN,
   FRIST_QUELLEN,
   GERAETE_KATEGORIEN,
+  IMPORT_DATEITYPEN,
+  IMPORT_QUELLEN,
+  KI_QUELLEN,
   KATALOG_FREIGABESTATUS,
   MANGEL_SCHWEREN,
   MANGEL_STATUS,
@@ -130,7 +133,7 @@ describe('Migration init', () => {
     ['frist_stufe', STUFEN],
     ['frist_quelle', FRIST_QUELLEN],
     ['ergebnis', PRUEF_ERGEBNISSE],
-    ['letzte_pruefung_herkunft', DATUMSHERKUNFT.filter((h) => h !== 'import')], // I4a-Herkunft: eigene Migration (BE-34)
+    ['letzte_pruefung_herkunft', DATUMSHERKUNFT.filter((h) => h !== 'import' && h !== 'ki_vorschlag')], // I4a/I4b-Herkunft: eigene Migrationen
     // I1-Migration kennt nur die I1-Typen; die I2-Typen prüft BE-9 gegen die I2-Migration.
     ['typ', EREIGNIS_TYPEN.filter((t) => ['geraet_angelegt', 'frist_freigegeben', 'nachweis_erfasst'].includes(t))],
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
@@ -243,7 +246,7 @@ describe('Migration Inkrement 2', () => {
     ['art', ANLASS_ARTEN],
     ['schwere', MANGEL_SCHWEREN],
     ['status', MANGEL_STATUS],
-    ['typ', EREIGNIS_TYPEN.filter((t) => !['zuordnung_geaendert', 'etikett_erneuert', 'erinnerung_einstellung_gespeichert', 'geraete_importiert'].includes(t))], // I3M/I3/I4a-Typen: eigene Migration
+    ['typ', EREIGNIS_TYPEN.filter((t) => !['zuordnung_geaendert', 'etikett_erneuert', 'erinnerung_einstellung_gespeichert', 'geraete_importiert', 'ki_import_eingestellt'].includes(t))], // I3M/I3/I4a/I4b-Typen: eigene Migration
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql2OhneKommentare, spalte)].sort()).toEqual([...werte].sort());
   });
@@ -367,7 +370,7 @@ describe('Migration Inkrement I3M', () => {
   it('Migrationsversionen sind eindeutig (Zeitstempel-Präfix)', () => {
     const versionen = readdirSync(MIGRATIONEN).filter((f) => f.endsWith('.sql')).map((f) => f.split('_')[0]);
     expect(new Set(versionen).size).toBe(versionen.length);
-    expect(versionen.at(-1)).toBe('20261202000000'); // I4a (BE-34)
+    expect(versionen.at(-1)).toBe('20261203000000'); // I4b (BE-40)
   });
 
   it('neue Tabellen geraet_token und uebernahme mit RLS und organisation_id', () => {
@@ -425,7 +428,7 @@ describe('Migration Inkrement I3M', () => {
 
   it.each([
     ['ende_art', UEBERNAHME_ENDE_ARTEN],
-    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'erinnerung_einstellung_gespeichert' && t !== 'geraete_importiert')], // I3/I4a-Typ: eigene Migration
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'erinnerung_einstellung_gespeichert' && t !== 'geraete_importiert' && t !== 'ki_import_eingestellt')], // I3/I4a/I4b-Typ: eigene Migration
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql4OhneKommentare, spalte)].sort()).toEqual([...werte].sort());
   });
@@ -602,7 +605,7 @@ describe('Migration Inkrement I3', () => {
     ['fehler_code', MAIL_FEHLER_CODES],
     ['ausloeser', LAUF_AUSLOESER],
     ['rolle', POSTEN_ROLLEN],
-    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'geraete_importiert')], // I4a-Typ: eigene Migration (BE-34)
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'geraete_importiert' && t !== 'ki_import_eingestellt')], // I4a/I4b-Typ: eigene Migration
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql6OhneKommentare, spalte)].sort()).toEqual([...new Set(werte)].sort());
   });
@@ -766,8 +769,8 @@ describe('Migration Inkrement I4a', () => {
   });
 
   it.each([
-    ['letzte_pruefung_herkunft', DATUMSHERKUNFT],
-    ['typ', EREIGNIS_TYPEN],
+    ['letzte_pruefung_herkunft', DATUMSHERKUNFT.filter((h) => h !== 'ki_vorschlag')],
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'ki_import_eingestellt')], // I4b: eigene Migration (BE-40)
   ] as const)('Check %s enthält genau die Werte aus types.ts (inkl. import / geraete_importiert)', (spalte, werte) => {
     expect([...alleWerte(sql7OhneKommentare, spalte)].sort()).toEqual([...new Set(werte)].sort());
   });
@@ -854,6 +857,139 @@ describe('Migration Inkrement I4a', () => {
   });
 });
 
+// ---------------------------------------------------------------- I4b (BE-40)
+
+const SQL8 = readFileSync(path.join(MIGRATIONEN, '20261203000000_ki_import.sql'), 'utf8');
+const sql8OhneKommentare = SQL8.replace(/--.*$/gm, '');
+const klein8 = sql8OhneKommentare.toLowerCase();
+const policies8 = [...klein8.matchAll(/create policy (\w+) on ([\w.]+)\s+for (\w+)(?:\s+to (\w+))?/g)].map((m) => ({
+  name: m[1],
+  tabelle: m[2],
+  befehl: m[3],
+  rolle: m[4],
+}));
+const kopf8 = (name: string) => klein8.split(`create or replace function ${name}(`)[1].split('$$')[0];
+const block8 = (name: string) => klein8.split(`create or replace function ${name}(`)[1].split('$$;')[0];
+
+/** Werte aller check-Listen `spalte in ('a', …)` in einem SQL-Text. */
+function checkWerteIn(sql: string, spalte: string): Set<string> {
+  const werte = new Set<string>();
+  for (const m of sql.matchAll(new RegExp(`check \\(${spalte} in \\(([^)]*)\\)`, 'g'))) for (const w of m[1].matchAll(/'([^']*)'/g)) werte.add(w[1]);
+  return werte;
+}
+
+describe('Migration Inkrement I4b', () => {
+  it('neue Tabellen ki_einstellung und ki_aufruf, beide mit RLS und organisation_id', () => {
+    expect([...klein8.matchAll(/create table public\.(\w+)/g)].map((m) => m[1]).sort()).toEqual(['ki_aufruf', 'ki_einstellung']);
+    for (const t of ['ki_einstellung', 'ki_aufruf']) {
+      expect(klein8, t).toContain(`alter table public.${t} enable row level security`);
+      expect(klein8.split(`create table public.${t} (`)[1].split(');')[0], t).toMatch(/organisation_id uuid (not null|primary key) references public\.organisation/);
+      expect(klein8, t).toContain(`revoke all on public.${t} from anon`);
+    }
+  });
+
+  it('ki_einstellung: SELECT ADM/VER, INSERT/UPDATE nur ADM, keine DELETE-Policy, Zustimmung Pflicht bei aktiv', () => {
+    const p = policies8.filter((x) => x.tabelle === 'public.ki_einstellung');
+    expect(p.map((x) => x.befehl).sort()).toEqual(['insert', 'select', 'update']);
+    for (const x of policies8) expect(x.rolle, x.name).toBe('authenticated');
+    expect(klein8.split('create policy ki_einstellung_select')[1].split(';')[0]).toContain("array['admin', 'verantwortlicher']");
+    for (const n of ['ki_einstellung_insert', 'ki_einstellung_update']) {
+      const rumpf = klein8.split(`create policy ${n}`)[1].split(';')[0];
+      expect(rumpf, n).toContain("array['admin']");
+      expect(rumpf, n).not.toContain('verantwortlicher');
+    }
+    expect(klein8).toContain('check (not aktiv or zustimmung_version is not null)');
+    expect(klein8).toContain('revoke delete, truncate on public.ki_einstellung from authenticated');
+    expect(klein8).toMatch(/before insert or update on public\.ki_einstellung\s+for each row execute function app\.ki_einstellung_stempeln\(\)/);
+    expect(klein8).toMatch(/after insert or update on public\.ki_einstellung\s+for each row execute function app\.ki_einstellung_ereignis\(\)/);
+    const ereignis = block8('app.ki_einstellung_ereignis');
+    for (const k of ["'ki_import_eingestellt'", "'aktiv'", "'zustimmungversion'", "'modell'"]) expect(ereignis, k).toContain(k);
+  });
+
+  it('ki_aufruf: keine Policy, keine Benutzerspalte, Checks für quelle und status', () => {
+    expect(policies8.filter((x) => x.tabelle === 'public.ki_aufruf')).toEqual([]);
+    const block = klein8.split('create table public.ki_aufruf (')[1].split(');')[0];
+    expect(block).not.toMatch(/\b(benutzer\w*|erstellt_von|akteur\w*|inhalt|text_)\b/);
+    expect(block).toContain("check (quelle in ('tabelle', 'pdf', 'bild'))");
+    expect(block).toContain("check (status in ('reserviert', 'ok', 'fehler', 'abgelehnt'))");
+    expect(klein8).toContain('revoke insert, update, delete, truncate on public.ki_aufruf from authenticated');
+  });
+
+  it.each([
+    ['letzte_pruefung_herkunft', DATUMSHERKUNFT],
+    ['typ', EREIGNIS_TYPEN],
+    ['quelle', [...IMPORT_QUELLEN, ...KI_QUELLEN]],
+    ['datei_typ', IMPORT_DATEITYPEN],
+  ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
+    expect([...checkWerteIn(sql8OhneKommentare, spalte)].sort()).toEqual([...new Set(werte)].sort());
+  });
+
+  it('geraet_import: ki_modell genau bei KI-Quelle; geraete_importieren: ki_vorschlag nur bei ki_dokument, keine Frist-Spalten', () => {
+    expect(klein8).toContain("check ((quelle = 'datei') = (ki_modell is null))");
+    const rumpf = block8('public.geraete_importieren');
+    expect(kopf8('public.geraete_importieren')).toContain('security invoker');
+    expect(rumpf).not.toMatch(/(?<![a-z])frist_/);
+    expect(rumpf).toContain("not (v_herkunft = 'ki_vorschlag' and v_quelle = 'ki_dokument')");
+    expect(rumpf).toContain('ki_modell');
+    expect(block8('app.pruefart_herkunft_import_pruefen')).toContain("i.quelle = 'ki_dokument'");
+    expect(block8('app.geraet_import_ereignis')).toContain("jsonb_build_object('modell', new.ki_modell)");
+  });
+
+  it('RPCs: security definer, search_path, ADM/VER sonst 42501, Limit 20 mit Advisory-Lock je Organisation und Tag', () => {
+    for (const f of ['public.ki_aufruf_reservieren', 'public.ki_aufruf_abschliessen', 'public.ki_aufrufe_heute', 'public.ki_bekannte_namen']) {
+      expect(kopf8(f), f).toContain('security definer');
+      expect(kopf8(f), f).toContain('set search_path = public, pg_temp');
+      expect(block8(f), f).toContain("errcode = '42501'");
+    }
+    for (const f of ['public.ki_aufruf_reservieren', 'public.ki_aufrufe_heute', 'public.ki_bekannte_namen']) {
+      expect(block8(f), f).toContain("app.hat_rolle(p_org, array['admin', 'verantwortlicher'])");
+    }
+    const res = block8('public.ki_aufruf_reservieren');
+    expect(res).toContain('pg_advisory_xact_lock(hashtext(p_org::text || app.heute()::text))');
+    expect(res).toContain('v_anzahl >= 20');
+    expect(res).toContain("status <> 'abgelehnt'");
+    expect(res).toContain('e.aktiv');
+    expect(block8('public.ki_aufruf_abschliessen')).toContain("a.status = 'reserviert'");
+    const namen = block8('public.ki_bekannte_namen');
+    expect(namen).toContain('m.anzeigename');
+    expect(namen).toContain('x.pruefer_name');
+  });
+
+  it('Rechte: revoke von public, anon; grant nur an authenticated; anon weiterhin nur geraet_oeffentlich', () => {
+    for (const f of [
+      'public.ki_aufruf_reservieren(uuid, text, text)',
+      'public.ki_aufruf_abschliessen(uuid, text, int, int)',
+      'public.ki_aufrufe_heute(uuid)',
+      'public.ki_bekannte_namen(uuid)',
+      'public.geraete_importieren(jsonb, jsonb)',
+      'app.ki_einstellung_stempeln()',
+      'app.ki_einstellung_ereignis()',
+      'app.pruefart_herkunft_import_pruefen()',
+      'app.geraet_import_ereignis()',
+    ]) {
+      expect(klein8, f).toContain(`revoke execute on function ${f} from public, anon;`);
+    }
+    for (const name of [...klein8.matchAll(/create or replace function ((?:app|public)\.\w+)\(/g)].map((m) => m[1])) {
+      expect(kopf8(name), name).toContain('set search_path');
+    }
+    expect(klein8).not.toMatch(/grant [^;]* to [^;]*\banon\b/);
+    const alle = readdirSync(MIGRATIONEN)
+      .filter((f) => f.endsWith('.sql'))
+      .map((f) => readFileSync(path.join(MIGRATIONEN, f), 'utf8').replace(/--.*$/gm, '').toLowerCase());
+    const anon = alle.flatMap((s) => [...s.matchAll(/grant execute on function ([^;]*?) to ([^;]*);/g)].filter((m) => /\banon\b/.test(m[2])));
+    for (const m of anon) expect(m[1]).toMatch(/^public\.geraet_oeffentlich\(/);
+  });
+
+  it('frühere Migrationen bleiben unverändert (I4b nur in der neuen Migration)', () => {
+    for (const f of readdirSync(MIGRATIONEN).filter((x) => x.endsWith('.sql') && x < '20261203')) {
+      const s = readFileSync(path.join(MIGRATIONEN, f), 'utf8');
+      expect(s, f).not.toContain('ki_einstellung');
+      expect(s, f).not.toContain('ki_aufruf');
+      expect(s, f).not.toContain('ki_vorschlag');
+    }
+  });
+});
+
 const PG = process.env.RL_TEST_PG;
 
 describe.skipIf(!PG)('Migration gegen Postgres (RL_TEST_PG)', () => {
@@ -879,12 +1015,14 @@ describe.skipIf(!PG)('Migration gegen Postgres (RL_TEST_PG)', () => {
     psql(ziel, '../supabase/migrations/20261129000000_review_i3m.sql');
     psql(ziel, '../supabase/migrations/20261130000000_inkrement3.sql');
     psql(ziel, '../supabase/migrations/20261202000000_import.sql');
+    psql(ziel, '../supabase/migrations/20261203000000_ki_import.sql');
     return [
       psql(ziel, 'sql/rls-szenario.sql'),
       psql(ziel, 'sql/rls-szenario-i2.sql'),
       psql(ziel, 'sql/rls-szenario-i3m.sql'),
       psql(ziel, 'sql/rls-szenario-i3.sql'),
       psql(ziel, 'sql/rls-szenario-i4a.sql'),
+      psql(ziel, 'sql/rls-szenario-i4b.sql'),
     ]
       .join('\n')
       .split('\n')

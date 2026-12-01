@@ -87,8 +87,6 @@ function MeldungZeile({ art, children }: { art: ImportMeldung['art']; children: 
   );
 }
 
-const DUBLETTE_FELD: Record<ImportDublette['feld'], string> = { inventarnummer: 'Inventarnummer', seriennummer: 'Seriennummer' };
-
 /** Springt zur sichtbaren Darstellung einer Zeile (Tabelle ab lg, sonst Karte). */
 function zuZeileSpringen(e: MouseEvent<HTMLAnchorElement>, nr: number) {
   const kandidaten = [zeilenAnker(nr), zeilenAnker(nr, true)].map((id) => document.getElementById(id));
@@ -99,39 +97,44 @@ function zuZeileSpringen(e: MouseEvent<HTMLAnchorElement>, nr: number) {
   ziel.focus({ preventScroll: true });
 }
 
-function DublettenText({ d }: { d: ImportDublette }) {
-  const feld = DUBLETTE_FELD[d.feld];
-  if (d.ort === 'datei') {
+/** Nur die Aktion zur Dublette; der Text steht schon in der Backend-Meldung. */
+function DublettenAktion({ d }: { d: ImportDublette }) {
+  if (d.ort === 'datei' && d.zeileNr !== null) {
+    const nr = d.zeileNr;
     return (
-      <>
-        <strong className="font-semibold">{feld}:</strong> Gleiche {feld} wie{' '}
-        {d.zeileNr !== null ? (
-          <a href={`#${zeilenAnker(d.zeileNr)}`} onClick={(e) => zuZeileSpringen(e, d.zeileNr!)} className="link">
-            Zeile {d.zeileNr}
-          </a>
-        ) : (
-          'eine andere Zeile'
-        )}
-        .
-      </>
+      <a href={`#${zeilenAnker(nr)}`} onClick={(e) => zuZeileSpringen(e, nr)} className="link">
+        Zu Zeile {nr} springen
+      </a>
     );
   }
-  if (d.geraetId) {
+  if (d.ort === 'bestand' && d.geraetId) {
     return (
-      <>
-        <strong className="font-semibold">{feld}:</strong> {feld} gibt es schon.{' '}
-        {/* E-15: einzige Stelle mit neuem Tab, damit der Assistent erhalten bleibt. */}
-        <a href={`/geraete/${d.geraetId}`} target="_blank" rel="noopener" className="link">
-          Vorhandenes Gerät öffnen (neuer Tab)
-        </a>
-      </>
+      // E-15: einzige Stelle mit neuem Tab, damit der Assistent erhalten bleibt.
+      <a href={`/geraete/${d.geraetId}`} target="_blank" rel="noopener" className="link">
+        Vorhandenes Gerät öffnen (neuer Tab)
+      </a>
     );
   }
-  return (
-    <>
-      <strong className="font-semibold">{feld}:</strong> {feld} ist in einem anderen Bereich vorhanden.
-    </>
-  );
+  return null;
+}
+
+/**
+ * Ordnet jeder Meldung ihre Dublette zu. Die Domäne prüft Dubletten zuletzt und schreibt je
+ * Dublette genau eine Meldung zum selben Feld, in derselben Reihenfolge. Daher gehören die
+ * letzten n Meldungen eines Feldes zu den n Dubletten dieses Feldes.
+ */
+function dublettenJeMeldung(z: ImportZeilenErgebnis): (ImportDublette | null)[] {
+  const zuordnung: (ImportDublette | null)[] = z.meldungen.map(() => null);
+  for (const feld of ['inventarnummer', 'seriennummer'] as const) {
+    const dubletten = z.dubletten.filter((d) => d.feld === feld);
+    const indizes = z.meldungen.flatMap((m, i) => (m.feld === feld ? [i] : []));
+    const passend = indizes.slice(Math.max(0, indizes.length - dubletten.length));
+    const versatz = dubletten.length - passend.length;
+    passend.forEach((mi, k) => {
+      zuordnung[mi] = dubletten[k + versatz] ?? null;
+    });
+  }
+  return zuordnung;
 }
 
 function PruefartenText({ pruefarten }: { pruefarten: ImportPruefartVorschau[] }) {
@@ -264,27 +267,34 @@ function Ueberschreiben({ z, kontext, ueberschreibung, onUeberschreiben, pending
 }
 
 function hatZusatz(z: ImportZeilenErgebnis, u: ImportUeberschreibung | undefined): boolean {
-  return z.meldungen.length > 0 || z.dubletten.length > 0 || z.status !== 'bereit' || u !== undefined;
+  return z.meldungen.length > 0 || z.status !== 'bereit' || u !== undefined;
 }
 
 /** Meldungen, Dubletten und Disclosure einer Zeile (Tabelle: zweite Zeile, Karte: unten). */
 function Zusatz(props: ZeileProps) {
   const { z } = props;
+  const dubletten = dublettenJeMeldung(z);
   return (
     <div className="space-y-2 text-sm">
-      {(z.meldungen.length > 0 || z.dubletten.length > 0) && (
+      {z.meldungen.length > 0 && (
         <ul className="space-y-1">
-          {z.meldungen.map((m, i) => (
-            <MeldungZeile key={`m${i}`} art={m.art}>
-              {m.feld && <strong className="font-semibold">{IMPORT_ZIELFELD_LABEL[m.feld]}: </strong>}
-              {m.text}
-            </MeldungZeile>
-          ))}
-          {z.dubletten.map((d, i) => (
-            <MeldungZeile key={`d${i}`} art={d.feld === 'inventarnummer' ? 'fehler' : 'warnung'}>
-              <DublettenText d={d} />
-            </MeldungZeile>
-          ))}
+          {z.meldungen.map((m, i) => {
+            const d = dubletten[i];
+            return (
+              <MeldungZeile key={`m${i}`} art={m.art}>
+                {m.feld && !m.text.startsWith(IMPORT_ZIELFELD_LABEL[m.feld]) && (
+                  <strong className="font-semibold">{IMPORT_ZIELFELD_LABEL[m.feld]}: </strong>
+                )}
+                {m.text}
+                {d && (
+                  <>
+                    {' '}
+                    <DublettenAktion d={d} />
+                  </>
+                )}
+              </MeldungZeile>
+            );
+          })}
         </ul>
       )}
       <Ueberschreiben {...props} />

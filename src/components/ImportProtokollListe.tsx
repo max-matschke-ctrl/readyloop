@@ -3,7 +3,11 @@ import type { GeraetImport, ImportProtokoll, ImportQuelle } from '@/domain/types
 import { tagVon, zeitpunkt } from './format';
 
 /** Quelle im Protokoll (§8.26). */
-export const IMPORT_QUELLE_TEXT: Record<ImportQuelle, string> = { datei: 'Datei' };
+export const IMPORT_QUELLE_TEXT: Record<ImportQuelle, string> = {
+  datei: 'Datei',
+  ki_tabelle: 'Datei, Spalten per KI zugeordnet',
+  ki_dokument: 'KI-Vorschlag aus Dokument',
+};
 
 const KOPF =
   '[&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:h-12 [&>th]:bg-steel-50 [&>th]:px-3 [&>th]:font-medium [&>th]:text-ink [&>th]:shadow-[inset_0_-1px_0_var(--color-steel-200)]';
