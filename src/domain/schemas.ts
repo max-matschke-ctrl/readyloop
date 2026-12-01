@@ -1,4 +1,4 @@
-// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a + I4b – siehe docs/backlog.md §3.2, §5.2, §7.2, §9.2, §13.2 und §15.2
+// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a + I4b + I4c – siehe docs/backlog.md §3.2, §5.2, §7.2, §9.2, §13.2, §15.2 und §17.2
 import { z } from 'zod';
 import {
   ABBESTELLBARE_MAIL_ARTEN,
@@ -480,3 +480,27 @@ export const kiEinstellungSchema = z
 /** Pflicht der Bestätigung nur bei Bildern (prüft der Dienst). */
 export const kiDokumentSchema = z.object({ keineNamenBestaetigt: checkbox });
 // kiSpaltenVorschlagen nutzt importPruefenSchema (entwurfJson)
+
+// ---------- Export zum Stichtag (I4c, §17.2 Teil A, F-66–F-72) ----------
+
+const uuid = z.uuid();
+const leerZuUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+/** GET-Parameter kommen einzeln als string oder mehrfach als string[]. */
+const alsListe = (v: unknown) => (v === undefined ? [] : typeof v === 'string' ? [v] : v);
+
+/** GET-Parameter der Export-Seite und -Routen; `bereich` mehrfach. Grenzen des Stichtags prüft der Dienst
+ *  (heute − 10 Jahre … heute, `stichtagGueltig`); Default heute setzt der Dienst vor dem Parsen. */
+export const exportAuswahlSchema = z
+  .object({
+    stichtag: isoDate,
+    bereich: z.preprocess(alsListe, z.array(uuid).max(50)),
+    ausgemustert: z.preprocess(leerZuUndefined, z.enum(['1']).optional()),
+    nachweise: z.preprocess(leerZuUndefined, z.enum(['letzte', 'zeitraum']).default('letzte')),
+    von: z.preprocess(leerZuUndefined, isoDate.optional()), // Pflicht bei 'zeitraum', ≤ stichtag
+    zip: z.preprocess(leerZuUndefined, z.enum(['1']).optional()), // nur /api/export/xlsx: kein Protokoll (F-71)
+  })
+  .refine((v) => v.nachweise !== 'zeitraum' || (v.von !== undefined && v.von <= v.stichtag), {
+    message: 'Bitte ein Startdatum vor dem Stichtag angeben.',
+    path: ['von'],
+  });
+export type ExportAuswahlEingabe = z.infer<typeof exportAuswahlSchema>;

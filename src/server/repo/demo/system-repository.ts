@@ -107,7 +107,8 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
     // Abgebrochene Läufe: „vorbereitet“ → fehler (abgebrochen); Posten kommen nach F-33/F-36 erneut.
     const laufend = new Set(laeufe.filter((l) => l.status === 'laeuft').map((l) => l.id));
     for (const v of this.stand.mailVersand) {
-      if (v.status === 'vorbereitet' && !laufend.has(v.laufId)) {
+      // Sofortmeldungen ohne Lauf (laufId null) behandelt BE-49 (15-Minuten-Regel, F-77).
+      if (v.status === 'vorbereitet' && v.laufId !== null && !laufend.has(v.laufId)) {
         v.status = 'fehler';
         v.fehlerCode = 'abgebrochen';
         v.statusAm = jetzt;
@@ -206,5 +207,28 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
     for (const p of this.stand.erinnerungPosten) {
       if (p.art === 'ma_hinweis' && p.empfaengerBenutzerId !== null && new Date(p.erstelltAm).getTime() < grenze) p.empfaengerBenutzerId = null;
     }
+  }
+
+  // ---------- I4d (§17.7 Teil B) – Stubs aus BE-42, Umsetzung in BE-49
+
+  async holeMangelSofortDaten(
+    ...args: Parameters<ErinnerungsSystemRepository['holeMangelSofortDaten']>
+  ): ReturnType<ErinnerungsSystemRepository['holeMangelSofortDaten']> {
+    void args;
+    throw new Error('nicht implementiert (BE-49)');
+  }
+
+  async offeneGefaehrlicheMaengel(
+    ...args: Parameters<ErinnerungsSystemRepository['offeneGefaehrlicheMaengel']>
+  ): ReturnType<ErinnerungsSystemRepository['offeneGefaehrlicheMaengel']> {
+    void args;
+    throw new Error('nicht implementiert (BE-49)');
+  }
+
+  async reserviereMangelSofort(
+    ...args: Parameters<ErinnerungsSystemRepository['reserviereMangelSofort']>
+  ): ReturnType<ErinnerungsSystemRepository['reserviereMangelSofort']> {
+    void args;
+    throw new Error('nicht implementiert (BE-49)');
   }
 }

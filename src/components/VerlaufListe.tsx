@@ -172,6 +172,8 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
     // I4b (F-65, BE-36): ohne Gerätebezug, minimaler Fall
     case 'ki_import_eingestellt':
       return { titel: d.aktiv === true ? 'KI-Import eingeschaltet' : d.aktiv === false ? 'KI-Import ausgeschaltet' : titel, details };
+    case 'export_erstellt': // I4c (BE-42, Minimalfall): Export-Ereignisse haben geraetId null
+      return { titel, details };
   }
 }
 

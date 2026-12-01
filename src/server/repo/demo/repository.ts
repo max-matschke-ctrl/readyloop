@@ -675,6 +675,18 @@ export class DemoRepository implements Repository {
     for (const n of this.stand.nachweise) if (n.organisationId === organisationId && n.prueferName.trim() !== '') namen.add(n.prueferName.trim());
     return [...namen].sort((a, b) => a.localeCompare(b, 'de'));
   }
+
+  // ---------- I4c (§17.7 Teil A) – Stubs aus BE-42, Umsetzung in BE-45
+
+  async holeExportRohdaten(...args: Parameters<Repository['holeExportRohdaten']>): ReturnType<Repository['holeExportRohdaten']> {
+    void args;
+    throw new Error('nicht implementiert (BE-45)');
+  }
+
+  async protokolliereExport(...args: Parameters<Repository['protokolliereExport']>): ReturnType<Repository['protokolliereExport']> {
+    void args;
+    throw new Error('nicht implementiert (BE-45)');
+  }
 }
 
 // ---------------------------------------------------------------------------

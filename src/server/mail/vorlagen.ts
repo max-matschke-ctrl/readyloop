@@ -15,7 +15,7 @@ import {
   type Dringlichkeit,
   type FristStatus,
   type IsoDate,
-  type MailArt,
+  type LaufMailArt,
   type OeffentlicheFrist,
 } from '@/domain/types';
 import type { GerenderteMail } from './types';
@@ -66,7 +66,7 @@ const GRUPPE: Record<Dringlichkeit, { symbol: string; linie: string }> = {
   ohne_termin: { symbol: '?', linie: FARBE.steel400 },
 };
 
-const BUTTON: Record<MailArt, { text: string; pfad: string }> = {
+const BUTTON: Record<LaufMailArt, { text: string; pfad: string }> = {
   frist_digest: { text: 'Geräteliste öffnen', pfad: '/geraete' },
   pruefer_woche: { text: 'Prüfaufgaben öffnen', pfad: '/pruefer' },
   ma_hinweis: { text: 'Meine Geräte öffnen', pfad: '/meine-geraete' },
@@ -239,7 +239,7 @@ function einleitung(digest: DigestPlan, betrieb: string, gekappt: boolean): stri
 }
 
 /** D-I3a §5.10: „… und {n} weitere Prüfung(en)“ bzw. „Gerät(e)“ in der MA-Mail. */
-function weitereText(art: MailArt, n: number): string {
+function weitereText(art: LaufMailArt, n: number): string {
   if (art === 'ma_hinweis') return n === 1 ? '… und 1 weiteres Gerät' : `… und ${n} weitere Geräte`;
   return n === 1 ? '… und 1 weitere Prüfung' : `… und ${n} weitere Prüfungen`;
 }
@@ -250,7 +250,7 @@ function gruppenTitel(d: Dringlichkeit, gezeigt: number, gesamt: number): string
   return `${GRUPPE[d].symbol} ${DRINGLICHKEIT_LABEL[d]} (${anzahl})`;
 }
 
-function kopfzeile(art: MailArt, laufDatum: IsoDate, kw: number): string {
+function kopfzeile(art: LaufMailArt, laufDatum: IsoDate, kw: number): string {
   switch (art) {
     case 'frist_digest':
       return `Fristen-Erinnerung vom ${formatDatum(laufDatum)}`;
@@ -309,7 +309,7 @@ function zusammenfassungHtml(posten: PostenPlan[]): string {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${zeilen}${ABSTAND(10)}</table>`;
 }
 
-function postenHtml(p: PostenPlan, art: MailArt, siteUrl: string): string {
+function postenHtml(p: PostenPlan, art: LaufMailArt, siteUrl: string): string {
   const rahmen = `border-top:1px solid ${FARBE.steel200}`;
   const inv = p.inventarnummer ? `<span class="m">${e(p.inventarnummer)}</span> · ` : '';
   const status = p.status ?? 'unbekannt';
@@ -332,7 +332,7 @@ function postenHtml(p: PostenPlan, art: MailArt, siteUrl: string): string {
   return `${kopf}<br>${rolle}${hinweise}</td></tr>`;
 }
 
-function gruppenHtml(gezeigt: PostenPlan[], gesamt: Map<Dringlichkeit, number>, art: MailArt, siteUrl: string): string {
+function gruppenHtml(gezeigt: PostenPlan[], gesamt: Map<Dringlichkeit, number>, art: LaufMailArt, siteUrl: string): string {
   return gruppiere(gezeigt)
     .map(
       (g) =>
@@ -390,7 +390,7 @@ function umbrechen(text: string, erstEinzug = '', folgeEinzug = erstEinzug, brei
 
 const feld = (label: string, wert: string) => umbrechen(wert, `  ${`${label}:`.padEnd(10)}`, ' '.repeat(12));
 
-function postenText(p: PostenPlan, art: MailArt, siteUrl: string): string[] {
+function postenText(p: PostenPlan, art: LaufMailArt, siteUrl: string): string[] {
   const status = p.status ?? 'unbekannt';
   const marke =
     (status === 'ok' || status === 'bald_faellig' || status === 'ueberfaellig') && p.faelligAm

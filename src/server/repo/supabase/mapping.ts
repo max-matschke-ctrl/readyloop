@@ -754,7 +754,7 @@ export interface ErinnerungEinstellungZeile {
 export interface MailVersandZeile {
   id: string;
   organisation_id: string;
-  lauf_id: string;
+  lauf_id: string | null; // null nur bei art mangel_sofort (I4d)
   lauf_datum: string;
   art: MailVersand['art'];
   empfaenger_benutzer_id: string | null;

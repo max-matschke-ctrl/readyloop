@@ -4,6 +4,7 @@
 // Gleiche Ereignisdaten in beiden Implementierungen (F-19).
 import type { BisherigerPosten } from '@/domain/erinnerungen';
 import type { ImportBestand, ImportGeraetAnlage } from '@/domain/import';
+import type { MangelSofortEingabe } from '@/domain/mangel-sofort';
 import type {
   AbbestellbareMailArt,
   Anlass,
@@ -13,6 +14,7 @@ import type {
   ErinnerungLauf,
   ErinnerungPosten,
   Ereignis,
+  ExportFormat,
   FestgelegteFrist,
   GbuDokument,
   Geraet,
@@ -41,6 +43,39 @@ import type {
   VersandStatus,
   WaehlbarerBetriebsstatus,
 } from '@/domain/types';
+
+// ---------- I4c (§17.7 Teil A) ----------
+
+/** Rohdaten des Exports (F-67): nur Geräte im Geltungsbereich bzw. der Bereichsauswahl (RLS), Nachweise nur Metadaten. */
+export interface ExportRohdaten {
+  organisation: Organisation;
+  bereiche: Bereich[];
+  geraete: Geraet[];
+  pruefarten: GeraetPruefart[];
+  nachweise: Nachweis[]; // nur Metadaten
+  anlaesse: Anlass[];
+  maengel: Mangel[];
+  ereignisse: Ereignis[]; // frist_freigegeben, betriebsstatus_geaendert, geraet_verschoben der Geräte
+  katalog: KatalogEintrag[];
+  namen: Record<Id, string>; // Benutzer-ID → Name (nur Verantwortliche von Mängeln)
+  aufbewahrungJahre: number | null; // bis I4e immer null
+}
+
+/** Daten des Ereignisses export_erstellt (F-71). `nachweise` nur bei zip, sonst 0. */
+export interface ExportProtokollDaten {
+  format: ExportFormat;
+  stichtag: IsoDate;
+  bereichIds: Id[];
+  geraete: number;
+  pruefarten: number;
+  nachweise: number;
+  mitAusgemusterten: boolean;
+}
+
+// ---------- I4d (§17.7 Teil B) ----------
+
+/** Eingabe für planeMangelSofort aus dem System-Repository (Service-Role). */
+export type MangelSofortDaten = Omit<MangelSofortEingabe, 'bisherigeErfolgreich'> & { bisherigeErfolgreich: string[] };
 
 // ---------- I3M (§7.7) ----------
 
@@ -143,6 +178,15 @@ export interface ErinnerungsSystemRepository {
   setzeAbmeldungSystem(d: { organisationId: Id; benutzerId: Id; art: AbbestellbareMailArt; abgemeldet: boolean; jetzt: IsoDateTime }): Promise<boolean>;
   /** Demo: Empfänger von ma_hinweis älter als 90 Tage entfernen. Supabase: No-op (pg_cron). */
   pseudonymisiereMaHinweise(jetzt: Date): Promise<void>;
+
+  // I4d (§17.7 Teil B, F-75, F-77)
+  /** null, wenn der Mangel nicht zur Organisation gehört. */
+  holeMangelSofortDaten(organisationId: Id, mangelId: Id, heute: IsoDate): Promise<MangelSofortDaten | null>;
+  /** Nachholung: offen/in_bearbeitung, Schwere gefaehrlich, erfasst ab `seit`, Gerät nicht ausgemustert. */
+  offeneGefaehrlicheMaengel(organisationId: Id, seit: IsoDate): Promise<Id[]>;
+  /** Atomar Versand + Posten unter Sperre je Schlüssel; 'bereits' bei vorhandenem vorbereitetem/erfolgreichem Posten,
+   *  'limit' bei MANGEL_SOFORT_MAX_STUNDE. Supabase: RPC mangel_sofort_reservieren (BE-50). */
+  reserviereMangelSofort(daten: { versand: MailVersand; posten: ErinnerungPosten[] }): Promise<'ok' | 'bereits' | 'limit'>;
 }
 
 /** Abgeschlossene Übernahme im Verlauf (F-27): ohne beendetVon. */
@@ -280,4 +324,10 @@ export interface Repository {
   /** F-61 (b): Anzeigenamen aller Mitgliedschaften (auch inaktive) + Prüfernamen aus Nachweisen. Verlässt den Server nie.
    *  Supabase: RPC ki_bekannte_namen (nur ADM/VER). */
   bekannteNamen(organisationId: Id): Promise<string[]>;
+
+  // I4c (§17.7 Teil A, F-66, F-71)
+  /** bereichIds null = alle sichtbaren Bereiche (RLS); sonst nur Geräte, deren aktueller Bereich in der Liste ist. */
+  holeExportRohdaten(organisationId: Id, bereichIds: readonly Id[] | null): Promise<ExportRohdaten>;
+  /** Ereignis export_erstellt (geraetId null). Supabase: RPC export_protokollieren (BE-46), `ereignis` ignoriert; Demo: speichert `ereignis`. */
+  protokolliereExport(organisationId: Id, daten: ExportProtokollDaten, ereignis: Ereignis): Promise<void>;
 }

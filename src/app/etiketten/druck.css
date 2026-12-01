@@ -31,8 +31,8 @@
   background: white;
 }
 
-/* Ersatzweg §9.7: Plakette in Statusfarbe auch im Druck. */
-.etikett-plakette {
+/* Ersatzweg §9.7 (nur 'statusfarbe'): Plakette in Statusfarbe auch im Druck. 'druck' ist einfarbig und braucht das nicht. */
+[data-plakette='statusfarbe'] .etikett-plakette {
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }

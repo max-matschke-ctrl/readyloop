@@ -4,10 +4,10 @@ import { QrCode } from './QrCode';
 import { datum } from './format';
 
 /**
- * Plakette auf dem Etikett. 'statusfarbe' = Ersatzweg ohne Freigabe §9.7 (heutige Plakette, print-color-adjust: exact).
- * FE-15a ergänzt 'druck' (einfarbig, nur Termin, §5.5), sobald Max §9.7 freigibt.
+ * Plakette auf dem Etikett. 'druck' = einfarbig, nur Termin (§5.5, §9.7, freigegeben Max 01.12.2026, FE-15a).
+ * 'statusfarbe' = früherer Ersatzweg (heutige Plakette, print-color-adjust: exact).
  */
-export type EtikettPlakette = 'statusfarbe';
+export type EtikettPlakette = 'statusfarbe' | 'druck';
 
 interface Props {
   etikett: EtikettDaten;
@@ -49,7 +49,11 @@ export function Etikett({ etikett: e, plakette = 'statusfarbe' }: Props) {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex h-[13mm] shrink-0 items-center gap-[1.5mm]">
             <div className="etikett-plakette size-[13mm] shrink-0 [&_svg]:size-full">
-              <Pruefplakette status={e.status} faelligAm={e.faelligAm} groesse={40} />
+              {plakette === 'druck' ? (
+                <Pruefplakette status={e.status} faelligAm={e.faelligAm} druck />
+              ) : (
+                <Pruefplakette status={e.status} faelligAm={e.faelligAm} groesse={40} />
+              )}
             </div>
             <div className="min-w-0 leading-[1.15]">
               <p className="font-sans text-[6pt]">Nächste Prüfung</p>

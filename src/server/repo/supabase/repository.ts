@@ -562,5 +562,13 @@ export function supabaseRepository(
     async bekannteNamen(org) {
       return zuBekannteNamen(pruefe(await client.rpc('ki_bekannte_namen', { p_org: org }), 'ki_bekannte_namen'));
     },
+
+    // ---------- I4c (§17.7 Teil A) – Stubs aus BE-42, Umsetzung in BE-47
+    async holeExportRohdaten() {
+      throw new Error('nicht implementiert (BE-47)');
+    },
+    async protokolliereExport() {
+      throw new Error('nicht implementiert (BE-47)');
+    },
   };
 }

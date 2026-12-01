@@ -17,8 +17,8 @@ export const dynamic = 'force-dynamic';
 
 type SuchParams = Promise<Record<string, string | string[] | undefined>>;
 
-/** Ersatzweg ohne Freigabe §9.7. Nach FE-15a hier auf 'druck' umstellen. */
-const PLAKETTE: EtikettPlakette = 'statusfarbe';
+/** Einfarbige Plakette, nur Termin (§5.5, §9.7, freigegeben Max 01.12.2026, FE-15a, US-67). */
+const PLAKETTE: EtikettPlakette = 'druck';
 
 function liste(wert: string | string[] | undefined): string[] {
   return (Array.isArray(wert) ? wert : wert ? [wert] : []).filter((v) => v.length > 0).slice(0, ETIKETTEN_MAX);

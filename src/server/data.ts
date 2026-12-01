@@ -1,4 +1,4 @@
-// Vertrag §3.5/§5.4/§13.7 – Datenzugriffsschicht (BE-6, BE-11, BE-30).
+// Vertrag §3.5/§5.4/§13.7/§17.8 – Datenzugriffsschicht (BE-6, BE-11, BE-30, BE-42).
 // Nur aus Server Components, Server Actions und Route Handlern importieren.
 import { notFound, redirect } from 'next/navigation';
 import { istTokenFormat } from '@/domain/nutzung';
@@ -14,6 +14,9 @@ import type {
   ErinnerungEinstellungAnsicht,
   EtikettenErgebnis,
   EtikettenFilter,
+  ExportErgebnis,
+  ExportKontext,
+  ExportStand,
   GeraetKurzansicht,
   GeraetDetail,
   GeraetImport,
@@ -345,4 +348,21 @@ export async function holeImportProtokoll(id: Id): Promise<ImportProtokoll | nul
 export async function holeKiStatus(): Promise<KiStatus | null> {
   const sitzung = await erfordereSitzung();
   return kiDienste.holeKiStatus(sitzung, await holeRepository(sitzung), heuteIntern());
+}
+
+// ---------- Export zum Stichtag (I4c, §17.8) – Stubs aus BE-42, Umsetzung in BE-45 ----------
+
+/** export.erstellen; sonst notFound(). */
+export async function holeExportKontext(): Promise<ExportKontext> {
+  await erfordereSitzung('export.erstellen');
+  throw new Error('nicht implementiert (BE-45)');
+}
+
+/** export.erstellen + Auswahl aus searchParams; protokolliert Format 'bericht' (F-71). */
+export async function holeExportBericht(
+  searchParams: Record<string, string | string[] | undefined>,
+): Promise<ExportErgebnis<ExportStand>> {
+  await erfordereSitzung('export.erstellen');
+  void searchParams;
+  throw new Error('nicht implementiert (BE-45)');
 }

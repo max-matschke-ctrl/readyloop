@@ -246,6 +246,17 @@ export function supabaseSystemRepository(client: SupabaseClient): ErinnerungsSys
 
     /** No-op: pg_cron-Job readyloop_mail_pseudonymisieren (03:20 Europe/Berlin). */
     async pseudonymisiereMaHinweise() {},
+
+    // ---------- I4d (§17.7 Teil B) – Stubs aus BE-42, Umsetzung in BE-51
+    async holeMangelSofortDaten() {
+      throw new Error('nicht implementiert (BE-51)');
+    },
+    async offeneGefaehrlicheMaengel() {
+      throw new Error('nicht implementiert (BE-51)');
+    },
+    async reserviereMangelSofort() {
+      throw new Error('nicht implementiert (BE-51)');
+    },
   };
 }
 

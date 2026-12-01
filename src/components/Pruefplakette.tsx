@@ -12,15 +12,20 @@ interface Props {
    * Mitte „§“, Ring gestrichelt wie GBU.
    */
   ohneFreigabe?: boolean;
+  /**
+   * Variante Druck (§5.3, §5.5, §9.7, FE-15a): einfarbig schwarz auf weiß, nur Termin, kein Status.
+   * Größe setzt der Container (width/height 100 %, `groesse` wird ignoriert). Kein color-mix.
+   */
+  druck?: boolean;
 }
 
 /**
  * Prüfplakette (§5): Ring mit 12 Monatssegmenten, Fälligkeitsmonat gefüllt, Jahr in der Mitte.
  * Ring und Rahmen über STATUS_RAND (ochre → ochre-600 für 3:1), Füllung über STATUS_FARBE.
  */
-export function Pruefplakette({ status, faelligAm, groesse = 40, ohneFreigabe = false }: Props) {
-  const farbe = STATUS_FARBE[status];
-  const rand = STATUS_RAND[status];
+export function Pruefplakette({ status, faelligAm, groesse = 40, ohneFreigabe = false, druck = false }: Props) {
+  const farbe = druck ? 'black' : STATUS_FARBE[status];
+  const rand = druck ? 'black' : STATUS_RAND[status];
   const teile = faelligAm?.split('-');
   const jahr = teile?.[0]?.slice(2) ?? null;
   const monat = teile?.[1] ? Number(teile[1]) : null;
@@ -36,7 +41,8 @@ export function Pruefplakette({ status, faelligAm, groesse = 40, ohneFreigabe = 
   const label = nichtFreigegeben
     ? 'Keine freigegebene Frist: Vorschlag liegt zur Freigabe vor'
     : mitDatum
-      ? `Nächste Prüfung ${String(monat).padStart(2, '0')}/${teile![0]}, ${STATUS_KURZ[status].toLowerCase()}`
+      ? // Auf Papier nur der Termin (§5.5): ein gedrucktes Statuswort wäre nach kurzer Zeit falsch.
+        `Nächste Prüfung ${String(monat).padStart(2, '0')}/${teile![0]}${druck ? '' : `, ${STATUS_KURZ[status].toLowerCase()}`}`
       : status === 'gbu'
         ? 'Keine Frist: Frist über GBU festlegen'
         : vorNutzung
@@ -44,18 +50,25 @@ export function Pruefplakette({ status, faelligAm, groesse = 40, ohneFreigabe = 
           : 'Nächste Prüfung unbekannt: Prüfdatum unbekannt';
 
   return (
-    <svg role="img" aria-label={label} width={groesse} height={groesse} viewBox={VIEWBOX} className="shrink-0">
+    <svg
+      role="img"
+      aria-label={label}
+      width={druck ? '100%' : groesse}
+      height={druck ? '100%' : groesse}
+      viewBox={VIEWBOX}
+      className="shrink-0"
+    >
       <title>{label}</title>
-      <circle cx={C} cy={C} r={R_INNEN - 1} fill="#fff" />
+      <circle cx={C} cy={C} r={R_INNEN - 1} fill={druck ? 'white' : '#fff'} />
       {MONATE.map((m) => {
         const aktiv = mitDatum && m === monat;
         return (
           <path
             key={m}
             d={segment(m)}
-            fill={aktiv ? farbe : `color-mix(in srgb, ${farbe} 14%, white)`}
+            fill={aktiv ? farbe : druck ? 'white' : `color-mix(in srgb, ${farbe} 14%, white)`}
             stroke={rand}
-            strokeWidth={status === 'gbu' ? 1 : 0.6}
+            strokeWidth={druck ? 1.5 : status === 'gbu' ? 1 : 0.6}
             strokeDasharray={status === 'gbu' ? '2 1.5' : undefined}
           />
         );
@@ -69,7 +82,7 @@ export function Pruefplakette({ status, faelligAm, groesse = 40, ohneFreigabe = 
         fontWeight={600}
         fontSize={mitte === 'GBU' ? 13 : 19}
         letterSpacing="-0.02em"
-        fill={mitte === '!' ? farbe : 'var(--color-ink)'}
+        fill={druck ? 'black' : mitte === '!' ? farbe : 'var(--color-ink)'}
         style={{ fontVariantNumeric: 'tabular-nums' }}
       >
         {mitte}
