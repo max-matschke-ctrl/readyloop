@@ -26,19 +26,27 @@ interface Props {
   vorgaben: Vorgaben;
   onVorgaben: (v: Vorgaben) => void;
   fehler: { herstellerfristQuelle?: string };
+  /** I4b (E-13, Q-82): bei KI-Dokumenten keine Herstellerfrist; der Fristen-Hinweis bleibt. */
+  ohneHerstellerfrist?: boolean;
 }
 
 /**
  * Herstellerfrist und Vorgaben (§6.30). Der Fristen-Hinweis steht immer da; die Herstellerfrist-Spalten sind
  * erst nach dem Haken wählbar (F-55), eine Spalte „Prüfintervall“ wird nie vorbelegt (F-51).
  */
-export function ImportVorgaben({ kontext, tabelle, zuordnung, onZuordnung, vorgaben, onVorgaben, fehler }: Props) {
+export function ImportVorgaben({ kontext, tabelle, zuordnung, onZuordnung, vorgaben, onVorgaben, fehler, ohneHerstellerfrist = false }: Props) {
   const setze = (teil: Partial<Vorgaben>) => onVorgaben({ ...vorgaben, ...teil });
   const ohneQuellSpalte = zuordnung.herstellerfristMonate !== undefined && zuordnung.herstellerfristQuelle === undefined;
   const quelleFehlerId = `${HERSTELLERFRIST_QUELLE_ID}-fehler`;
 
   return (
     <div className="max-w-3xl space-y-6">
+      {ohneHerstellerfrist ? (
+        <Meldung art="hinweis">
+          Fristen werden nicht aus dem Dokument übernommen. Readyloop schlägt sie nach dem Anlegen vor; Sifa oder
+          Verantwortliche geben sie frei.
+        </Meldung>
+      ) : (
       <fieldset className="space-y-3">
         <legend className={`${LEGEND} mb-2`}>Herstellerfrist aus der Datei (optional)</legend>
         <Meldung art="hinweis">
@@ -107,6 +115,7 @@ export function ImportVorgaben({ kontext, tabelle, zuordnung, onZuordnung, vorga
           </div>
         )}
       </fieldset>
+      )}
 
       <fieldset>
         <legend className={LEGEND}>Vorgaben für leere Zellen</legend>

@@ -1,6 +1,7 @@
 'use client';
 
 import { IMPORT_ZIELFELDER, IMPORT_ZIELFELD_LABEL, type ImportTabelle, type ImportZielfeld, type ImportZuordnung } from '@/domain/types';
+import { KiKonfidenz } from './Kennzeichen';
 import { Meldung } from './Meldung';
 import { HERSTELLERFRIST_FELDER, beispielWerte, belegtVon, nichtUebernommen, spaltenOption } from './import-hilfen';
 
@@ -72,13 +73,15 @@ interface Props {
   zuordnung: ImportZuordnung;
   onChange: (feld: ImportZielfeld, spalte: number | null) => void;
   fehler: Partial<Record<ImportZielfeld, string>>;
+  /** I4b: KI-Spaltenvorschlag mit Konfidenz je Zielfeld (§6.38); Kennzeichen nur, solange die Auswahl gleich bleibt. */
+  ki?: { zuordnung: ImportZuordnung; konfidenz: Partial<Record<ImportZielfeld, number>> } | null;
 }
 
 /**
  * Spalten zuordnen (§6.29): je Zielfeld eine Zeile mit Select, Beispielwerten und „automatisch erkannt“.
  * Ab md Tabelle, darunter Blöcke (dieselben Elemente, nur anders angeordnet).
  */
-export function ImportZuordnung({ tabelle, vorschlag, zuordnung, onChange, fehler }: Props) {
+export function ImportZuordnung({ tabelle, vorschlag, zuordnung, onChange, fehler, ki = null }: Props) {
   const ignoriert = nichtUebernommen(tabelle.spalten, zuordnung);
   return (
     <div className="space-y-3">
@@ -99,7 +102,8 @@ export function ImportZuordnung({ tabelle, vorschlag, zuordnung, onChange, fehle
         <tbody className="block space-y-3 md:table-row-group md:space-y-0">
           {FELDER.map((feld) => {
             const spalte = zuordnung[feld];
-            const auto = spalte !== undefined && vorschlag[feld] === spalte;
+            const kiKonfidenz = ki && spalte !== undefined && ki.zuordnung[feld] === spalte ? (ki.konfidenz[feld] ?? null) : null;
+            const auto = kiKonfidenz === null && spalte !== undefined && vorschlag[feld] === spalte;
             const beispiele = spalte === undefined ? [] : beispielWerte(tabelle, spalte);
             const pflicht = PFLICHT.includes(feld);
             const beispielId = `${zuordnungSelectId(feld)}-beispiele`;
@@ -133,7 +137,9 @@ export function ImportZuordnung({ tabelle, vorschlag, zuordnung, onChange, fehle
                     </span>
                   )}
                 </td>
-                <td className="block text-xs text-steel md:table-cell md:pt-4!">{auto && 'automatisch erkannt'}</td>
+                <td className={`block text-xs text-steel md:table-cell ${kiKonfidenz !== null ? 'md:pt-3!' : 'md:pt-4!'}`}>
+                  {kiKonfidenz !== null ? <KiKonfidenz konfidenz={kiKonfidenz} /> : auto && 'automatisch erkannt'}
+                </td>
               </tr>
             );
           })}

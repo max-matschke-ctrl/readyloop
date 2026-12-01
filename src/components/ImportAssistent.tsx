@@ -1,6 +1,7 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   INITIAL_ACTION_STATE,
   type ImportKontext,
@@ -18,6 +19,7 @@ import { ImportUploadForm } from './ImportUploadForm';
 import { HERSTELLERFRIST_QUELLE_ID, ImportVorgaben } from './ImportVorgaben';
 import { ImportVorschauTabelle } from './ImportVorschauTabelle';
 import { ImportZuordnung, zuordnungSelectId } from './ImportZuordnung';
+import { KiSpaltenVorschlag, type KiSpaltenErgebnis } from './KiSpaltenVorschlag';
 import { Meldung } from './Meldung';
 import { AbsendenButton } from './formular';
 import {
@@ -31,20 +33,32 @@ import {
 } from './import-hilfen';
 
 type Schritt = 1 | 2 | 3;
+type SchrittInfo = { nr: Schritt; label: string; titel: string };
 
-const SCHRITTE: { nr: Schritt; label: string; titel: string }[] = [
+const SCHRITTE: SchrittInfo[] = [
   { nr: 1, label: 'Datei', titel: 'Datei' },
   { nr: 2, label: 'Zuordnen', titel: 'Spalten zuordnen' },
   { nr: 3, label: 'Prüfen und anlegen', titel: 'Prüfen und anlegen' },
 ];
 
+/** E-13: Bei KI-Dokumenten heißt Schritt 2 „Vorgaben“ (Spalten sind durch den KI-Vorschlag festgelegt). */
+const SCHRITTE_KI_DOKUMENT: SchrittInfo[] = [SCHRITTE[0]!, { nr: 2, label: 'Vorgaben', titel: 'Vorgaben' }, SCHRITTE[2]!];
+
+/** „{n} Spalten und {m} Angaben vor dem KI-Aufruf entfernt.“ (wie der Server-Text, §6.38). */
+function bereinigungText(t: ImportTabelle): string | null {
+  if (!t.ki || t.ki.quelle === 'bild') return null;
+  const s = t.ki.bereinigung.spaltenEntfernt.length;
+  const a = t.ki.bereinigung.ersetzungen;
+  return `${s} ${s === 1 ? 'Spalte' : 'Spalten'} und ${a} ${a === 1 ? 'Angabe' : 'Angaben'} vor dem KI-Aufruf entfernt.`;
+}
+
 /** Schrittleiste (§6.27): Linie je Schritt, Nummer ohne Kreis, erledigte Schritte als stille Buttons. */
-function ImportSchritte({ aktuell, onGeheZu }: { aktuell: Schritt; onGeheZu: (s: Schritt) => void }) {
-  const titel = SCHRITTE[aktuell - 1]!;
+function ImportSchritte({ schritte, aktuell, onGeheZu }: { schritte: SchrittInfo[]; aktuell: Schritt; onGeheZu: (s: Schritt) => void }) {
+  const titel = schritte[aktuell - 1]!;
   return (
     <nav aria-label="Importschritte">
       <ol className="grid grid-cols-3 gap-2">
-        {SCHRITTE.map((s) => {
+        {schritte.map((s) => {
           const erledigt = s.nr < aktuell;
           const ist = s.nr === aktuell;
           const linie = erledigt || ist ? 'border-t-[3px] border-steel' : 'border-t border-steel-200 pt-[2px]';
@@ -80,16 +94,22 @@ function ImportSchritte({ aktuell, onGeheZu }: { aktuell: Schritt; onGeheZu: (s:
 
 interface Props {
   kontext: ImportKontext;
+  /** I4b: Server-Texte (KI_MELDUNG), die als Warnung statt als Fehler erscheinen – es gibt einen Weg ohne KI. */
+  kiWarnTexte?: readonly string[];
 }
 
 /**
  * Import-Assistent (§8.24, FE-25–FE-27). Zustand nur im Browser: Tabelle (signiert vom Server), Zuordnung,
  * Vorgaben, Überschreibungen, Vorschau und Auswahl. Gespeichert wird erst mit „{n} Geräte anlegen“.
  */
-export function ImportAssistent({ kontext }: Props) {
+export function ImportAssistent({ kontext, kiWarnTexte = [] }: Props) {
+  const router = useRouter();
   const [schritt, setSchritt] = useState<Schritt>(1);
   const [tabelle, setTabelle] = useState<ImportTabelle | null>(null);
-  const [herkunft, setHerkunft] = useState<'datei' | 'beispiel' | null>(null);
+  const [herkunft, setHerkunft] = useState<'datei' | 'beispiel' | 'ki' | null>(null);
+  /** I4b: KI-Spaltenvorschlag (Zuordnung + Konfidenz) und Server-Meldung nach einem KI-Aufruf. */
+  const [kiSpalten, setKiSpalten] = useState<{ zuordnung: Zuordnung; konfidenz: Partial<Record<ImportZielfeld, number>> } | null>(null);
+  const [kiMeldung, setKiMeldung] = useState<string | null>(null);
   const [vorschlag, setVorschlag] = useState<Zuordnung>({});
   const [zuordnung, setZuordnung] = useState<Zuordnung>({});
   const [vorgaben, setVorgaben] = useState<Vorgaben>(() => startVorgaben(kontext.bereiche.map((b) => b.id)));
@@ -160,8 +180,10 @@ export function ImportAssistent({ kontext }: Props) {
     [tabelle, zuordnung, vorgaben, ueberschreibungen],
   );
 
-  const gelesen = (t: ImportTabelle, v: Zuordnung, h: 'datei' | 'beispiel') => {
+  const gelesen = (t: ImportTabelle, v: Zuordnung, h: 'datei' | 'beispiel' | 'ki') => {
     setTabelle(t);
+    setKiSpalten(null);
+    setKiMeldung(null);
     setHerkunft(h);
     setVorschlag(v);
     setZuordnung(v);
@@ -172,8 +194,29 @@ export function ImportAssistent({ kontext }: Props) {
     setUebernahmeFehler(null);
   };
 
+  // E-13: Nach PDF/Foto direkt zu Schritt 2 „Vorgaben“.
+  const kiGelesen = (t: ImportTabelle, v: Zuordnung, meldung: string | undefined) => {
+    gelesen(t, v, 'ki');
+    setKiMeldung(meldung ?? null);
+    setSchritt(2);
+  };
+
+  // Nach jedem KI-Versuch den Zähler „Heute noch …“ neu laden; der Zustand des Assistenten bleibt erhalten.
+  const kiVersucht = useCallback(() => router.refresh(), [router]);
+
+  const kiSpaltenUebernehmen = (r: KiSpaltenErgebnis) => {
+    setTabelle(r.tabelle);
+    setZuordnung(r.zuordnung);
+    setKiSpalten({ zuordnung: r.zuordnung, konfidenz: r.konfidenz });
+    setKiMeldung(r.meldung ?? null);
+    setVorschau(null);
+    setSchritt2Fehler({});
+  };
+
   const verwerfen = () => {
     setTabelle(null);
+    setKiSpalten(null);
+    setKiMeldung(null);
     setHerkunft(null);
     setVorschau(null);
     setAuswahl([]);
@@ -210,12 +253,15 @@ export function ImportAssistent({ kontext }: Props) {
     startTransition(() => pruefAction(fd));
   };
 
-  const titel = SCHRITTE[schritt - 1]!.titel;
+  const kiDokument = tabelle?.quelle === 'ki_dokument';
+  const schritte = kiDokument ? SCHRITTE_KI_DOKUMENT : SCHRITTE;
+  const titel = schritte[schritt - 1]!.titel;
+  const kiAn = kontext.ki?.verfuegbar === true;
   const pruefFehler = pruefState.status === 'fehler' ? pruefState.meldung : undefined;
 
   return (
     <div className="space-y-6">
-      <ImportSchritte aktuell={schritt} onGeheZu={setSchritt} />
+      <ImportSchritte schritte={schritte} aktuell={schritt} onGeheZu={setSchritt} />
 
       <section aria-labelledby="import-schritt-titel" className="space-y-4">
         <h2 id="import-schritt-titel" ref={ueberschriftRef} tabIndex={-1} className="text-xl font-semibold leading-7 tracking-[-0.01em] text-ink focus:outline-none focus-visible:outline-2">
@@ -231,6 +277,10 @@ export function ImportAssistent({ kontext }: Props) {
             onGelesen={gelesen}
             onVerwerfen={verwerfen}
             onWeiter={() => setSchritt(2)}
+            ki={kontext.ki}
+            kiWarnTexte={kiWarnTexte}
+            onKiGelesen={kiGelesen}
+            onKiVersucht={kiVersucht}
           />
         </div>
 
@@ -238,14 +288,37 @@ export function ImportAssistent({ kontext }: Props) {
           <form onSubmit={zurVorschau} className="space-y-6" noValidate>
             <input type="hidden" name="entwurfJson" value={entwurfJson} />
             {pruefFehler && <Meldung art="fehler">{pruefFehler}</Meldung>}
-            <ImportZuordnung
-              tabelle={tabelle}
-              vorschlag={vorschlag}
-              zuordnung={zuordnung}
-              onChange={zuordnungAendern}
-              fehler={{ bezeichnung: schritt2Fehler.bezeichnung }}
-            />
+            {kiDokument ? (
+              <Meldung art="hinweis" text={kiMeldung ? <p>{kiMeldung}</p> : undefined}>
+                Die Spalten sind durch den KI-Vorschlag festgelegt.
+              </Meldung>
+            ) : (
+              <>
+                {kiAn && tabelle.quelle === 'datei' && (
+                  <KiSpaltenVorschlag
+                    entwurfJson={entwurfJson}
+                    warnTexte={kiWarnTexte}
+                    onVorschlag={kiSpaltenUebernehmen}
+                    onVersucht={kiVersucht}
+                  />
+                )}
+                {tabelle.quelle === 'ki_tabelle' && kiMeldung && (
+                  <Meldung art="hinweis" className="max-w-3xl">
+                    {kiMeldung}
+                  </Meldung>
+                )}
+                <ImportZuordnung
+                  tabelle={tabelle}
+                  vorschlag={vorschlag}
+                  zuordnung={zuordnung}
+                  onChange={zuordnungAendern}
+                  fehler={{ bezeichnung: schritt2Fehler.bezeichnung }}
+                  ki={kiSpalten}
+                />
+              </>
+            )}
             <ImportVorgaben
+              ohneHerstellerfrist={kiDokument}
               kontext={kontext}
               tabelle={tabelle}
               zuordnung={zuordnung}
@@ -282,10 +355,11 @@ export function ImportAssistent({ kontext }: Props) {
                 ueberschreibungen={ueberschreibungen}
                 onUeberschreiben={ueberschreiben}
                 pending={pruefPending}
+                kiBereinigung={bereinigungText(tabelle)}
               />
             </div>
             <button type="button" className="btn btn-still" onClick={() => setSchritt(2)}>
-              Zurück zur Zuordnung
+              {kiDokument ? 'Zurück zu den Vorgaben' : 'Zurück zur Zuordnung'}
             </button>
             <ImportBestaetigung
               entwurfJson={entwurfJson}

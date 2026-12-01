@@ -15,7 +15,10 @@ import {
   type ImportVorschau,
   type ImportZeilenErgebnis,
   type ImportZeilenStatus,
+  type KiZeilenMeta,
+  KI_GRUPPE_SCHWELLE,
 } from '@/domain/types';
+import { KiKonfidenz, Kennzeichen } from './Kennzeichen';
 import { Meldung } from './Meldung';
 import { datum, monate } from './format';
 import { auswahlText, zeilenAnker } from './import-hilfen';
@@ -57,14 +60,7 @@ export function ImportStatusMarke({ status }: { status: ImportZeilenStatus }) {
   );
 }
 
-/** Kennzeichen (§6.31): eckig, steel-50, kein Status. */
-export function Kennzeichen({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex h-[22px] items-center whitespace-nowrap rounded-feld border border-steel-400 bg-steel-50 px-1.5 text-xs font-medium text-ink">
-      {children}
-    </span>
-  );
-}
+export { Kennzeichen } from './Kennzeichen';
 
 const MELDUNG_KREIS: Record<ImportMeldung['art'], { symbol: string; stil: string; sr: string }> = {
   fehler: { symbol: '✕', stil: 'bg-brick-50 text-brick-800 border border-brick', sr: 'Fehler' },
@@ -137,7 +133,12 @@ function dublettenJeMeldung(z: ImportZeilenErgebnis): (ImportDublette | null)[] 
   return zuordnung;
 }
 
-function PruefartenText({ pruefarten }: { pruefarten: ImportPruefartVorschau[] }) {
+/** Herkunft in der Vorschau: KI-Daten sind hier noch nicht bestätigt (§6.36). */
+function herkunftText(h: ImportPruefartVorschau['letztePruefungHerkunft']): string {
+  return h === 'ki_vorschlag' ? 'KI-Vorschlag aus Dokument' : DATUMSHERKUNFT_LABEL[h];
+}
+
+function PruefartenText({ pruefarten, zitat = null }: { pruefarten: ImportPruefartVorschau[]; zitat?: string | null }) {
   if (pruefarten.length === 0) return <span className="text-steel">–</span>;
   return (
     <ul className="space-y-1.5">
@@ -150,12 +151,17 @@ function PruefartenText({ pruefarten }: { pruefarten: ImportPruefartVorschau[] }
           <span className="block text-xs text-steel">
             {p.letztePruefung ? (
               <>
-                Letzte Prüfung <span className="font-mono text-ink">{datum(p.letztePruefung)}</span> · {DATUMSHERKUNFT_LABEL[p.letztePruefungHerkunft]}
+                Letzte Prüfung <span className="font-mono text-ink">{datum(p.letztePruefung)}</span> · {herkunftText(p.letztePruefungHerkunft)}
               </>
             ) : (
               'Prüfdatum unbekannt'
             )}
           </span>
+          {p.letztePruefung && p.letztePruefungHerkunft === 'ki_vorschlag' && zitat && (
+            <span className="block text-xs text-steel [overflow-wrap:anywhere]">
+              Fundstelle im Dokument: <q className="text-ink">{zitat}</q>
+            </span>
+          )}
           {p.herstellerfristMonate !== null && (
             <span className="block text-xs text-steel">
               Herstellerangabe {monate(p.herstellerfristMonate)}
@@ -166,6 +172,28 @@ function PruefartenText({ pruefarten }: { pruefarten: ImportPruefartVorschau[] }
       ))}
     </ul>
   );
+}
+
+/** Gerätegruppe mit KI-Kennzeichen, wenn die Zelle den KI-Vorschlag ab der Schwelle zeigt (§6.36). */
+function GruppeWert({ z, geaendert }: { z: ImportZeilenErgebnis; geaendert: boolean }) {
+  const v = z.ki?.gruppeVorschlag ?? null;
+  const vonKi = !geaendert && v !== null && v.konfidenz >= KI_GRUPPE_SCHWELLE && z.geraetegruppe === v.schluessel;
+  return (
+    <>
+      <Wert text={z.geraetegruppeLabel} />
+      <Geaendert an={geaendert} />
+      {vonKi && (
+        <span className="mt-1 block">
+          <KiKonfidenz konfidenz={v.konfidenz} />
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Kennzeichen „KI-Vorschlag“ je Zeile aus einem KI-Dokument. */
+function KiZeile({ ki }: { ki: KiZeilenMeta | null }) {
+  return ki ? <Kennzeichen>KI-Vorschlag</Kennzeichen> : null;
 }
 
 function Geaendert({ an }: { an: boolean }) {
@@ -352,13 +380,15 @@ interface Props {
   ueberschreibungen: readonly ImportUeberschreibung[];
   onUeberschreiben: (u: ImportUeberschreibung) => void;
   pending: boolean;
+  /** I4b: Hinweis zur Namensentfernung vor dem KI-Aufruf („{n} Spalten und {m} Angaben … entfernt.“). */
+  kiBereinigung?: string | null;
 }
 
 /**
  * Vorschau (§6.31): Zählerfilter, Hinweise, Auswahl; Tabelle ab lg mit Meldungszeile als zweitem tbody-Eintrag,
  * darunter Karten. Fehlerzeilen ohne Checkbox, linke Linie statt Fläche.
  */
-export function ImportVorschauTabelle({ vorschau, kontext, auswahl, onAuswahl, ueberschreibungen, onUeberschreiben, pending }: Props) {
+export function ImportVorschauTabelle({ vorschau, kontext, auswahl, onAuswahl, ueberschreibungen, onUeberschreiben, pending, kiBereinigung = null }: Props) {
   const [filter, setFilter] = useState<ImportFilter>('alle');
   const gewaehlt = new Set(auswahl);
   const sichtbar = filter === 'alle' ? vorschau.zeilen : vorschau.zeilen.filter((z) => z.status === filter);
@@ -443,6 +473,7 @@ export function ImportVorschauTabelle({ vorschau, kontext, auswahl, onAuswahl, u
         </Meldung>
       ))}
       {vorschau.ignorierteSpalten.length > 0 && <Meldung art="hinweis">Nicht übernommen: {vorschau.ignorierteSpalten.join(', ')}.</Meldung>}
+      {kiBereinigung && <Meldung art="hinweis">{kiBereinigung}</Meldung>}
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="btn btn-sekundaer" onClick={alleBereiten}>
@@ -496,7 +527,10 @@ export function ImportVorschauTabelle({ vorschau, kontext, auswahl, onAuswahl, u
                       </td>
                       <td className="pt-3.5! text-right font-mono tabular-nums">{z.nr}</td>
                       <td className="pt-3! whitespace-nowrap">
-                        <ImportStatusMarke status={z.status} />
+                        <span className="flex flex-col items-start gap-1.5">
+                          <ImportStatusMarke status={z.status} />
+                          <KiZeile ki={z.ki} />
+                        </span>
                       </td>
                       <td className="pt-3! min-w-48">
                         <GeraetZelle z={z} />
@@ -510,11 +544,10 @@ export function ImportVorschauTabelle({ vorschau, kontext, auswahl, onAuswahl, u
                         <Geaendert an={u?.kategorie !== undefined} />
                       </td>
                       <td className="pt-3!">
-                        <Wert text={z.geraetegruppeLabel} />
-                        <Geaendert an={u?.geraetegruppe !== undefined} />
+                        <GruppeWert z={z} geaendert={u?.geraetegruppe !== undefined} />
                       </td>
                       <td className="pt-3! min-w-56">
-                        <PruefartenText pruefarten={z.pruefarten} />
+                        <PruefartenText pruefarten={z.pruefarten} zitat={z.ki?.datumZitat ?? null} />
                       </td>
                     </tr>
                     {zusatz && (
@@ -537,12 +570,13 @@ export function ImportVorschauTabelle({ vorschau, kontext, auswahl, onAuswahl, u
               const u = ueber.get(z.nr);
               return (
                 <li key={z.nr} id={zeilenAnker(z.nr, true)} tabIndex={-1} className={`karte space-y-2 p-3 pl-1 ${ZEILEN_LINIE[z.status]}`}>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Auswahl z={z} gewaehlt={gewaehlt.has(z.nr)} onWechsel={wechsel} />
                     <span className="text-sm text-steel">
                       Zeile <span className="font-mono tabular-nums text-ink">{z.nr}</span>
                     </span>
                     <ImportStatusMarke status={z.status} />
+                    <KiZeile ki={z.ki} />
                   </div>
                   <div className="space-y-2 pl-3 text-sm">
                     <GeraetZelle z={z} />
@@ -559,12 +593,11 @@ export function ImportVorschauTabelle({ vorschau, kontext, auswahl, onAuswahl, u
                       </dd>
                       <dt className="text-steel">Gerätegruppe</dt>
                       <dd className="min-w-0">
-                        <Wert text={z.geraetegruppeLabel} />
-                        <Geaendert an={u?.geraetegruppe !== undefined} />
+                        <GruppeWert z={z} geaendert={u?.geraetegruppe !== undefined} />
                       </dd>
                       <dt className="text-steel">Prüfarten</dt>
                       <dd className="min-w-0">
-                        <PruefartenText pruefarten={z.pruefarten} />
+                        <PruefartenText pruefarten={z.pruefarten} zitat={z.ki?.datumZitat ?? null} />
                       </dd>
                     </dl>
                     {hatZusatz(z, u) && <Zusatz {...zeileProps(z, true)} />}

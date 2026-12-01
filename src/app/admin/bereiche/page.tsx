@@ -4,13 +4,13 @@ import { BereicheTabelle } from '@/components/BereicheTabelle';
 import { BereichForm } from '@/components/BereichForm';
 import { Seitenkopf } from '@/components/Seitenkopf';
 import { VerwaltungNav } from '@/components/VerwaltungNav';
-import { erfordereSitzung, listeBereicheVerwaltung } from '@/server/data';
+import { erfordereSitzung, holeKiStatus, listeBereicheVerwaltung } from '@/server/data';
 
 export const metadata: Metadata = { title: 'Bereiche' };
 
 export default async function BereicheSeite() {
   const sitzung = await erfordereSitzung('bereich.verwalten');
-  const bereiche = await listeBereicheVerwaltung();
+  const [bereiche, kiStatus] = await Promise.all([listeBereicheVerwaltung(), holeKiStatus()]);
 
   return (
     <>
@@ -18,7 +18,7 @@ export default async function BereicheSeite() {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:px-6 xl:px-8">
         <div className="space-y-4">
           <Seitenkopf pfad={[]} titel="Verwaltung" />
-          <VerwaltungNav aktiv="bereiche" />
+          <VerwaltungNav aktiv="bereiche" zeigeKi={kiStatus !== null} />
         </div>
         <section aria-labelledby="bereiche-titel" className="space-y-3">
           <h2 id="bereiche-titel" className="sr-only">

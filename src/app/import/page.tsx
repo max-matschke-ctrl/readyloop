@@ -5,8 +5,15 @@ import { ImportAssistent } from '@/components/ImportAssistent';
 import { Leerzustand } from '@/components/Leerzustand';
 import { Seitenkopf } from '@/components/Seitenkopf';
 import { erfordereSitzung, holeImportKontext } from '@/server/data';
+import { KI_MELDUNG } from '@/server/dienste-ki';
 
 export const metadata: Metadata = { title: 'Geräte importieren' };
+
+/** I4b: KI-Aufrufe dürfen bis zu 60 s dauern (KI_ZEITLIMIT_MS). */
+export const maxDuration = 60;
+
+/** Server-Texte, die im Assistenten als Warnung erscheinen: Es gibt einen Weg ohne KI (§6.39). */
+const KI_WARN_TEXTE = [KI_MELDUNG.limit, KI_MELDUNG.nichtVerfuegbar, KI_MELDUNG.pdfOhneText, KI_MELDUNG.keineGeraete, KI_MELDUNG.nichtEingeschaltet];
 
 /** §8.24: Import-Assistent. Ohne Recht geraet.importieren → 404 (erfordereSitzung). */
 export default async function ImportSeite() {
@@ -28,7 +35,7 @@ export default async function ImportSeite() {
           }
         />
         {kontext.eingerichtet ? (
-          <ImportAssistent kontext={kontext} />
+          <ImportAssistent kontext={kontext} kiWarnTexte={kontext.ki?.verfuegbar ? KI_WARN_TEXTE : []} />
         ) : (
           <Leerzustand
             art="fehler"

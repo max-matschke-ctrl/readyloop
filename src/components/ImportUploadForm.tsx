@@ -1,15 +1,18 @@
 'use client';
 
-import { startTransition, useActionState, useId, useRef, type FormEvent } from 'react';
-import { FileSpreadsheet, Upload } from 'lucide-react';
+import { startTransition, useActionState, useId, useRef, useState, type FormEvent } from 'react';
+import { Camera, FileSpreadsheet, FileText, Upload } from 'lucide-react';
 import {
   IMPORT_MAX_KOPFZEILE,
   INITIAL_ACTION_STATE,
   type ImportDateiState,
   type ImportTabelle,
   type ImportZuordnung,
+  type KiStatus,
 } from '@/domain/types';
 import { importBeispielLaden, importDateiLesen } from '@/server/actions';
+import { Kennzeichen } from './Kennzeichen';
+import { KiDokumentForm } from './KiDokumentForm';
 import { Meldung } from './Meldung';
 import { AbsendenButton, FeldFehler, fehlerId } from './formular';
 import { groesseText, kuerze, spaltenBuchstabe } from './import-hilfen';
@@ -24,7 +27,71 @@ interface Props {
   onVerwerfen: () => void;
   onWeiter: () => void;
   /** Herkunft der aktuellen Tabelle; bei der Beispieldatei liest „Neu lesen“ wieder das Beispiel. */
-  herkunft: 'datei' | 'beispiel' | null;
+  herkunft: 'datei' | 'beispiel' | 'ki' | null;
+  /** I4b: KI-Status; die zweite Quelle erscheint nur bei ki.verfuegbar (F-58), sonst nichts davon im HTML. */
+  ki: KiStatus | null;
+  /** Server-Texte, die als Warnung erscheinen (Weg ohne KI bleibt). */
+  kiWarnTexte: readonly string[];
+  onKiGelesen: (tabelle: ImportTabelle, zuordnung: ImportZuordnung, meldung: string | undefined) => void;
+  onKiVersucht: () => void;
+}
+
+type Quelle = 'datei' | 'pdf' | 'bild';
+
+const QUELLEN: { key: Quelle; titel: string; ki: boolean }[] = [
+  { key: 'datei', titel: 'Excel- oder CSV-Datei', ki: false },
+  { key: 'pdf', titel: 'PDF-Liste mit KI lesen', ki: true },
+  { key: 'bild', titel: 'Foto eines Typenschilds mit KI lesen', ki: true },
+];
+
+const QUELLE_SYMBOL = { datei: FileSpreadsheet, pdf: FileText, bild: Camera } as const;
+
+/** Quelle wählen (§6.37): Radio-Kacheln 56 px, Excel vorausgewählt und immer wählbar. */
+function QuellenWahl({
+  idBasis: id,
+  wert,
+  onWahl,
+  disabled,
+  verbleibend,
+}: {
+  idBasis: string;
+  wert: Quelle;
+  onWahl: (q: Quelle) => void;
+  disabled: boolean;
+  verbleibend: number;
+}) {
+  return (
+    <fieldset disabled={disabled} className="space-y-2">
+      <legend className="mb-2 font-display text-[1.0625rem] font-semibold leading-6 text-ink">Was möchten Sie importieren?</legend>
+      <div className="grid gap-2">
+        {QUELLEN.map((q) => {
+          const Symbol = QUELLE_SYMBOL[q.key];
+          return (
+            <label
+              key={q.key}
+              className="flex min-h-14 cursor-pointer items-center gap-3 rounded-flaeche border border-steel-400 bg-white px-3 py-2 hover:bg-steel-50 has-[:checked]:border-2 has-[:checked]:border-steel has-[:checked]:bg-steel-50 has-[:checked]:px-[11px] has-[:checked]:py-[7px] has-[:disabled]:cursor-not-allowed has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-steel"
+            >
+              <input
+                id={`${id}-${q.key}`}
+                type="radio"
+                name="importQuelle"
+                value={q.key}
+                checked={wert === q.key}
+                onChange={() => onWahl(q.key)}
+                className="size-5 shrink-0 accent-steel focus-visible:outline-none"
+              />
+              <Symbol aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0 text-steel" />
+              <span className="min-w-0 flex-1 font-semibold leading-5 text-ink">{q.titel}</span>
+              {q.ki && <Kennzeichen>KI-Vorschlag</Kennzeichen>}
+            </label>
+          );
+        })}
+      </div>
+      <p className="text-xs text-steel tabular-nums">
+        Heute noch {verbleibend} {verbleibend === 1 ? 'KI-Vorschlag' : 'KI-Vorschläge'} verfügbar.
+      </p>
+    </fieldset>
+  );
 }
 
 const MINI_ZEILEN = 3;
@@ -71,10 +138,15 @@ function MiniTabelle({ tabelle }: { tabelle: ImportTabelle }) {
  * Schritt 1 (§6.28): Datei wählen und lesen, danach Dateikarte mit Blatt, Kopfzeile, „Neu lesen“ und Mini-Tabelle.
  * Die Datei bleibt im Formular, damit „Neu lesen“ ohne erneute Wahl funktioniert. Demo: Beispieldatei.
  */
-export function ImportUploadForm({ tabelle, beispielVerfuegbar, onGelesen, onVerwerfen, onWeiter, herkunft }: Props) {
+export function ImportUploadForm({ tabelle, beispielVerfuegbar, onGelesen, onVerwerfen, onWeiter, herkunft, ki, kiWarnTexte, onKiGelesen, onKiVersucht }: Props) {
   const id = useId();
   const f = (s: string) => `${id}-${s}`;
   const dateiRef = useRef<HTMLInputElement>(null);
+  const [quelle, setQuelle] = useState<Quelle>('datei');
+  const [kiPending, setKiPending] = useState(false);
+  const kiAn = ki?.verfuegbar === true;
+  const kiTabelle = tabelle?.quelle === 'ki_dokument' ? tabelle : null;
+  const dateiTabelle = kiTabelle ? null : tabelle;
 
   const [state, formAction, pending] = useActionState(async (prev: ImportDateiState, fd: FormData): Promise<ImportDateiState> => {
     const beispiel = fd.get('_quelle') === 'beispiel';
@@ -100,11 +172,18 @@ export function ImportUploadForm({ tabelle, beispielVerfuegbar, onGelesen, onVer
   const andereDatei = () => {
     onVerwerfen();
     // Nach dem Umschalten ist das Feld wieder sichtbar.
-    requestAnimationFrame(() => dateiRef.current?.focus());
+    requestAnimationFrame(() => (quelle === 'datei' ? dateiRef.current : document.getElementById(`${id}-${quelle}`))?.focus());
   };
 
-  return (
-    <form action={formAction} onSubmit={onSubmit} encType="multipart/form-data" className="max-w-3xl space-y-4" noValidate>
+  const excelForm = (
+    <form
+      action={formAction}
+      onSubmit={onSubmit}
+      encType="multipart/form-data"
+      className="max-w-3xl space-y-4"
+      noValidate
+      hidden={kiTabelle !== null || (!tabelle && kiAn && quelle !== 'datei')}
+    >
       {zeigeMeldung && (
         <Meldung art="fehler">{state.meldung}</Meldung>
       )}
@@ -157,20 +236,20 @@ export function ImportUploadForm({ tabelle, beispielVerfuegbar, onGelesen, onVer
         )}
       </div>
 
-      {tabelle && (
+      {dateiTabelle && (
         <section aria-labelledby={f('karte')} className="karte space-y-4 p-4">
           <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
             <div className="flex min-w-0 items-start gap-2">
               <FileSpreadsheet aria-hidden="true" size={20} strokeWidth={1.75} className="mt-0.5 shrink-0 text-steel" />
               <div className="min-w-0">
                 <h3 id={f('karte')} className="font-mono text-base text-ink [overflow-wrap:anywhere]">
-                  {tabelle.dateiname}
+                  {dateiTabelle.dateiname}
                 </h3>
                 <p className="text-sm text-steel">
-                  {tabelle.zeilen.length} {tabelle.zeilen.length === 1 ? 'Zeile' : 'Zeilen'} · {tabelle.spalten.length}{' '}
-                  {tabelle.spalten.length === 1 ? 'Spalte' : 'Spalten'}
-                  {tabelle.blatt && ` · Blatt „${tabelle.blatt}“`}
-                  <span className="sr-only"> · {groesseText(tabelle.dateiGroesse)}</span>
+                  {dateiTabelle.zeilen.length} {dateiTabelle.zeilen.length === 1 ? 'Zeile' : 'Zeilen'} · {dateiTabelle.spalten.length}{' '}
+                  {dateiTabelle.spalten.length === 1 ? 'Spalte' : 'Spalten'}
+                  {dateiTabelle.blatt && ` · Blatt „${dateiTabelle.blatt}“`}
+                  <span className="sr-only"> · {groesseText(dateiTabelle.dateiGroesse)}</span>
                 </p>
               </div>
             </div>
@@ -180,13 +259,13 @@ export function ImportUploadForm({ tabelle, beispielVerfuegbar, onGelesen, onVer
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
-            {tabelle.blaetter.length > 1 && (
+            {dateiTabelle.blaetter.length > 1 && (
               <div>
                 <label htmlFor={f('blatt')} className="label">
                   Blatt
                 </label>
-                <select id={f('blatt')} name="blatt" defaultValue={tabelle.blatt ?? undefined} className="feld w-56 max-w-full">
-                  {tabelle.blaetter.map((b) => (
+                <select id={f('blatt')} name="blatt" defaultValue={dateiTabelle.blatt ?? undefined} className="feld w-56 max-w-full">
+                  {dateiTabelle.blaetter.map((b) => (
                     <option key={b} value={b}>
                       {b}
                     </option>
@@ -205,7 +284,7 @@ export function ImportUploadForm({ tabelle, beispielVerfuegbar, onGelesen, onVer
                 inputMode="numeric"
                 min={1}
                 max={IMPORT_MAX_KOPFZEILE}
-                defaultValue={tabelle.kopfzeile}
+                defaultValue={dateiTabelle.kopfzeile}
                 aria-invalid={state.feldfehler?.kopfzeile?.length ? true : undefined}
                 aria-describedby={state.feldfehler?.kopfzeile?.length ? fehlerId('kopfzeile') : undefined}
                 className="feld w-36"
@@ -220,7 +299,7 @@ export function ImportUploadForm({ tabelle, beispielVerfuegbar, onGelesen, onVer
           {/* Fehler beim Neu-Lesen (Ablagefläche ist ausgeblendet). */}
           <FeldFehler state={state} feld="datei" />
 
-          <MiniTabelle tabelle={tabelle} />
+          <MiniTabelle tabelle={dateiTabelle} />
 
           <div className="flex justify-end">
             <button type="button" className="btn btn-primaer" onClick={onWeiter} disabled={pending}>
@@ -230,5 +309,53 @@ export function ImportUploadForm({ tabelle, beispielVerfuegbar, onGelesen, onVer
         </section>
       )}
     </form>
+  );
+
+  if (!kiAn && !kiTabelle) return excelForm;
+
+  return (
+    <div className="max-w-3xl space-y-4">
+      {!tabelle && (
+        <QuellenWahl idBasis={id} wert={quelle} onWahl={setQuelle} disabled={kiPending} verbleibend={ki ? Math.max(0, ki.maxAufrufe - ki.aufrufeHeute) : 0} />
+      )}
+      {excelForm}
+      {!tabelle && kiAn && quelle !== 'datei' && (
+        <KiDokumentForm key={quelle} art={quelle} warnTexte={kiWarnTexte} onPending={setKiPending} onGelesen={onKiGelesen} onVersucht={onKiVersucht} />
+      )}
+      {kiTabelle && (
+        <section aria-labelledby={f('ki-karte')} className="karte space-y-4 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+            <div className="flex min-w-0 items-start gap-2">
+              {kiTabelle.dateiTyp === 'bild' ? (
+                <Camera aria-hidden="true" size={20} strokeWidth={1.75} className="mt-0.5 shrink-0 text-steel" />
+              ) : (
+                <FileText aria-hidden="true" size={20} strokeWidth={1.75} className="mt-0.5 shrink-0 text-steel" />
+              )}
+              <div className="min-w-0">
+                <h3 id={f('ki-karte')} className="font-mono text-base text-ink [overflow-wrap:anywhere]">
+                  {kiTabelle.dateiname}
+                </h3>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-steel">
+                  <span>
+                    {kiTabelle.zeilen.length} {kiTabelle.zeilen.length === 1 ? 'Vorschlag' : 'Vorschläge'}
+                    <span className="sr-only"> · {groesseText(kiTabelle.dateiGroesse)}</span>
+                  </span>
+                  <Kennzeichen>KI-Vorschlag</Kennzeichen>
+                </p>
+              </div>
+            </div>
+            <button type="button" className="btn btn-still" onClick={andereDatei}>
+              Andere Datei wählen
+            </button>
+          </div>
+          <MiniTabelle tabelle={kiTabelle} />
+          <div className="flex justify-end">
+            <button type="button" className="btn btn-primaer" onClick={onWeiter}>
+              Weiter zu den Vorgaben
+            </button>
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
