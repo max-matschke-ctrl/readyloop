@@ -1,38 +1,34 @@
 import type { ReactNode } from 'react';
+import { kompaktAussagen } from '@/domain/kompakt';
 import type { OeffentlicheGeraeteansicht as Ansicht } from '@/domain/types';
-import { NutzungsHinweis } from './NutzungsHinweis';
-import { PruefartKurzliste } from './PruefartKurzliste';
+import { KompaktAussagen, KompaktNutzung, kompaktPlakette } from './KompaktAussagen';
+import { PruefnachweisAufklapper } from './PruefnachweisAufklapper';
 import { Pruefplakette } from './Pruefplakette';
 import { zeitpunkt } from './format';
 
 interface Props {
   ansicht: Ansicht;
-  /** Aktionen (TokenAktionen) direkt unter der Kennung (§6.18). */
+  /** Aktionen (TokenAktionen) unter den Aussagen (DS+ §8.12). */
   aktionen?: ReactNode;
 }
 
 /**
- * Öffentliche Geräteansicht (§8.12): Nutzungsband groß zuerst (DOM und Bild), dann Kennung mit Plakette 96
- * („Aktueller Stand“), Aktionen, Prüfungen (immer offen), Fuß mit „Stand“.
- * Kein Bereich, kein Halter, keine Mängelbeschreibung, kein PDF-Link (F-24).
+ * Öffentliche Geräteansicht kompakt (DS+ §8.12, F-47). Reihenfolge im DOM: Nutzungsband (erstes Element in main),
+ * Kennung mit Plakette 96 „Aktueller Stand“ (E-11), Aussagen „Geprüft“ und „Mängel“, Aktionen,
+ * Prüfnachweis eingeklappt, Fuß „Stand“. Kein Bereich, kein Halter, keine Mängelbeschreibung (F-24),
+ * keine Frist, Quelle oder Stufe (F-44). Als Fragment, damit das Band direkt in main steht.
  */
 export function OeffentlicheGeraeteansicht({ ansicht, aktionen }: Props) {
-  const herstellerTyp = [ansicht.hersteller, ansicht.typ].filter(Boolean).join(' · ');
-  return (
-    <div className="space-y-6">
-      <NutzungsHinweis
-        groesse="gross"
-        nutzung={ansicht.nutzung}
-        gesamtStatus={ansicht.gesamtStatus}
-        grund={ansicht.gesamtStatusGrund}
-        betriebsstatus={ansicht.betriebsstatus}
-        naechsteFaelligkeit={ansicht.naechsteFaelligkeit}
-        className="rounded-flaeche"
-      />
+  const aussagen = kompaktAussagen(ansicht);
+  const plakette = kompaktPlakette(aussagen, ansicht.naechsteFaelligkeit);
 
-      <header className="flex items-start gap-4">
+  return (
+    <>
+      <KompaktNutzung aussagen={aussagen} groesse="seite" />
+
+      <header className="mt-6 flex items-start gap-4">
         <figure className="flex shrink-0 flex-col items-center gap-1">
-          <Pruefplakette status={ansicht.gesamtStatus} faelligAm={ansicht.naechsteFaelligkeit} groesse={96} />
+          <Pruefplakette status={plakette.status} faelligAm={plakette.faelligAm} groesse={96} />
           <figcaption className="text-xs text-steel">Aktueller Stand</figcaption>
         </figure>
         <div className="min-w-0 space-y-1 pt-1">
@@ -45,28 +41,31 @@ export function OeffentlicheGeraeteansicht({ ansicht, aktionen }: Props) {
               {ansicht.inventarnummer}
             </p>
           )}
-          {herstellerTyp && <p className="text-base text-ink">{herstellerTyp}</p>}
           <p className="text-sm text-steel">{ansicht.organisationName}</p>
         </div>
       </header>
 
-      {aktionen}
+      <div className="mt-4">
+        <KompaktAussagen aussagen={aussagen} groesse="seite" ohneNutzungsband />
+      </div>
 
-      <section aria-labelledby="pruefungen-titel" className="space-y-3">
-        <h2 id="pruefungen-titel" className="text-xl font-semibold leading-7 text-ink">
-          Prüfungen
-        </h2>
-        <div className="karte p-4">
-          <PruefartKurzliste pruefarten={ansicht.pruefarten} />
-        </div>
-      </section>
+      {aktionen && <div className="mt-6">{aktionen}</div>}
 
-      <footer className="space-y-0.5 border-t border-steel-200 pt-3 text-xs text-steel">
+      <div className="mt-8">
+        <PruefnachweisAufklapper
+          pruefarten={ansicht.pruefarten}
+          kategorie={ansicht.kategorie}
+          hersteller={ansicht.hersteller}
+          typ={ansicht.typ}
+        />
+      </div>
+
+      <footer className="mt-8 space-y-0.5 border-t border-steel-200 pt-3 text-xs text-steel">
         <p>
           Stand: <span className="font-mono tabular-nums">{zeitpunkt(ansicht.stand)} Uhr</span>
         </p>
         <p>Diese Seite zeigt den Prüfstatus zum Zeitpunkt des Aufrufs.</p>
       </footer>
-    </div>
+    </>
   );
 }

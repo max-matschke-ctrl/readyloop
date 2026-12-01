@@ -71,10 +71,11 @@ export const PRUEFER_TYP_LABEL: Record<PrueferTyp, string> = {
   benutzer: 'Benutzer',
 };
 
-export const DATUMSHERKUNFT = ['nachweis', 'pruefbericht', 'plakette', 'unbekannt'] as const;
+export const DATUMSHERKUNFT = ['nachweis', 'pruefbericht', 'plakette', 'import', 'unbekannt'] as const; // I4a: + 'import' (F-55)
 export type Datumsherkunft = (typeof DATUMSHERKUNFT)[number];
 
-/** Herkunftswerte, die bei der Ersterfassung wählbar sind ('nachweis' entsteht nur durch erfassten Nachweis). */
+/** Herkunftswerte, die bei der Ersterfassung wählbar sind ('nachweis' entsteht nur durch erfassten Nachweis,
+ *  'import' nur durch den Import). */
 export const ERSTERFASSUNG_HERKUNFT = ['pruefbericht', 'plakette', 'unbekannt'] as const;
 export type ErsterfassungHerkunft = (typeof ERSTERFASSUNG_HERKUNFT)[number];
 
@@ -82,6 +83,7 @@ export const DATUMSHERKUNFT_LABEL: Record<Datumsherkunft, string> = {
   nachweis: 'Nachweis in Readyloop',
   pruefbericht: 'Prüfbericht (Altbestand)',
   plakette: 'Prüfplakette am Gerät',
+  import: 'Import aus Datei',
   unbekannt: 'unbekannt',
 };
 
@@ -210,6 +212,7 @@ export const EREIGNIS_TYPEN = [
   'zuordnung_geaendert',
   'etikett_erneuert',
   'erinnerung_einstellung_gespeichert', // I3 (F-42)
+  'geraete_importiert', // I4a (F-56)
 ] as const;
 export type EreignisTyp = (typeof EREIGNIS_TYPEN)[number];
 
@@ -231,6 +234,7 @@ export const EREIGNIS_LABEL: Record<EreignisTyp, string> = {
   zuordnung_geaendert: 'Zuordnung geändert',
   etikett_erneuert: 'Aufkleber erneuert',
   erinnerung_einstellung_gespeichert: 'Erinnerungen eingestellt',
+  geraete_importiert: 'Geräte importiert',
 };
 
 export const AKTIONEN = [
@@ -262,6 +266,7 @@ export const AKTIONEN = [
   'erinnerung.protokoll', // I3: Versandprotokoll (F-41)
   'mail.vorschau', // I3: /admin/mails, nur Mail-Modus 'vorschau' (F-37)
   'benachrichtigung.eigene', // I3: eigene Mails ansehen, abbestellbare ab-/anbestellen (F-40)
+  'geraet.importieren', // I4a: Excel/CSV-Import (F-49–F-57)
 ] as const;
 export type Aktion = (typeof AKTIONEN)[number];
 
@@ -358,6 +363,7 @@ export interface Geraet {
   betriebsstatus: Betriebsstatus;
   angelegtAm: IsoDateTime;
   zugeordnetAn: Id | null; // Benutzer-ID eines Mitarbeiters; nur kategorie 'personenbezogen' (F-22)
+  importId: Id | null; // I4a: gesetzt nur bei Anlage durch Import
 }
 
 /** Snapshot einer freigegebenen Frist (R-04). */
@@ -764,6 +770,8 @@ export interface GeraetStatusKern {
   naechsteFaelligkeit: IsoDate | null;
   nutzung: Nutzung;
   pruefarten: OeffentlichePruefart[]; // nach Status-Schwere (FRIST_STATUS), dann Bezeichnung
+  offeneMaengel: number; // I3K: offen + in_bearbeitung, ohne Details (auch öffentliche Ansicht, Q-61)
+  gefaehrlicherMangelOffen: boolean; // I3K
 }
 
 export interface OeffentlicheGeraeteansicht extends GeraetStatusKern {
@@ -774,12 +782,58 @@ export interface OeffentlicheGeraeteansicht extends GeraetStatusKern {
 export interface GeraetKurzansicht extends GeraetStatusKern {
   geraetId: Id;
   bereichName: string;
-  offeneMaengel: number; // Anzahl offen + in_bearbeitung, ohne Details
-  zugeordnetMir: boolean;
+  zugeordnetMir: boolean; // offeneMaengel kommt seit I3K aus GeraetStatusKern
   uebernahme: UebernahmeZustand | null; // null = nicht kategorie 'wechselnd'
   /** null = Übernahme möglich. FE zeigt „Gerät übernehmen“ nur bei uebernahme ∈ {frei, von_anderen} und uebernahmeHinweis === null. */
   uebernahmeHinweis: UebernahmeHinweis | null;
 }
+
+// ---------- Kompakte MA-Ansicht (I3K, F-44–F-48) ----------
+
+export type MaengelAussage =
+  | { art: 'keine' }
+  | { art: 'offen'; anzahl: number } // ≥ 1, kein gefährlicher
+  | { art: 'gefaehrlich'; anzahl: number }; // ≥ 1 gefährlicher; anzahl = alle offenen
+
+export type PruefAussage =
+  | { art: 'geprueft_bis'; datum: IsoDate } // alle Prüfarten ok/bald_faellig
+  | { art: 'ueberfaellig'; seit: IsoDate } // frühestes überschrittenes faelligAm (auch außer Betrieb)
+  | { art: 'vor_nutzung_pruefen'; grund: 'anlass' | 'nicht_bestanden' }
+  | { art: 'unbekannt' } // Prüfdatum unbekannt
+  | { art: 'nicht_festgelegt' }; // keine freigegebene Frist oder keine Prüfart
+
+export const KOMPAKT_NUTZUNG_GRUENDE = ['ausser_betrieb', 'gefaehrlicher_mangel', 'pruefung_ueberfaellig', 'nicht_bestanden', 'anlass'] as const;
+export type KompaktNutzungGrund = (typeof KOMPAKT_NUTZUNG_GRUENDE)[number];
+
+export interface KompaktAussagen {
+  nutzung: Nutzung; // F-21, unverändert berechnet
+  nutzungGrund: KompaktNutzungGrund | null; // nur bei nicht_verwenden (F-45 Nr. 2)
+  pruefung: PruefAussage;
+  maengel: MaengelAussage;
+}
+
+export interface KompaktTexte {
+  nutzung: string; // 'Verwendbar' | 'Vor Nutzung Verantwortlichen fragen' | 'Nicht verwenden – {Grund}'
+  nutzungZusatz: string | null; // bei verwendbar: SICHTKONTROLLE_HINWEIS (Q-64)
+  pruefung: string; // z. B. 'Geprüft bis 12.03.2027', 'Prüfung überfällig seit 01.11.2026'
+  maengel: string; // 'Keine offenen Mängel' | '1 Mangel gemeldet' | 'Gefährlicher Mangel gemeldet · 2 Mängel offen'
+}
+
+export const KOMPAKT_NUTZUNG_LABEL: Record<Nutzung, string> = {
+  nicht_verwenden: 'Nicht verwenden',
+  unklar: 'Vor Nutzung Verantwortlichen fragen',
+  verwendbar: 'Verwendbar',
+};
+
+export const KOMPAKT_NUTZUNG_GRUND_LABEL: Record<KompaktNutzungGrund, string> = {
+  ausser_betrieb: 'Außer Betrieb',
+  gefaehrlicher_mangel: 'Gefährlicher Mangel gemeldet',
+  pruefung_ueberfaellig: 'Prüfung überfällig',
+  nicht_bestanden: 'Letzte Prüfung nicht bestanden',
+  anlass: 'Muss vor der Nutzung geprüft werden',
+};
+
+export const SICHTKONTROLLE_HINWEIS = 'Vor Benutzung auf sichtbare Schäden prüfen.';
 
 export interface MeinGeraet extends GeraetKurzansicht {
   bezug: 'zugeordnet' | 'uebernommen';
@@ -1117,3 +1171,193 @@ export interface ActionState {
 }
 
 export const INITIAL_ACTION_STATE: ActionState = { status: 'idle' };
+
+// ---------- Import (I4a, F-49–F-57) ----------
+
+export const IMPORT_MAX_ZEILEN = 500;
+export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+export const IMPORT_MAX_ENTPACKT_BYTES = 50 * 1024 * 1024;
+export const IMPORT_MAX_SPALTEN = 50;
+export const IMPORT_MAX_ZELLE = 500;
+export const IMPORT_MAX_KOPFZEILE = 20;
+export const IMPORT_PRUEFART_STANDARD = 'Wiederkehrende Prüfung';
+
+export const IMPORT_DATEITYPEN = ['xlsx', 'csv'] as const; // I4b: + 'pdf', 'bild'
+export type ImportDateiTyp = (typeof IMPORT_DATEITYPEN)[number];
+
+export const IMPORT_QUELLEN = ['datei'] as const; // I4b: + 'ki_tabelle', 'ki_dokument'
+export type ImportQuelle = (typeof IMPORT_QUELLEN)[number];
+
+export const IMPORT_ZIELFELDER = [
+  'bezeichnung',
+  'inventarnummer',
+  'seriennummer',
+  'hersteller',
+  'typ',
+  'baujahr',
+  'bereich',
+  'kategorie',
+  'geraetegruppe',
+  'pruefart',
+  'letztePruefung',
+  'herstellerfristMonate',
+  'herstellerfristQuelle',
+] as const;
+export type ImportZielfeld = (typeof IMPORT_ZIELFELDER)[number];
+
+export const IMPORT_ZIELFELD_LABEL: Record<ImportZielfeld, string> = {
+  bezeichnung: 'Bezeichnung',
+  inventarnummer: 'Inventarnummer',
+  seriennummer: 'Seriennummer',
+  hersteller: 'Hersteller',
+  typ: 'Typ',
+  baujahr: 'Baujahr',
+  bereich: 'Bereich',
+  kategorie: 'Kategorie',
+  geraetegruppe: 'Gerätegruppe',
+  pruefart: 'Prüfart (nur bei „Sonstiges“)',
+  letztePruefung: 'Letzte Prüfung',
+  herstellerfristMonate: 'Herstellerfrist (Monate)',
+  herstellerfristQuelle: 'Quelle der Herstellerfrist',
+};
+
+/** Spaltenindex (0-basiert) je Zielfeld; fehlend = nicht zugeordnet. */
+export type ImportZuordnung = Partial<Record<ImportZielfeld, number>>;
+
+export interface ImportZeile {
+  nr: number; // Zeilennummer in der Datei, 1-basiert
+  zellen: string[]; // Länge = spalten.length, Text normalisiert (F-50)
+  gekuerzt: number[]; // Spaltenindizes, deren Zelle auf IMPORT_MAX_ZELLE gekürzt wurde
+}
+
+export interface ImportTabelle {
+  quelle: ImportQuelle;
+  dateiname: string; // ohne Pfad, ≤ 200 Zeichen
+  dateiTyp: ImportDateiTyp;
+  dateiGroesse: number; // Bytes
+  dateiSha256: string; // hex, 64 Zeichen
+  blatt: string | null; // nur xlsx
+  blaetter: string[]; // xlsx: alle Blattnamen; sonst []
+  kopfzeile: number; // 1-basiert
+  spalten: string[];
+  zeilen: ImportZeile[]; // ≤ IMPORT_MAX_ZEILEN
+  ki: null; // I4b GEÄNDERT: KiTabellenMeta | null
+  signatur: string; // base64url HMAC-SHA256 über alle übrigen Felder (F-50)
+}
+
+export interface ImportVorgaben {
+  bereichId: Id | null;
+  kategorie: GeraeteKategorie | null;
+  geraetegruppe: string | null; // Schlüssel oder 'sonstiges'
+  pruefartBezeichnung: string | null; // null = IMPORT_PRUEFART_STANDARD; '' = keine Vorgabe
+  herstellerfristBestaetigt: boolean; // F-55
+  herstellerfristQuelle: string | null; // Pflicht (≥ 3), wenn herstellerfristMonate zugeordnet und herstellerfristQuelle nicht
+}
+
+export interface ImportUeberschreibung {
+  nr: number;
+  bereichId?: Id;
+  kategorie?: GeraeteKategorie;
+  geraetegruppe?: string;
+}
+
+export interface ImportEntwurf {
+  tabelle: ImportTabelle;
+  zuordnung: ImportZuordnung;
+  vorgaben: ImportVorgaben;
+  ueberschreibungen: ImportUeberschreibung[];
+}
+
+export const IMPORT_MELDUNG_ARTEN = ['fehler', 'warnung', 'hinweis'] as const;
+export type ImportMeldungArt = (typeof IMPORT_MELDUNG_ARTEN)[number];
+export interface ImportMeldung {
+  art: ImportMeldungArt;
+  feld: ImportZielfeld | null;
+  text: string; // ein Satz, nennt den Wert, nicht die Zeilennummer (die steht an der Zeile)
+}
+
+export interface ImportDublette {
+  feld: 'inventarnummer' | 'seriennummer';
+  ort: 'bestand' | 'datei';
+  geraetId: Id | null; // nur 'bestand' und im Geltungsbereich
+  zeileNr: number | null; // nur 'datei': erste Zeile mit demselben Wert
+}
+
+export interface ImportPruefartVorschau {
+  katalogSchluessel: string | null;
+  bezeichnung: string;
+  katalogEntwurf: boolean; // passender Katalogeintrag nur als Entwurf
+  letztePruefung: IsoDate | null;
+  letztePruefungHerkunft: Datumsherkunft; // I4a: 'import' | 'unbekannt'
+  herstellerfristMonate: number | null;
+  herstellerfristQuelle: string | null;
+}
+
+export const IMPORT_ZEILEN_STATUS = ['bereit', 'warnung', 'fehler'] as const;
+export type ImportZeilenStatus = (typeof IMPORT_ZEILEN_STATUS)[number];
+
+export interface ImportZeilenErgebnis {
+  nr: number;
+  status: ImportZeilenStatus;
+  waehlbar: boolean; // status !== 'fehler'
+  vorausgewaehlt: boolean; // status === 'bereit' (I4b: KI-Zeilen nie)
+  bezeichnung: string | null;
+  inventarnummer: string | null;
+  seriennummer: string | null;
+  hersteller: string | null;
+  typ: string | null;
+  baujahr: number | null;
+  bereichId: Id | null;
+  bereichName: string | null;
+  kategorie: GeraeteKategorie | null;
+  geraetegruppe: string | null;
+  geraetegruppeLabel: string | null;
+  pruefarten: ImportPruefartVorschau[];
+  meldungen: ImportMeldung[];
+  dubletten: ImportDublette[];
+  ki: null; // I4b GEÄNDERT: KiZeilenMeta | null
+}
+
+export interface ImportVorschau {
+  zeilen: ImportZeilenErgebnis[];
+  zaehler: { gesamt: number; bereit: number; warnung: number; fehler: number };
+  ignorierteSpalten: string[];
+  hinweise: string[]; // z. B. 'Datum gilt bei mehreren Prüfarten nur für die erste.'
+}
+
+export interface GeraetImport {
+  id: Id;
+  organisationId: Id;
+  quelle: ImportQuelle;
+  dateiname: string;
+  dateiTyp: ImportDateiTyp;
+  dateiGroesse: number;
+  dateiSha256: string;
+  zeilenGesamt: number;
+  angelegt: number;
+  erstelltVon: Id;
+  erstelltVonName: string;
+  erstelltAm: IsoDateTime;
+  kiModell: string | null; // I4a immer null
+}
+
+export interface ImportProtokoll {
+  import: GeraetImport;
+  geraete: { id: Id; bezeichnung: string; inventarnummer: string | null; bereichName: string }[];
+}
+
+export interface ImportKontext {
+  eingerichtet: boolean; // Signatur-Schlüssel vorhanden (Q-75)
+  bereiche: Bereich[]; // nur Bereiche, in denen die Sitzung anlegen darf
+  gruppen: GeraetegruppeOption[];
+  beispielVerfuegbar: boolean; // nur Demo-Modus
+}
+
+export interface ImportDateiState extends ActionState {
+  tabelle?: ImportTabelle;
+  zuordnung?: ImportZuordnung; // Vorschlag (F-51)
+}
+
+export interface ImportVorschauState extends ActionState {
+  vorschau?: ImportVorschau;
+}

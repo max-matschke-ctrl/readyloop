@@ -3,6 +3,7 @@
 // Supabase: Ereignisse entstehen per Trigger; der Parameter `ereignis` wird dort ignoriert und dient der Demo.
 // Gleiche Ereignisdaten in beiden Implementierungen (F-19).
 import type { BisherigerPosten } from '@/domain/erinnerungen';
+import type { ImportBestand, ImportGeraetAnlage } from '@/domain/import';
 import type {
   AbbestellbareMailArt,
   Anlass,
@@ -15,6 +16,7 @@ import type {
   FestgelegteFrist,
   GbuDokument,
   Geraet,
+  GeraetImport,
   GeraetPruefart,
   GeraetToken,
   Id,
@@ -241,4 +243,16 @@ export interface Repository {
   setzeEigeneAbmeldung(daten: { organisationId: Id; benutzerId: Id; art: AbbestellbareMailArt; abgemeldet: boolean; jetzt: IsoDateTime }): Promise<void>;
   /** Supabase: RPC mail_protokoll; 42501 für Nicht-ADM/SIF → RepositoryFehler. */
   listeMailProtokoll(organisationId: Id, filter: WirksamerProtokollFilter): Promise<ProtokollRohdaten>;
+
+  // I4a (§13.6)
+  /** Normalisierte Werte; existiert über alle Geräte der Organisation, geraetId nur im Geltungsbereich.
+   *  Supabase: RPC import_dubletten (security definer); 42501 für Nicht-ADM/VER → RepositoryFehler. */
+  importDubletten(organisationId: Id, inventarnummern: string[], seriennummern: string[]): Promise<ImportBestand>;
+  /** Atomar: Import-Zeile + alle Geräte mit Prüfarten (+ Token, Ereignisse). Wirft mit Zeilennummer bei Verletzung.
+   *  Supabase: RPC geraete_importieren; Ereignisse per Trigger. Setzt nie frist_*. */
+  geraeteImportieren(imp: Omit<GeraetImport, 'erstelltVonName' | 'erstelltAm'>, anlagen: ImportGeraetAnlage[]): Promise<Id>;
+  /** Neueste zuerst; nurVon = nur Importe dieser Person (VER). RLS: ADM alle, VER eigene. */
+  listeImporte(organisationId: Id, nurVon: Id | null): Promise<GeraetImport[]>;
+  holeImport(id: Id): Promise<GeraetImport | null>;
+  listeGeraeteVonImport(importId: Id): Promise<Geraet[]>;
 }

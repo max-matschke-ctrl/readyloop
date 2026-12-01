@@ -1,4 +1,4 @@
-// Vertrag §3.5/§5.4 – Datenzugriffsschicht (BE-6, BE-11).
+// Vertrag §3.5/§5.4/§13.7 – Datenzugriffsschicht (BE-6, BE-11, BE-30).
 // Nur aus Server Components, Server Actions und Route Handlern importieren.
 import { notFound, redirect } from 'next/navigation';
 import { istTokenFormat } from '@/domain/nutzung';
@@ -16,10 +16,13 @@ import type {
   EtikettenFilter,
   GeraetKurzansicht,
   GeraetDetail,
+  GeraetImport,
   GeraeteFilter,
   GeraetegruppeOption,
   GeraetListenEintrag,
   Id,
+  ImportKontext,
+  ImportProtokoll,
   IsoDate,
   MailModus,
   MailVorschauSeite,
@@ -42,6 +45,7 @@ import * as erinnerungen from './dienste-erinnerungen';
 import { holeSystemRepository } from './erinnerungen/system';
 import { mailModus as mailModusIntern } from './mail/index';
 import * as etiketten from './dienste-etiketten';
+import * as importDienste from './dienste-import';
 import * as maengel from './dienste-maengel';
 import * as mitarbeiter from './dienste-mitarbeiter';
 import * as verwaltung from './dienste-verwaltung';
@@ -310,4 +314,25 @@ export async function holeAbmeldeSeite(token: string): Promise<AbmeldeSeite | nu
     console.error('holeAbmeldeSeite', e instanceof Error ? e.message : 'Fehler');
     return null;
   }
+}
+
+// ---------- Import (I4a, §13.7, BE-33) ----------
+
+/** geraet.importieren (sonst notFound()). */
+export async function holeImportKontext(): Promise<ImportKontext> {
+  const sitzung = await erfordereSitzung('geraet.importieren');
+  return importDienste.holeImportKontext(sitzung, await holeRepository(sitzung), betriebsmodusIntern() === 'demo');
+}
+
+/** geraet.importieren (sonst notFound()). ADM alle der Organisation, VER nur eigene; neueste zuerst. */
+export async function listeImporte(): Promise<GeraetImport[]> {
+  const sitzung = await erfordereSitzung('geraet.importieren');
+  return importDienste.listeImporte(sitzung, await holeRepository(sitzung));
+}
+
+/** null, wenn nicht vorhanden oder !darfImportSehen. Geräte nur, soweit im Geltungsbereich. */
+export async function holeImportProtokoll(id: Id): Promise<ImportProtokoll | null> {
+  const sitzung = await erfordereSitzung();
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return importDienste.holeImportProtokoll(sitzung, await holeRepository(sitzung), id);
 }

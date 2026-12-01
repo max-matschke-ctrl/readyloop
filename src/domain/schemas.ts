@@ -1,4 +1,4 @@
-// Vertrag Inkrement 1 + 2 + I3M + I3 – siehe docs/backlog.md §3.2, §5.2, §7.2 und §9.2
+// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a – siehe docs/backlog.md §3.2, §5.2, §7.2, §9.2 und §13.2
 import { z } from 'zod';
 import {
   ABBESTELLBARE_MAIL_ARTEN,
@@ -10,6 +10,14 @@ import {
   ESKALATION_MAX_TAGE,
   ETIKETTEN_MAX,
   GERAETE_KATEGORIEN,
+  IMPORT_DATEITYPEN,
+  IMPORT_MAX_BYTES,
+  IMPORT_MAX_KOPFZEILE,
+  IMPORT_MAX_SPALTEN,
+  IMPORT_MAX_ZEILEN,
+  IMPORT_MAX_ZELLE,
+  IMPORT_QUELLEN,
+  IMPORT_ZIELFELDER,
   MAIL_ARTEN,
   MANGEL_SCHWEREN,
   PRUEF_ERGEBNISSE,
@@ -18,6 +26,7 @@ import {
   STAFFEL_MAX_WERTE,
   VERSAND_STATUS,
   WAEHLBARER_BETRIEBSSTATUS,
+  type ImportEntwurf,
 } from './types';
 
 export const PDF_MAX_BYTES = 10 * 1024 * 1024;
@@ -329,4 +338,94 @@ export const protokollFilterSchema = z.object({
   art: z.enum(MAIL_ARTEN).optional(),
   bereich: z.string().min(1).optional(), // → ProtokollFilter.bereichId
   seite: z.coerce.number().int().min(1).max(1000).optional(),
+});
+
+// ---------- Import (I4a, F-49–F-57) ----------
+
+/** String → JSON.parse; Fehler „Importdaten unlesbar“ (Muster wie pruefartenJson). */
+const jsonText = z.string().transform((s, ctx) => {
+  try {
+    return JSON.parse(s) as unknown;
+  } catch {
+    ctx.addIssue({ code: 'custom', message: 'Importdaten unlesbar' });
+    return z.NEVER;
+  }
+});
+
+/** Felder neben der Datei (File wird in der Action auf Typ und Größe geprüft). */
+export const importDateiSchema = z.object({
+  blatt: optText(100),
+  kopfzeile: z.preprocess(leerZuNull, z.coerce.number().int().min(1).max(IMPORT_MAX_KOPFZEILE).nullable()),
+});
+
+// Tabelle ohne Transformationen: die Signatur (F-50) gilt für exakt diese Werte.
+const importZeileSchema = z.object({
+  nr: z.number().int().min(1),
+  zellen: z.array(z.string().max(IMPORT_MAX_ZELLE)).max(IMPORT_MAX_SPALTEN),
+  gekuerzt: z.array(z.number().int().min(0).max(IMPORT_MAX_SPALTEN - 1)).max(IMPORT_MAX_SPALTEN),
+});
+
+const importTabelleSchema = z
+  .object({
+    quelle: z.enum(IMPORT_QUELLEN),
+    dateiname: z.string().min(1).max(200),
+    dateiTyp: z.enum(IMPORT_DATEITYPEN),
+    dateiGroesse: z.number().int().min(1).max(IMPORT_MAX_BYTES),
+    dateiSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    blatt: z.string().max(100).nullable(),
+    blaetter: z.array(z.string().max(100)).max(IMPORT_MAX_SPALTEN),
+    kopfzeile: z.number().int().min(1),
+    spalten: z.array(z.string().max(IMPORT_MAX_ZELLE)).min(1).max(IMPORT_MAX_SPALTEN),
+    zeilen: z.array(importZeileSchema).max(IMPORT_MAX_ZEILEN),
+    ki: z.null(),
+    signatur: z.string().min(1).max(200),
+  })
+  .refine((t) => t.zeilen.every((r) => r.zellen.length === t.spalten.length), {
+    message: 'Importdaten unlesbar',
+    path: ['zeilen'],
+  });
+
+const importZuordnungSchema = z.partialRecord(z.enum(IMPORT_ZIELFELDER), z.number().int().min(0).max(IMPORT_MAX_SPALTEN - 1));
+
+const importVorgabenSchema = z.object({
+  bereichId: z.string().min(1).nullable(),
+  kategorie: z.enum(GERAETE_KATEGORIEN).nullable(),
+  geraetegruppe: z.string().min(1).max(100).nullable(),
+  pruefartBezeichnung: z.string().max(120).nullable(),
+  herstellerfristBestaetigt: z.boolean(),
+  herstellerfristQuelle: z.string().max(200).nullable(),
+});
+
+const importUeberschreibungSchema = z.object({
+  nr: z.number().int().min(1),
+  bereichId: z.string().min(1).optional(),
+  kategorie: z.enum(GERAETE_KATEGORIEN).optional(),
+  geraetegruppe: z.string().min(1).max(100).optional(),
+});
+
+/** Struktur des Entwurfs; Signatur und Inhalt prüft der Dienst (F-50). Grenzen: zeilen ≤ IMPORT_MAX_ZEILEN,
+ *  spalten ≤ IMPORT_MAX_SPALTEN, Zellen ≤ IMPORT_MAX_ZELLE, Zuordnung 0 ≤ i < spalten.length und ohne doppelte Spalten,
+ *  ueberschreibungen ≤ IMPORT_MAX_ZEILEN. */
+export const importEntwurfSchema: z.ZodType<ImportEntwurf> = z
+  .object({
+    tabelle: importTabelleSchema,
+    zuordnung: importZuordnungSchema,
+    vorgaben: importVorgabenSchema,
+    ueberschreibungen: z.array(importUeberschreibungSchema).max(IMPORT_MAX_ZEILEN),
+  })
+  .refine((e) => Object.values(e.zuordnung).every((i) => i === undefined || i < e.tabelle.spalten.length), {
+    message: 'Zuordnung verweist auf eine Spalte, die es nicht gibt.',
+    path: ['zuordnung'],
+  })
+  .refine(
+    (e) => {
+      const indizes = Object.values(e.zuordnung).filter((i): i is number => i !== undefined);
+      return new Set(indizes).size === indizes.length;
+    },
+    { message: 'Eine Spalte ist mehreren Feldern zugeordnet.', path: ['zuordnung'] },
+  );
+
+export const importPruefenSchema = z.object({ entwurfJson: jsonText.pipe(importEntwurfSchema) });
+export const importUebernehmenSchema = importPruefenSchema.extend({
+  zeilen: z.array(z.coerce.number().int().min(1)).min(1, 'Bitte mindestens eine Zeile auswählen.').max(IMPORT_MAX_ZEILEN),
 });

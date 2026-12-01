@@ -130,7 +130,7 @@ describe('Migration init', () => {
     ['frist_stufe', STUFEN],
     ['frist_quelle', FRIST_QUELLEN],
     ['ergebnis', PRUEF_ERGEBNISSE],
-    ['letzte_pruefung_herkunft', DATUMSHERKUNFT],
+    ['letzte_pruefung_herkunft', DATUMSHERKUNFT.filter((h) => h !== 'import')], // I4a-Herkunft: eigene Migration (BE-34)
     // I1-Migration kennt nur die I1-Typen; die I2-Typen prüft BE-9 gegen die I2-Migration.
     ['typ', EREIGNIS_TYPEN.filter((t) => ['geraet_angelegt', 'frist_freigegeben', 'nachweis_erfasst'].includes(t))],
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
@@ -243,7 +243,7 @@ describe('Migration Inkrement 2', () => {
     ['art', ANLASS_ARTEN],
     ['schwere', MANGEL_SCHWEREN],
     ['status', MANGEL_STATUS],
-    ['typ', EREIGNIS_TYPEN.filter((t) => !['zuordnung_geaendert', 'etikett_erneuert', 'erinnerung_einstellung_gespeichert'].includes(t))], // I3M/I3-Typen: eigene Migration
+    ['typ', EREIGNIS_TYPEN.filter((t) => !['zuordnung_geaendert', 'etikett_erneuert', 'erinnerung_einstellung_gespeichert', 'geraete_importiert'].includes(t))], // I3M/I3/I4a-Typen: eigene Migration
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql2OhneKommentare, spalte)].sort()).toEqual([...werte].sort());
   });
@@ -367,7 +367,7 @@ describe('Migration Inkrement I3M', () => {
   it('Migrationsversionen sind eindeutig (Zeitstempel-Präfix)', () => {
     const versionen = readdirSync(MIGRATIONEN).filter((f) => f.endsWith('.sql')).map((f) => f.split('_')[0]);
     expect(new Set(versionen).size).toBe(versionen.length);
-    expect(versionen.at(-1)).toBe('20261130000000'); // I3 (BE-27)
+    expect(versionen.at(-1)).toBe('20261202000000'); // I4a (BE-34)
   });
 
   it('neue Tabellen geraet_token und uebernahme mit RLS und organisation_id', () => {
@@ -425,7 +425,7 @@ describe('Migration Inkrement I3M', () => {
 
   it.each([
     ['ende_art', UEBERNAHME_ENDE_ARTEN],
-    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'erinnerung_einstellung_gespeichert')], // I3-Typ: eigene Migration
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'erinnerung_einstellung_gespeichert' && t !== 'geraete_importiert')], // I3/I4a-Typ: eigene Migration
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql4OhneKommentare, spalte)].sort()).toEqual([...werte].sort());
   });
@@ -602,7 +602,7 @@ describe('Migration Inkrement I3', () => {
     ['fehler_code', MAIL_FEHLER_CODES],
     ['ausloeser', LAUF_AUSLOESER],
     ['rolle', POSTEN_ROLLEN],
-    ['typ', EREIGNIS_TYPEN],
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'geraete_importiert')], // I4a-Typ: eigene Migration (BE-34)
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql6OhneKommentare, spalte)].sort()).toEqual([...new Set(werte)].sort());
   });
@@ -704,8 +704,152 @@ describe('Migration Inkrement I3', () => {
   });
 
   it('frühere Migrationen bleiben unverändert (I3-Ereignistyp nur in der neuen Migration)', () => {
-    for (const f of readdirSync(MIGRATIONEN).filter((x) => x.endsWith('.sql') && !x.startsWith('20261130'))) {
+    for (const f of readdirSync(MIGRATIONEN).filter((x) => x.endsWith('.sql') && x < '20261130')) {
       expect(readFileSync(path.join(MIGRATIONEN, f), 'utf8'), f).not.toContain('erinnerung');
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Inkrement I4a – Excel/CSV-Import (BE-34): eigene Migration, frühere unverändert
+// ---------------------------------------------------------------------------
+
+const SQL7 = readFileSync(path.join(MIGRATIONEN, '20261202000000_import.sql'), 'utf8');
+const sql7OhneKommentare = SQL7.replace(/--.*$/gm, '');
+const klein7 = sql7OhneKommentare.toLowerCase();
+const policies7 = [...klein7.matchAll(/create policy (\w+) on ([\w.]+)\s+for (\w+)(?:\s+to (\w+))?/g)].map((m) => ({
+  name: m[1],
+  tabelle: m[2],
+  befehl: m[3],
+  rolle: m[4],
+}));
+const kopf7 = (name: string) => klein7.split(`create or replace function ${name}(`)[1].split('$$')[0];
+const block7 = (name: string) => klein7.split(`create or replace function ${name}(`)[1].split('$$;')[0];
+
+describe('Migration Inkrement I4a', () => {
+  it('Tabelle geraet_import mit RLS, organisation_id, Checks; geraet.import_id mit Fremdschlüssel', () => {
+    expect([...klein7.matchAll(/create table public\.(\w+)/g)].map((m) => m[1])).toEqual(['geraet_import']);
+    expect(klein7).toContain('alter table public.geraet_import enable row level security');
+    const block = klein7.split('create table public.geraet_import (')[1].split(');')[0];
+    expect(block).toMatch(/organisation_id uuid not null/);
+    expect(block).toContain("check (quelle in ('datei'))");
+    expect(block).toContain("check (datei_typ in ('xlsx', 'csv'))");
+    expect(block).toContain('check (zeilen_gesamt between 1 and 500)');
+    expect(block).toContain('check (angelegt between 1 and zeilen_gesamt)');
+    expect(block).toContain('check (length(dateiname) between 1 and 200)');
+    expect(block).toContain("check (datei_sha256 ~ '^[0-9a-f]{64}$')");
+    expect(block).toContain('unique (id, organisation_id)');
+    expect(block).not.toMatch(/\b(inhalt|datei_inhalt|bytes|pfad)\b/); // F-50: keine Datei
+    expect(klein7).toMatch(/foreign key \(import_id, organisation_id\) references public\.geraet_import \(id, organisation_id\)/);
+    expect(klein7).toContain('revoke all on public.geraet_import from anon');
+    expect(klein7).toContain('revoke update, delete, truncate on public.geraet_import from authenticated');
+  });
+
+  it('keine UPDATE-/DELETE-Policy auf geraet_import; Trigger verbietet beides (auch service_role)', () => {
+    const p = policies7.filter((x) => x.tabelle === 'public.geraet_import');
+    expect(p.map((x) => x.befehl).sort()).toEqual(['insert', 'select']);
+    for (const x of policies7) expect(x.rolle, x.name).toBe('authenticated');
+    expect(klein7).toMatch(/before update or delete on public\.geraet_import\s+for each row execute function app\.verbiete_aenderung\(\)/);
+    const select = klein7.split('create policy geraet_import_select')[1].split(';')[0];
+    expect(select).toContain("app.hat_rolle(organisation_id, array['admin'])");
+    expect(select).toContain("app.hat_rolle(organisation_id, array['verantwortlicher']) and erstellt_von = auth.uid()");
+    const insert = klein7.split('create policy geraet_import_insert')[1].split(';')[0];
+    expect(insert).toContain("array['admin', 'verantwortlicher']");
+    expect(insert).toContain('erstellt_von = auth.uid()');
+    // Nur über die RPC (Entscheidung Max): Policy und Stempel-Trigger verlangen die von geraete_importieren gesetzte ID
+    expect(insert).toContain("id = app.uuid_oder_null(current_setting('readyloop.import_id', true))");
+    expect(block7('app.geraet_import_stempeln')).toContain("current_setting('readyloop.import_id', true)");
+    expect(block7('app.geraet_import_stempeln')).toContain("errcode = '42501'");
+    const rpc = block7('public.geraete_importieren');
+    expect(rpc).toContain("set_config('readyloop.import_id', v_import::text, true)");
+    expect(rpc).toContain("set_config('readyloop.import_id', '', true)");
+  });
+
+  it.each([
+    ['letzte_pruefung_herkunft', DATUMSHERKUNFT],
+    ['typ', EREIGNIS_TYPEN],
+  ] as const)('Check %s enthält genau die Werte aus types.ts (inkl. import / geraete_importiert)', (spalte, werte) => {
+    expect([...alleWerte(sql7OhneKommentare, spalte)].sort()).toEqual([...new Set(werte)].sort());
+  });
+
+  it('Herkunft-Constraint ersetzt, Konsistenz-Check aus init bleibt', () => {
+    expect(klein7).toContain('alter table public.geraet_pruefart drop constraint geraet_pruefart_letzte_pruefung_herkunft_check');
+    expect(klein7).not.toMatch(/drop constraint letzte_pruefung_herkunft\b/);
+    expect(block7('app.pruefart_herkunft_import_pruefen')).toContain('g.import_id is not null');
+  });
+
+  it('geraete_importieren: security invoker, search_path, keine Frist-Spalten, 1–500, Zeilennummer im Fehler', () => {
+    const kopf = kopf7('public.geraete_importieren');
+    expect(kopf).toContain('security invoker');
+    expect(kopf).toContain('set search_path = public, pg_temp');
+    const rumpf = block7('public.geraete_importieren');
+    expect(rumpf).not.toMatch(/(?<![a-z])frist_/); // herstellerfrist_* ist erlaubt, frist_* nie (F-55)
+    expect(rumpf).toContain('v_anzahl < 1 or v_anzahl > 500');
+    expect(rumpf).toContain("raise exception 'zeile %: %', v_zeile, sqlerrm using errcode = sqlstate");
+    expect(rumpf).toContain("v_herkunft not in ('import', 'unbekannt')");
+    expect(rumpf).toContain('import_id');
+  });
+
+  it('import_dubletten: security definer, Rolle ADM/VER sonst 42501, ≤ 500, Normalisierung wie normalisiereNummer, ID nur bei sieht_geraet', () => {
+    expect(kopf7('public.import_dubletten')).toContain('security definer');
+    expect(kopf7('public.import_dubletten')).toContain('set search_path = public, pg_temp');
+    const rumpf = block7('public.import_dubletten');
+    expect(rumpf).toContain("app.hat_rolle(p_org, array['admin', 'verantwortlicher'])");
+    expect(rumpf).toContain("errcode = '42501'");
+    expect(rumpf).toContain("errcode = '22023'");
+    expect(rumpf).toContain("lower(regexp_replace(trim(x), '[\\s-]+', '', 'g'))");
+    expect(rumpf).not.toContain("'\\s+'");
+    expect(rumpf).toContain('case when app.sieht_geraet(g.id) then g.id end');
+    expect(rumpf.match(/jsonb_build_object\('wert', t\.wert, 'geraet_id', t\.geraet_id\)/g)).toHaveLength(2);
+  });
+
+  it('Rechte: revoke von public, anon für beide RPCs und alle Trigger-Funktionen; grant nur an authenticated', () => {
+    for (const f of [
+      'public.geraete_importieren(jsonb, jsonb)',
+      'public.import_dubletten(uuid, text[], text[])',
+      'app.geraet_import_stempeln()',
+      'app.geraet_import_ereignis()',
+      'app.geraet_angelegt()',
+      'app.geraet_import_id_pruefen()',
+      'app.pruefart_herkunft_import_pruefen()',
+    ]) {
+      expect(klein7, f).toContain(`revoke execute on function ${f} from public, anon;`);
+    }
+    expect(klein7.replace(/\s+/g, ' ')).toContain(
+      'grant execute on function public.geraete_importieren(jsonb, jsonb), public.import_dubletten(uuid, text[], text[]) to authenticated;',
+    );
+    for (const name of [...klein7.matchAll(/create or replace function ((?:app|public)\.\w+)\(/g)].map((m) => m[1])) {
+      expect(kopf7(name), name).toContain('set search_path');
+    }
+  });
+
+  it('anon: keine neue Freigabe (grant execute an anon nur für geraet_oeffentlich)', () => {
+    expect(klein7).not.toMatch(/grant [^;]* to [^;]*\banon\b/);
+    const alle = readdirSync(MIGRATIONEN)
+      .filter((f) => f.endsWith('.sql'))
+      .map((f) => readFileSync(path.join(MIGRATIONEN, f), 'utf8').replace(/--.*$/gm, '').toLowerCase());
+    const anon = alle.flatMap((s) => [...s.matchAll(/grant execute on function ([^;]*?) to ([^;]*);/g)].filter((m) => /\banon\b/.test(m[2])));
+    expect(anon.length).toBeGreaterThan(0);
+    for (const m of anon) expect(m[1]).toMatch(/^public\.geraet_oeffentlich\(/); // nur die QR-Seite (Overloads I3M/Review)
+  });
+
+  it('Ereignisse: geraete_importiert mit importId, quelle, dateiname, zeilenGesamt, angelegt, bereichIds; geraet_angelegt + importId', () => {
+    const ereignis = block7('app.geraet_import_ereignis');
+    for (const k of ['importid', 'quelle', 'dateiname', 'zeilengesamt', 'angelegt', 'bereichids']) expect(ereignis, k).toContain(`'${k}'`);
+    expect(ereignis).toContain("'geraete_importiert'");
+    expect(klein7).toMatch(/after insert on public\.geraet_import\s+for each row execute function app\.geraet_import_ereignis\(\)/);
+    expect(block7('app.geraet_angelegt')).toContain("when new.import_id is not null then jsonb_build_object('importid', new.import_id)");
+    const stempel = block7('app.geraet_import_stempeln');
+    expect(stempel).toContain('new.erstellt_von_name := app.akteur_name(new.organisation_id)');
+    expect(stempel).toContain('new.erstellt_am := now()');
+  });
+
+  it('frühere Migrationen bleiben unverändert (I4a nur in der neuen Migration)', () => {
+    for (const f of readdirSync(MIGRATIONEN).filter((x) => x.endsWith('.sql') && x < '20261202')) {
+      const s = readFileSync(path.join(MIGRATIONEN, f), 'utf8');
+      expect(s, f).not.toContain('geraet_import');
+      expect(s, f).not.toContain('geraete_importiert');
+      expect(s, f).not.toContain('import_dubletten');
     }
   });
 });
@@ -734,11 +878,13 @@ describe.skipIf(!PG)('Migration gegen Postgres (RL_TEST_PG)', () => {
     psql(ziel, '../supabase/migrations/20261128000000_inkrement3m.sql');
     psql(ziel, '../supabase/migrations/20261129000000_review_i3m.sql');
     psql(ziel, '../supabase/migrations/20261130000000_inkrement3.sql');
+    psql(ziel, '../supabase/migrations/20261202000000_import.sql');
     return [
       psql(ziel, 'sql/rls-szenario.sql'),
       psql(ziel, 'sql/rls-szenario-i2.sql'),
       psql(ziel, 'sql/rls-szenario-i3m.sql'),
       psql(ziel, 'sql/rls-szenario-i3.sql'),
+      psql(ziel, 'sql/rls-szenario-i4a.sql'),
     ]
       .join('\n')
       .split('\n')

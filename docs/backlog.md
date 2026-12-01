@@ -4645,7 +4645,7 @@ export const IMPORT_SPALTEN_SYNONYME: Record<ImportZielfeld, readonly string[]>;
 export const KATEGORIE_SYNONYME: Record<GeraeteKategorie, readonly string[]>;
 
 export function normalisiereText(s: string): string; // klein, ä→ae, ö→oe, ü→ue, ß→ss, nur [a-z0-9]
-export function normalisiereNummer(s: string): string; // trim, klein, innerer Leerraum entfernt (= SQL in import_dubletten)
+export function normalisiereNummer(s: string): string; // trim, klein, Leerraum und Bindestriche entfernt – „l 003“ = „L-003“ (Entscheidung Max 01.12.2026; = SQL in import_dubletten: lower(regexp_replace(trim(x), '[\s-]+', '', 'g')))
 export function spaltenVorschlag(spalten: readonly string[]): ImportZuordnung;
 export function parseCsv(text: string): { trennzeichen: ';' | ',' | '\t'; zeilen: string[][] };
 export function excelSerienzahl(n: number): IsoDate | null; // 1900-System, 1–100000

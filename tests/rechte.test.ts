@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { can, darfAbbestellen, darfEinladen, darfVerschieben, imGeltungsbereich, istMeinGeraet } from '@/domain/rechte';
+import {
+  can,
+  darfAbbestellen,
+  darfEinladen,
+  darfImportSehen,
+  darfVerschieben,
+  imGeltungsbereich,
+  istMeinGeraet,
+} from '@/domain/rechte';
 import {
   ABBESTELLBARE_MAIL_ARTEN,
   AKTIONEN,
@@ -12,7 +20,7 @@ import {
   type Rolle,
 } from '@/domain/types';
 
-// requirements.md §6 (Rollenebene, Stand I3) – vollständige Matrix Aktion × Rolle
+// requirements.md §6 (Rollenebene, Stand I4a) – vollständige Matrix Aktion × Rolle
 const MATRIX: Record<Aktion, Record<Rolle, boolean>> = {
   'geraet.lesen':        { admin: true,  sifa: true,  verantwortlicher: true,  pruefer: true,  mitarbeiter: false },
   'geraet.anlegen':      { admin: true,  sifa: false, verantwortlicher: true,  pruefer: false, mitarbeiter: false },
@@ -42,6 +50,7 @@ const MATRIX: Record<Aktion, Record<Rolle, boolean>> = {
   'erinnerung.protokoll':   { admin: true, sifa: true,  verantwortlicher: false, pruefer: false, mitarbeiter: false },
   'mail.vorschau':          { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false },
   'benachrichtigung.eigene':{ admin: true, sifa: true,  verantwortlicher: true,  pruefer: true,  mitarbeiter: true },
+  'geraet.importieren':     { admin: true, sifa: false, verantwortlicher: true,  pruefer: false, mitarbeiter: false },
 };
 
 describe('can', () => {
@@ -155,5 +164,27 @@ describe('MAIL_ART_FUER_ROLLE (F-30)', () => {
   });
   it('ADM, SIF, VER erhalten die Pflichtmail', () => {
     for (const r of ['admin', 'sifa', 'verantwortlicher'] as const) expect(MAIL_ART_FUER_ROLLE[r]).toBe('frist_digest');
+  });
+});
+
+describe('darfImportSehen (F-56)', () => {
+  const benutzer = { id: 'u1', name: 'Test', email: 't@example.org' };
+  const s = (rolle: Rolle) => ({ rolle, benutzer });
+  const eigener = { erstelltVon: 'u1' };
+  const fremder = { erstelltVon: 'u2' };
+
+  it('admin: alle Importe', () => {
+    expect(darfImportSehen(s('admin'), eigener)).toBe(true);
+    expect(darfImportSehen(s('admin'), fremder)).toBe(true);
+  });
+  it('verantwortlicher: nur eigene Importe', () => {
+    expect(darfImportSehen(s('verantwortlicher'), eigener)).toBe(true);
+    expect(darfImportSehen(s('verantwortlicher'), fremder)).toBe(false);
+  });
+  it('sifa, pruefer, mitarbeiter: nie', () => {
+    for (const r of ['sifa', 'pruefer', 'mitarbeiter'] as const) {
+      expect(darfImportSehen(s(r), eigener)).toBe(false);
+      expect(darfImportSehen(s(r), fremder)).toBe(false);
+    }
   });
 });

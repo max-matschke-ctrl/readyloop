@@ -1,15 +1,20 @@
 // In-Memory-Repository für den Demo-Modus (BE-5). Gibt Kopien heraus, damit Aufrufer den Store nicht verändern.
 import { randomUUID } from 'node:crypto';
 import { anlassErledigtDurch } from '@/domain/anlass';
+import { normalisiereNummer, type ImportBestand, type ImportGeraetAnlage } from '@/domain/import';
 import { mangelUebergangErlaubt } from '@/domain/maengel';
 import { imUebernahmeVerlauf } from '@/domain/nutzung';
 import {
+  IMPORT_MAX_ZEILEN,
   PROTOKOLL_PRO_SEITE,
   VERSAND_PROBLEME,
   type AbbestellbareMailArt,
   type Anlass,
   type ErinnerungEinstellung,
+  type Ereignis,
   type Geraet,
+  type GeraetImport,
+  type GeraetPruefart,
   type GeraetToken,
   type Id,
   type Mangel,
@@ -27,6 +32,7 @@ import {
   type TokenRohdaten,
   type UebernahmeVerlaufEintrag,
 } from '../types';
+import { neuerToken } from '../../token';
 import { erzeugeDemoStand, type DemoStand } from './daten';
 
 const kopie = <T>(wert: T): T => structuredClone(wert);
@@ -446,6 +452,147 @@ export class DemoRepository implements Repository {
   /** Demo: gefiltert und seitenweise, aber NICHT maskiert – das tut der Dienst (F-41). */
   async listeMailProtokoll(organisationId: Id, filter: WirksamerProtokollFilter): Promise<ProtokollRohdaten> {
     return protokollRohdaten(this.stand, organisationId, filter);
+  }
+
+  // ---------- I4a (§13.6, BE-33) ----------
+
+  /** Über alle Geräte der Organisation (auch fremde Bereiche), normalisiert. Die Demo kennt keine Sitzung:
+   *  geraetId wird immer geliefert; der Dienst blendet sie außerhalb des Geltungsbereichs aus (wie import_dubletten). */
+  async importDubletten(organisationId: Id, inventarnummern: string[], seriennummern: string[]): Promise<ImportBestand> {
+    if (inventarnummern.length > IMPORT_MAX_ZEILEN || seriennummern.length > IMPORT_MAX_ZEILEN) {
+      throw new Error('Höchstens 500 Werte je Liste');
+    }
+    const geraete = this.stand.geraete
+      .filter((g) => g.organisationId === organisationId)
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const treffer = (werte: string[], feld: 'inventarnummer' | 'seriennummer') => {
+      const gesucht = new Set(werte.map(normalisiereNummer).filter((w) => w !== ''));
+      const gefunden = new Map<string, Id>();
+      for (const g of geraete) {
+        const roh = g[feld];
+        if (roh === null) continue;
+        const n = normalisiereNummer(roh);
+        if (gesucht.has(n) && !gefunden.has(n)) gefunden.set(n, g.id);
+      }
+      return [...gefunden.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([wert, geraetId]) => ({ wert, geraetId }));
+    };
+    return { inventarnummern: treffer(inventarnummern, 'inventarnummer'), seriennummern: treffer(seriennummern, 'seriennummer') };
+  }
+
+  /** Atomar wie RPC geraete_importieren: erst alles prüfen, dann schreiben. Erzeugt Tokens und Ereignisse
+   *  (geraet_angelegt + importId je Gerät, ein geraete_importiert) wie die Supabase-Trigger. Setzt nie eine Frist. */
+  async geraeteImportieren(imp: Omit<GeraetImport, 'erstelltVonName' | 'erstelltAm'>, anlagen: ImportGeraetAnlage[]): Promise<Id> {
+    const org = imp.organisationId;
+    if (anlagen.length < 1 || anlagen.length > IMPORT_MAX_ZEILEN) throw new Error('Import: 1 bis 500 Geräte je Import');
+    if (anlagen.length > imp.zeilenGesamt) throw new Error('Import: mehr Geräte als Zeilen');
+    if (this.stand.importe.some((i) => i.id === imp.id)) throw new Error('Import existiert bereits');
+    const bereichIds = new Set(this.stand.bereiche.filter((b) => b.organisationId === org).map((b) => b.id));
+    const vergeben = new Set(
+      this.stand.geraete.filter((g) => g.organisationId === org && g.inventarnummer !== null).map((g) => g.inventarnummer!),
+    );
+    for (const a of anlagen) {
+      const fehler = (text: string) => new Error(`Zeile ${a.zeileNr}: ${text}`);
+      if (!bereichIds.has(a.geraet.bereichId)) throw fehler('Bereich gehört nicht zur Organisation');
+      if (a.pruefarten.length === 0) throw fehler('Mindestens eine Prüfart');
+      if (a.geraet.inventarnummer !== null) {
+        if (vergeben.has(a.geraet.inventarnummer)) throw fehler(`Inventarnummer ${a.geraet.inventarnummer} ist bereits vergeben`);
+        vergeben.add(a.geraet.inventarnummer);
+      }
+      for (const p of a.pruefarten) {
+        if (p.letztePruefungHerkunft !== 'import' && p.letztePruefungHerkunft !== 'unbekannt') {
+          throw fehler(`Herkunft ${p.letztePruefungHerkunft} ist beim Import nicht erlaubt`);
+        }
+        if ((p.letztePruefung === null) !== (p.letztePruefungHerkunft === 'unbekannt')) throw fehler('Datum und Herkunft passen nicht');
+      }
+    }
+
+    const jetzt = new Date().toISOString();
+    const name = this.stand.benutzer.find((b) => b.id === imp.erstelltVon)?.name ?? 'System';
+    const eintrag: GeraetImport = { ...imp, angelegt: anlagen.length, erstelltVonName: name, erstelltAm: jetzt };
+    const ereignis = (geraetId: Id | null, typ: Ereignis['typ'], daten: Record<string, unknown>): Ereignis => ({
+      id: randomUUID(), organisationId: org, geraetId, typ, akteurId: imp.erstelltVon, akteurName: name, zeitpunkt: jetzt, daten,
+    });
+    const geraete: Geraet[] = [];
+    const pruefarten: GeraetPruefart[] = [];
+    const tokens: GeraetToken[] = [];
+    const ereignisse: Ereignis[] = [
+      ereignis(null, 'geraete_importiert', {
+        importId: imp.id,
+        quelle: imp.quelle,
+        dateiname: imp.dateiname,
+        zeilenGesamt: imp.zeilenGesamt,
+        angelegt: anlagen.length,
+        bereichIds: [...new Set(anlagen.map((a) => a.geraet.bereichId))],
+      }),
+    ];
+    for (const a of anlagen) {
+      const g: Geraet = {
+        id: randomUUID(),
+        organisationId: org,
+        bereichId: a.geraet.bereichId,
+        bezeichnung: a.geraet.bezeichnung,
+        inventarnummer: a.geraet.inventarnummer,
+        geraetegruppe: a.geraet.geraetegruppe,
+        kategorie: a.geraet.kategorie,
+        hersteller: a.geraet.hersteller,
+        typ: a.geraet.typ,
+        seriennummer: a.geraet.seriennummer,
+        baujahr: a.geraet.baujahr,
+        einsatzort: null, // F-52: Einsatzort wird nicht importiert
+        betriebsstatus: 'in_betrieb',
+        angelegtAm: jetzt,
+        zugeordnetAn: null,
+        importId: imp.id,
+      };
+      geraete.push(g);
+      for (const p of a.pruefarten) {
+        pruefarten.push({
+          id: randomUUID(),
+          organisationId: org,
+          geraetId: g.id,
+          katalogSchluessel: p.katalogSchluessel,
+          bezeichnung: p.bezeichnung,
+          herstellerfristMonate: p.herstellerfristMonate,
+          herstellerfristQuelle: p.herstellerfristMonate === null ? null : p.herstellerfristQuelle,
+          frist: null, // F-55: nie eine Frist aus dem Import
+          letztePruefung: p.letztePruefung,
+          letztePruefungHerkunft: p.letztePruefung === null ? 'unbekannt' : 'import',
+          zugewiesenerPrueferId: null,
+          gbuDokument: null,
+        });
+      }
+      tokens.push({ id: randomUUID(), organisationId: org, geraetId: g.id, token: neuerToken(), aktiv: true, erstelltAm: jetzt, deaktiviertAm: null });
+      ereignisse.push(
+        ereignis(g.id, 'geraet_angelegt', {
+          bezeichnung: g.bezeichnung,
+          bereichId: g.bereichId,
+          pruefarten: a.pruefarten.map((p) => p.bezeichnung),
+          importId: imp.id,
+        }),
+      );
+    }
+    this.stand.importe.push(eintrag);
+    this.stand.geraete.push(...geraete);
+    this.stand.pruefarten.push(...pruefarten);
+    this.stand.tokens.push(...tokens);
+    this.stand.ereignisse.push(...ereignisse);
+    return imp.id;
+  }
+
+  async listeImporte(organisationId: Id, nurVon: Id | null): Promise<GeraetImport[]> {
+    return kopie(
+      this.stand.importe
+        .filter((i) => i.organisationId === organisationId && (nurVon === null || i.erstelltVon === nurVon))
+        .sort((a, b) => b.erstelltAm.localeCompare(a.erstelltAm) || b.id.localeCompare(a.id)),
+    );
+  }
+
+  async holeImport(id: Id): Promise<GeraetImport | null> {
+    return kopie(this.stand.importe.find((i) => i.id === id) ?? null);
+  }
+
+  async listeGeraeteVonImport(importId: Id): Promise<Geraet[]> {
+    return kopie(this.stand.geraete.filter((g) => g.importId === importId));
   }
 }
 

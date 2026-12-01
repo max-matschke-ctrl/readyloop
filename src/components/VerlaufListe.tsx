@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   ANLASS_ART_LABEL,
   ANLASS_ARTEN,
@@ -16,9 +17,14 @@ import {
   EINSATZORTE,
   type Ereignis,
   type Id,
+  type Sitzung,
 } from '@/domain/types';
+import { darfImportSehen } from '@/domain/rechte';
 import { Leerzustand } from './Leerzustand';
-import { datum, monate, zeitpunkt } from './format';
+import { datum, monate, tagVon, zeitpunkt } from './format';
+
+/** Wer den Verlauf ansieht: steuert, ob „Import vom …“ ein Link ist (§6.32). Rechte prüft trotzdem der Server. */
+export type VerlaufBetrachter = Pick<Sitzung, 'rolle' | 'benutzer'>;
 
 function obj(wert: unknown): Record<string, unknown> | null {
   return wert !== null && typeof wert === 'object' && !Array.isArray(wert) ? (wert as Record<string, unknown>) : null;
@@ -44,7 +50,7 @@ const RICHTUNG_TEXT: Record<string, string> = {
 };
 
 /** Ereignistext aus Typ und (untypisierten) Daten; unbekannte Felder werden ignoriert. */
-function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: string; details: string[] } {
+function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: string; details: string[]; importId?: Id } {
   const d = e.daten;
   const pruefartId = text(d.pruefartId) ?? text(d.geraetPruefartId);
   const pruefart = (pruefartId ? pruefartNamen.get(pruefartId) : undefined) ?? text(d.pruefart);
@@ -53,8 +59,11 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
   const titel = EREIGNIS_LABEL[e.typ];
 
   switch (e.typ) {
-    case 'geraet_angelegt':
-      return { titel, details };
+    case 'geraet_angelegt': {
+      // I4a (§6.32): „Gerät angelegt (Import vom …)“; der Import stammt von der Person des Ereignisses.
+      const importId = text(d.importId);
+      return importId ? { titel, details, importId } : { titel, details };
+    }
     case 'frist_freigegeben': {
       const neu = obj(d.neu);
       const alt = obj(d.alt);
@@ -154,6 +163,12 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
     // I3 (§6.14): ohne Geräte- und Statusbezug, erscheint nicht im Geräteverlauf; nur der Vollständigkeit halber.
     case 'erinnerung_einstellung_gespeichert':
       return { titel, details };
+    case 'geraete_importiert': {
+      const angelegt = zahl(d.angelegt);
+      const dateiname = text(d.dateiname);
+      if (angelegt !== null && dateiname) details.push(`${angelegt} ${angelegt === 1 ? 'Gerät' : 'Geräte'} aus ${dateiname}`);
+      return { titel, details };
+    }
   }
 }
 
@@ -179,8 +194,10 @@ function punktFarbe(e: Ereignis): string {
 
 const SICHTBAR = 10;
 
-function Eintrag({ e, pruefartNamen }: { e: Ereignis; pruefartNamen: Map<Id, string> }) {
+function Eintrag({ e, pruefartNamen, betrachter }: { e: Ereignis; pruefartNamen: Map<Id, string>; betrachter?: VerlaufBetrachter }) {
   const b = beschreibung(e, pruefartNamen);
+  const importText = b.importId ? `Import vom ${tagVon(e.zeitpunkt)}` : null;
+  const importLink = b.importId && betrachter && darfImportSehen(betrachter, { erstelltVon: e.akteurId });
   return (
     <li className="relative grid gap-x-4 gap-y-0.5 py-2.5 pl-6 text-sm sm:grid-cols-[9.5rem_1fr] sm:pl-0">
       <time dateTime={e.zeitpunkt} className="font-mono text-sm tabular-nums text-steel sm:pt-px sm:text-right">
@@ -194,6 +211,19 @@ function Eintrag({ e, pruefartNamen }: { e: Ereignis; pruefartNamen: Map<Id, str
       <div className="min-w-0 sm:pl-4">
         <p>
           <span className="font-medium">{b.titel}</span>
+          {importText && (
+            <>
+              {' ('}
+              {importLink ? (
+                <Link href={`/import/${b.importId}`} className="link">
+                  {importText}
+                </Link>
+              ) : (
+                importText
+              )}
+              {')'}
+            </>
+          )}
           <span className="text-steel"> · {e.akteurName}</span>
         </p>
         {b.details.length > 0 && <p className="text-xs text-steel [overflow-wrap:anywhere]">{b.details.join(' · ')}</p>}
@@ -203,7 +233,15 @@ function Eintrag({ e, pruefartNamen }: { e: Ereignis; pruefartNamen: Map<Id, str
 }
 
 /** Verlauf (§6.14): senkrechte Linie, Punkt je Ereignis, links Datum, rechts Ereignis und Person. Neueste oben. */
-export function VerlaufListe({ verlauf, pruefartNamen }: { verlauf: Ereignis[]; pruefartNamen: Map<Id, string> }) {
+export function VerlaufListe({
+  verlauf,
+  pruefartNamen,
+  betrachter,
+}: {
+  verlauf: Ereignis[];
+  pruefartNamen: Map<Id, string>;
+  betrachter?: VerlaufBetrachter;
+}) {
   if (verlauf.length === 0) return <Leerzustand art="leer" ebene="h3" titel="Noch keine Ereignisse." />;
   const linie =
     'relative before:absolute before:inset-y-0 before:left-[6px] before:w-px before:bg-steel-200 before:content-[""] sm:before:left-[calc(9.5rem+0.5rem)]';
@@ -213,7 +251,7 @@ export function VerlaufListe({ verlauf, pruefartNamen }: { verlauf: Ereignis[]; 
     <div className="karte px-4 py-2">
       <ol className={linie}>
         {vorne.map((e) => (
-          <Eintrag key={e.id} e={e} pruefartNamen={pruefartNamen} />
+          <Eintrag key={e.id} e={e} pruefartNamen={pruefartNamen} betrachter={betrachter} />
         ))}
       </ol>
       {aeltere.length > 0 && (
@@ -224,7 +262,7 @@ export function VerlaufListe({ verlauf, pruefartNamen }: { verlauf: Ereignis[]; 
           </summary>
           <ol className={linie} start={SICHTBAR + 1}>
             {aeltere.map((e) => (
-              <Eintrag key={e.id} e={e} pruefartNamen={pruefartNamen} />
+              <Eintrag key={e.id} e={e} pruefartNamen={pruefartNamen} betrachter={betrachter} />
             ))}
           </ol>
         </details>

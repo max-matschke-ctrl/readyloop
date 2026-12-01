@@ -19,6 +19,7 @@ import {
   type ActionState,
   type GeraetKurzansicht,
 } from '@/domain/types';
+import { kompaktAussagen, kompaktTexte, unklarHinweis } from '@/domain/kompakt';
 import { geraetUebernehmen, geraetZurueckgeben } from '@/server/actions';
 import { Meldung } from './Meldung';
 import { PlaketteGlyph } from './PlaketteGlyph';
@@ -75,6 +76,17 @@ function AktionsButton({ pending, haupt, children }: { pending: boolean; haupt: 
   );
 }
 
+/**
+ * F-48/US-46: Hinweis vor „Gerät übernehmen“ bei Nutzung „unklar“, Text aus unklarHinweis().
+ * Erster Satz fett, Rest normal (§6.11); textContent bleibt der Vertragstext.
+ */
+function unklarSaetze(kurz: GeraetKurzansicht): { satz: string; rest: string | null } {
+  const aussagen = kompaktAussagen(kurz);
+  const text = unklarHinweis(aussagen) ?? kompaktTexte(aussagen).nutzung;
+  const ende = text.indexOf('. ');
+  return ende < 0 ? { satz: text, rest: null } : { satz: text.slice(0, ende + 1), rest: text.slice(ende + 2) };
+}
+
 // ---------------------------------------------------------------------------
 // Aktionen je Zustand (§6.19)
 // ---------------------------------------------------------------------------
@@ -126,6 +138,7 @@ export function MaAktionen({ kurz, zurueck }: Props) {
   const hinweis = !vonMir && !uebernehmbar && !kurz.zugeordnetMir ? kurz.uebernahmeHinweis : null;
   const mangelHref = `/mangel-melden/${kurz.geraetId}?zurueck=${encodeURIComponent(zurueck)}`;
   const mangelIstHaupt = !vonMir && !uebernehmbar;
+  const unklar = kurz.nutzung === 'unklar' ? unklarSaetze(kurz) : null;
 
   return (
     <div className="space-y-3">
@@ -143,10 +156,10 @@ export function MaAktionen({ kurz, zurueck }: Props) {
           <span className="font-normal"> Wenn Sie übernehmen, endet deren Übernahme.</span>
         </Meldung>
       )}
-      {uebernehmbar && kurz.nutzung === 'unklar' && (
+      {uebernehmbar && unklar && (
         <Meldung art="warnung" live={false} className="text-base!">
-          Prüfstatus unklar.
-          <span className="font-normal"> Vor der Nutzung Verantwortlichen fragen.</span>
+          {unklar.satz}
+          {unklar.rest && <span className="font-normal"> {unklar.rest}</span>}
         </Meldung>
       )}
       {hinweis && (

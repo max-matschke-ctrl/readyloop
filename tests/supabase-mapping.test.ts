@@ -2,8 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Anlass, Bereich, FestgelegteFrist, GeraetPruefart, Mangel, Nachweis } from '@/domain/types';
 import {
+  importFehlerText,
   isoZeit,
   nachweisPfad,
+  SPALTEN,
+  SPALTEN_I4A,
+  vonGeraetImport,
+  vonImportAnlage,
+  vonImportKopf,
+  zuGeraetImport,
+  zuImportBestand,
   pgFehlerText,
   vonAnlass,
   vonBereich,
@@ -207,5 +215,68 @@ describe('Mapping I3M hin und zurück', () => {
     expect(zuTokenRohdaten(basis).eigeneOrganisation).toBeNull();
     expect(zuTokenRohdaten({ ...basis, geraet_id: 'g' }).eigeneOrganisation).toBeNull();
     expect(zuTokenRohdaten({ ...basis, geraet_id: 'g', gleiche_organisation: true }).eigeneOrganisation).toEqual({ geraetId: 'g' });
+  });
+});
+
+describe('Mapping I4a hin und zurück (BE-35)', () => {
+  const imp = {
+    id: '11111111-0000-4000-8000-000000000001', organisationId: DEMO_ORG_ID, quelle: 'datei' as const, dateiname: 'inventar.xlsx',
+    dateiTyp: 'xlsx' as const, dateiGroesse: 1234, dateiSha256: 'a'.repeat(64), zeilenGesamt: 12, angelegt: 7,
+    erstelltVon: DEMO_BENUTZER_IDS.marco, erstelltVonName: 'Marco Lindner', erstelltAm: '2026-12-01T09:30:00.000Z', kiModell: null,
+  };
+
+  it('GeraetImport ↔ geraet_import; Zeitstempel normalisiert', () => {
+    expect(zuGeraetImport(vonGeraetImport(imp))).toEqual(imp);
+    expect(zuGeraetImport({ ...vonGeraetImport(imp), erstellt_am: '2026-12-01 09:30:00+00' }).erstelltAm).toBe('2026-12-01T09:30:00.000Z');
+    expect(SPALTEN_I4A.geraetImport.split(', ')).toEqual(Object.keys(vonGeraetImport(imp)));
+  });
+
+  it('Geraet.importId ↔ geraet.import_id; ältere Zeilen ohne Spalte → null', () => {
+    const g = { ...erzeugeDemoStand('2026-12-01').geraete[0]!, importId: imp.id };
+    expect(vonGeraet(g).import_id).toBe(imp.id);
+    expect(zuGeraet(vonGeraet(g))).toEqual(g);
+    const { import_id: _weg, ...ohne } = vonGeraet(g);
+    void _weg;
+    expect(zuGeraet(ohne).importId).toBeNull();
+    expect(SPALTEN.geraet).toContain('import_id');
+  });
+
+  it('Herkunft import in Prüfarten bleibt erhalten', () => {
+    const p = { ...erzeugeDemoStand('2026-12-01').pruefarten[0]!, letztePruefung: '2026-03-12', letztePruefungHerkunft: 'import' as const };
+    expect(zuPruefart(vonPruefart(p))).toEqual(p);
+  });
+
+  it('Import-Kopf und Anlage für geraete_importieren: snake_case, zeile_nr, keine Frist-Felder, kein erstellt_*', () => {
+    expect(vonImportKopf(imp)).toEqual({
+      id: imp.id, organisation_id: DEMO_ORG_ID, quelle: 'datei', dateiname: 'inventar.xlsx', datei_typ: 'xlsx',
+      datei_groesse: 1234, datei_sha256: 'a'.repeat(64), zeilen_gesamt: 12,
+    });
+    const anlage = vonImportAnlage({
+      zeileNr: 4,
+      geraet: { bezeichnung: 'Leiter', inventarnummer: 'L-1', seriennummer: null, hersteller: 'Zarges', typ: null, baujahr: 2020, bereichId: 'b1', kategorie: 'wechselnd', geraetegruppe: 'leiter' },
+      pruefarten: [{ katalogSchluessel: 'leiter.wiederkehrend', bezeichnung: 'Wiederkehrende Prüfung', herstellerfristMonate: 12, herstellerfristQuelle: 'BA (Import x.csv)', letztePruefung: '2026-03-12', letztePruefungHerkunft: 'import' }],
+    });
+    expect(anlage).toEqual({
+      zeile_nr: 4,
+      geraet: { bereich_id: 'b1', bezeichnung: 'Leiter', inventarnummer: 'L-1', seriennummer: null, hersteller: 'Zarges', typ: null, baujahr: 2020, kategorie: 'wechselnd', geraetegruppe: 'leiter' },
+      pruefarten: [{ katalog_schluessel: 'leiter.wiederkehrend', bezeichnung: 'Wiederkehrende Prüfung', herstellerfrist_monate: 12, herstellerfrist_quelle: 'BA (Import x.csv)', letzte_pruefung: '2026-03-12', letzte_pruefung_herkunft: 'import' }],
+    });
+    expect(JSON.stringify(anlage)).not.toMatch(/"frist_/);
+  });
+
+  it('import_dubletten-JSON → ImportBestand; null/leer → leere Listen', () => {
+    expect(zuImportBestand({ inventarnummern: [{ wert: 'l003', geraet_id: 'g3' }, { wert: 'p001', geraet_id: null }], seriennummern: [] })).toEqual({
+      inventarnummern: [{ wert: 'l003', geraetId: 'g3' }, { wert: 'p001', geraetId: null }],
+      seriennummern: [],
+    });
+    expect(zuImportBestand(null)).toEqual({ inventarnummern: [], seriennummern: [] });
+  });
+
+  it('importFehlerText: Zeilennummer bleibt, Grund deutsch', () => {
+    expect(importFehlerText('23505', 'Zeile 7: duplicate key value violates unique constraint')).toBe('Zeile 7: Inventarnummer ist bereits vergeben.');
+    expect(importFehlerText('42501', 'Zeile 4: new row violates row-level security policy')).toBe('Zeile 4: Keine Berechtigung für diese Aktion.');
+    expect(importFehlerText('23514', 'Zeile 3: Mindestens eine Prüfart')).toBe('Zeile 3: Mindestens eine Prüfart.');
+    expect(importFehlerText('23514', 'Zeile 5: new row violates check constraint "x"')).toBe('Zeile 5: Die Eingabe verletzt eine fachliche Regel.');
+    expect(importFehlerText('22023', 'Import: 1 bis 500 Geräte je Import')).toContain('Datenbankfehler');
   });
 });
