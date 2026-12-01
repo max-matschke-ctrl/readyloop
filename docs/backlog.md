@@ -1,6 +1,6 @@
 # Backlog Readyloop
 
-Stand 25.11.2026 (I3M erledigt inkl. Review-Fixes, Commits 989f2ef, 5e4e748. **I3 erledigt** auf Branch `erinnerungen`, Commits 900881a, a5672ba und FE-18a–FE-21; Pakete §8, Vertrag §9 auf Code-Stand nachgezogen. Offen: Gates G-4/G-5/G-6, FE-15a, Rest R-I3-1 in §8.0) · Anforderungen: `docs/requirements.md` (IDs R-xx, P-xx, F-x, US-xx, Q-x)
+Stand 01.12.2026 (I3M und I3 erledigt. **Neue Reihenfolge (Max 01.12.2026): I3K → I4a → I4b.** Geplant: I3K Pakete §10, Vertrag §11; I4a Pakete §12, Vertrag §13; I4b Pakete §14, Vertrag §15; spätere Inkremente §16. Offen aus früheren Runden: Gates G-4/G-5/G-6, FE-15a, Rest R-I3-1 in §8.0) · Anforderungen: `docs/requirements.md` (IDs R-xx, P-xx, F-x, US-xx, Q-x)
 
 ## 1. Inkremente
 
@@ -10,12 +10,15 @@ Stand 25.11.2026 (I3M erledigt inkl. Review-Fixes, Commits 989f2ef, 5e4e748. **I
 | **I2** | Supabase-Betrieb: Supabase-Repository, Login E-Mail/Passwort, Verwaltung Bereiche/Mitglieder, Prüfer einladen/zuweisen, Mängel, Frist nach Ergebnis, Anlassprüfung, außer Betrieb, Gerät verschieben, Prüferqualifikation (Warnung), GBU-Verweis je Prüfart, Demo-Schutz (Q-9), pgTAP-Tests für RLS | R-06, R-07, R-08, R-10, R-11, R-12, R-22, R-24, R-28 | Pilotfähiges Büro mit echter DB · Pakete §4, Vertrag §5 |
 | **I3M** | **Mitarbeiter (nächstes Inkrement, vor I3):** Rolle MA in Demo und Login, Einladung durch ADM/VER, „Meine Geräte“, Übernahme/Rückgabe per QR-Link und Suche, Zuordnung personenbezogener Geräte, Mangel melden, öffentliche QR-Seite `/g/[token]`, QR-Etiketten mit Prüfplakette, Datensparsamkeit (90 Tage), responsive am Handy und am Büro-PC | R-03 (QR), R-09, R-12 (Meldung), R-20 (QR), R-38 (responsive), R-45, P-09; F-20–F-29; US-17, US-18, US-27–US-33 | Pakete §6, Vertrag §7. **Erledigt (Branch `mitarbeiter`, inkl. Review-Fixes `20261129000000_review_i3m.sql`)** außer FE-15a (wartet auf Freigabe Max zu Designsystem §9.7). Pilotnutzung erst nach Gate G-4; Supabase-Betrieb erst nach G-5 |
 | **I3** | **E-Mail-Erinnerungen:** Fälligkeitsjob mit Staffel 90/60/30 je Bereich, Eskalation VER → SIF → ADM/GF (0/7/14), Prüfer-Wochenübersicht, Hinweis „Nicht verwenden“ an MA, Sammelmail (1 je Empfänger und Tag), Idempotenz, Versandprotokoll mit Bounce-Status, Resend-Adapter + Mail-Vorschau, Auslöser Vercel Cron und `pg_cron`/`pg_net`, Einstellungen je Bereich, persönliche Abmeldung; Bugfix QR-Seite | R-16, R-17, R-24, R-45, P-10; F-30–F-43; US-34–US-43; Q-47–Q-60 | Pakete §8, Vertrag §9. **Erledigt (Branch `erinnerungen`, Commits 900881a, a5672ba, FE-18a–FE-21)**; Stand siehe §8.0. Supabase-Betrieb erst nach G-5, echter Versand erst nach Gate G-6 |
-| I4 | Export (Excel, PDF, ZIP zum Stichtag), Excel/CSV-Import mit Vorschau, Aufbewahrungs-Nachfrist, Ausmustern (löst Zuordnung/Übernahme, Q-46), Kategorie ändern (Q-45) | R-25, R-27, R-02 | |
+| **I3K** | **Kompakte Mitarbeiter-Ansicht (als Nächstes):** je Gerät nur drei Aussagen (offene Mängel? verwendbar? aktuell geprüft?) in „Meine Geräte“, Gerätesuche MA und QR-Seite; Domänenfunktion `kompaktAussagen`; Prüfnachweis auf der QR-Seite eingeklappt; Übernahme bei unbekanntem Prüfdatum bleibt möglich (Regressionstests). Keine Rechte-, RLS- oder Migrationsänderung | R-03, R-09, P-11; F-44–F-48; US-44–US-46; Q-61–Q-66 | Pakete §10, Vertrag §11 |
+| **I4a** | **Excel/CSV-Import (aus I4 vorgezogen):** Upload `.xlsx`/`.csv`, Spaltenzuordnung mit Vorschlag, Vorgaben und Auswahl je Zeile, Vorschau mit Validierung und Dubletten, atomare Übernahme nach Bestätigung, Herkunft `import`, Protokoll und Ereignisse, Demo-Beispieldatei | R-27, R-19, R-24; F-49–F-57; US-16, US-47–US-50; Q-67–Q-76; Gate G-5a | Pakete §12, Vertrag §13 |
+| **I4b** | **KI-Import, optional (aus I6 vorgezogen):** `KiAdapter` + Claude + Fake, Admin-Schalter mit Zustimmung, Spaltenvorschlag für unklare Excel-Dateien, PDF-Text und Typenschild-Foto als Vorschläge in derselben Vorschau, Namensentfernung, Grenzen, keine Speicherung der Originaldatei | R-43, P-12; F-58–F-65; US-20, US-51–US-54; Q-77–Q-84; Gate G-7 | Pakete §14, Vertrag §15 |
+| I4 | Rest: Export (Excel, PDF, ZIP zum Stichtag), Aufbewahrungs-Nachfrist, Ausmustern (löst Zuordnung/Übernahme, Q-46), Kategorie ändern und Stammdaten bearbeiten (Q-45) | R-25, R-02 | Import nach I4a verschoben |
 | I5 | NFC (gleicher Token wie QR), PWA-Manifest, Offline-Lesen, Foto zum Mangel | R-03 (NFC), R-20 (NFC), R-21, R-38 (PWA) | |
-| I6 | KI-Import (Excel/PDF/Typenschild) hinter Adapter, Sammelupload Prüfdienstleister, Import Prüfgeräte-Dateien | R-28, R-29, R-43 | |
+| I6 | Sammelupload Prüfdienstleister, Import Prüfgeräte-Dateien | R-28, R-29 | KI-Import nach I4b verschoben |
 | I7 | Should/Could-Rest: überwachungsbedürftige Anlagen, ISO-Berichte, Kontrollen, Elektro-Messwerte, API, Mehrsprachigkeit | R-13, R-14, R-15, R-26, R-33, R-41 | |
 
-Pilot-Gates G-1 bis G-6 siehe `docs/requirements.md` §4.
+Pilot-Gates G-1 bis G-7 (inkl. G-5a für den Import) siehe `docs/requirements.md` §4.
 
 ## 2. Inkrement 1 – Pakete (erledigt, auf main)
 
@@ -3982,12 +3985,1233 @@ export async function abmeldenPerToken(system: ErinnerungsSystemRepository, toke
 | `SUPABASE_SERVICE_ROLE_KEY` | Lauf/Abmelden/Webhook im Modus supabase | bereits vorhanden (Einladungen); Nutzung nach F-43 |
 | `NEXT_PUBLIC_SITE_URL` | Links in Mails | bereits vorhanden; **Pflicht in Produktion** (Supabase und `NODE_ENV = production`): fehlt sie, verweigert der Lauf mit 503 `nicht_konfiguriert`; Demo/Entwicklung Default `http://localhost:3000` |
 
-## 10. Spätere Inkremente (Pakete grob)
+## 10. Inkrement I3K – Kompakte Mitarbeiter-Ansicht – Pakete
 
-**I4 Export und Excel-Import** – BE: Stichtagsexport Excel/PDF/ZIP mit Frist, Quelle, Stufe, Fundstelle, Herkunft; Import-Parser mit Spaltenzuordnung, Dublettenprüfung, Validierung; Aufbewahrungs-Nachfrist; Ausmustern löst Zuordnung und beendet Übernahme (Q-46). FE: Export-Dialog, Import-Assistent mit Vorschau und Bestätigung.
+Fachregeln F-44 bis F-48, User Stories US-44 bis US-46, offene Fragen Q-61 bis Q-66: `docs/requirements.md` §3d. Vertrag: §11 unten. Entscheidungen Max 25.11.2026, Reihenfolge Max 01.12.2026 (I3K zuerst).
+
+**Nicht in I3K:** Änderungen an Rechten, RLS, Migrationen, RPCs, `data.ts`, `actions.ts`, Mails, Büro-Ansichten (Geräteliste, Geräteakte, Prüfer-Ansicht), Etiketten, Seite „Mangel melden“. Keine neue Abhängigkeit.
+
+### Code-Stand (geprüft 01.12.2026)
+
+| Thema | Befund | Folge |
+|---|---|---|
+| Daten für die drei Aussagen | `GeraetStatusKern` (`src/domain/types.ts`) hat `nutzung`, `gesamtStatus`, `gesamtStatusGrund`, `naechsteFaelligkeit`, `pruefarten[].status` (`faelligAm`, `grund`). Offene Mängel nur in `GeraetKurzansicht.offeneMaengel`; die Rohdaten (`StatusRohdaten.offeneMaengel` mit Schwere) kommen aber schon für **jeden** Aufruf aus `geraet_oeffentlich` bzw. dem Demo-Repository und werden in `statusKernAus` (`src/server/dienste-basis.ts`) nur für den Gesamtstatus genutzt | Zwei Felder in den Kern heben (`offeneMaengel`, `gefaehrlicherMangelOffen`); keine RPC-/RLS-Änderung |
+| Übernahme bei unbekanntem Prüfdatum | **Nicht gesperrt.** `uebernahmeHinweis()` (`src/domain/nutzung.ts`) blockiert nur `nicht_wechselnd`, `ausser_betrieb`, `nicht_verwenden`; `app.geraet_nicht_verwenden()` (`20261128000000_inkrement3m.sql`) prüft kein `letzte_pruefung is null`; Demo-Dienst `uebernehmen` (`src/server/dienste-mitarbeiter.ts`) folgt `uebernahmeHinweis` | Kein Lockerungspaket; Regressionstests in BE-29 |
+| MA-Karte | `src/components/MeinGeraetKarte.tsx`: `NutzungsHinweis` (Band), „Nächste Prüfung“, Mängelzeile, Disclosure „Prüfungen (n)“ mit `PruefartKurzliste` (Frist, Quelle, Stufe) | FE-23 ersetzt durch `KompaktAussagen` |
+| QR-Seite | `src/components/OeffentlicheGeraeteansicht.tsx`: Band, Kennung mit Hersteller/Typ, Abschnitt „Prüfungen“ mit `PruefartKurzliste` (immer offen) | FE-24: drei Aussagen + eingeklappter Nachweis |
+| Hinweis vor Übernahme | `src/components/MaAktionen.tsx` (Zeile ~146): „Prüfstatus unklar.“ | FE-22: Text nach F-48 |
+
+### Dateibesitz
+
+| Besitzer | Dateien |
+|---|---|
+| backend-dev | `src/domain/types.ts`, `src/domain/kompakt.ts` (neu), `src/server/dienste-basis.ts`, `tests/kompakt.test.ts` (neu), `tests/dienste-i3k.test.ts` (neu), bestehende Tests, die `GeraetStatusKern`/`OeffentlicheGeraeteansicht` als Literal bauen |
+| frontend-dev | FE-22: `src/components/KompaktAussagen.tsx` (neu), `src/components/MaAktionen.tsx` · FE-23: `src/components/MeinGeraetKarte.tsx`, `src/app/meine-geraete/page.tsx`, `src/app/meine-geraete/suchen/page.tsx` · FE-24: `src/components/OeffentlicheGeraeteansicht.tsx`, `src/components/PruefnachweisAufklapper.tsx` (neu), `src/app/g/[token]/page.tsx` |
+| designer | `docs/design/**` |
+| niemand ohne Absprache | `package.json`, `supabase/**`, `src/server/data.ts`, `src/server/actions.ts`, `src/app/globals.css` (vorhandene Klassen `band-*` nutzen), `src/components/NutzungsHinweis.tsx` (noch von `/mangel-melden` genutzt), `src/components/PruefartKurzliste.tsx` (danach ungenutzt; Entfernen als Aufräumpaket nach QA-5, nicht in I3K) |
+
+FE-23 und FE-24 haben keine gemeinsamen Dateien und laufen **parallel**; beide importieren nur `KompaktAussagen` (FE-22). BE-29 und D-I3K laufen parallel.
+
+### Designer zuerst (D-I3K, klein)
+
+Der designer ergänzt `docs/design/designsystem.md` (§8.12/§8.13/§6.19: Kompaktmuster) und `docs/design/umsetzung.md` (Paket D-I3K): Darstellung der drei Aussagen als Liste mit Symbol + Text (Karte am Handy, Zeilenkarte ab `lg`, QR-Seite groß); „Nicht verwenden“ weiterhin als volles Band vor allem anderen (E-4); Platz der Prüfplakette; Disclosure „Nachweis der letzten Prüfung“ (zu, ohne JS). Ohne Lieferung gilt als Default die Reihenfolge aus F-46/F-47 mit vorhandenen Bausteinen (`band-*`, `karte`, `<details>` wie in `MeinGeraetKarte`).
+
+### Reihenfolge
+
+```
+BE-29 ─────────────┐
+D-I3K ── FE-22 ──┬─┴── FE-23 ──┐
+                 └──── FE-24 ──┴── QA-5
+```
+
+FE-22 braucht die Typen aus BE-29 (§11.1) und `kompaktAussagen` (§11.2); FE-23 und FE-24 starten nach FE-22 und laufen parallel.
+
+| Paket | Besitzer | Inhalt | Hängt ab von | Parallel |
+|---|---|---|---|---|
+| BE-29 | backend-dev | Vertrag + Domäne I3K: Kern-Felder, `kompakt.ts` vollständig, Regressionstests Übernahme | – | ja, zu D-I3K |
+| D-I3K | designer | Kompaktmuster MA-Karte und QR-Seite | – | ja, zu BE-29 |
+| FE-22 | frontend-dev | `KompaktAussagen` + Übernahme-Hinweis in `MaAktionen` | BE-29, D-I3K | – |
+| FE-23 | frontend-dev | „Meine Geräte“ und Suche kompakt | FE-22 | ja, zu FE-24 |
+| FE-24 | frontend-dev | QR-Seite kompakt mit eingeklapptem Nachweis | FE-22 | ja, zu FE-23 |
+| QA-5 | test-runner | typecheck, lint, test, build; Demo-Durchlauf US-44–US-46, 360/1280 px | alle | – |
+
+---
+
+### BE-29 Vertrag, Domäne und Regressionstests I3K
+
+Dateien: `src/domain/types.ts` (§11.1), `src/domain/kompakt.ts` (neu, §11.2, vollständig), `src/server/dienste-basis.ts` (`statusKernAus` füllt `offeneMaengel` = Anzahl `roh.offeneMaengel`, `gefaehrlicherMangelOffen`; `kurzansichtAus` setzt `offeneMaengel` nicht mehr selbst), `tests/kompakt.test.ts`, `tests/dienste-i3k.test.ts`; bestehende Tests mit Literal-Objekten ergänzen.
+
+Abnahme (je Fall ein Test):
+- `kompaktAussagen`: ok → `geprueft_bis` mit `naechsteFaelligkeit`; `bald_faellig` → ebenfalls `geprueft_bis`, Nutzung `verwendbar`; eine Prüfart überfällig (zwei überfällige mit verschiedenen `faelligAm`) → `ueberfaellig` mit dem früheren Datum; außer Betrieb + Frist abgelaufen → Nutzung `nicht_verwenden`, Grund „Außer Betrieb“, Prüfung `ueberfaellig`; außer Betrieb + Frist gültig → Prüfung `geprueft_bis`; Anlass offen → `vor_nutzung_pruefen`/`anlass`; Anlass + nicht bestanden an zwei Prüfarten → `nicht_bestanden`; `unbekannt` + `gbu` → `unbekannt`; nur `gbu` → `nicht_festgelegt`; ohne Prüfart → `nicht_festgelegt`; überfällig + unbekannt → `ueberfaellig`.
+- Mängel: 0 → `keine`; 2 erhebliche → `offen`/2; 1 gefährlich + 1 gering → `gefaehrlich`/2; gefährlicher Mangel bei gültiger Frist → Nutzung `nicht_verwenden` mit Grund „Gefährlicher Mangel gemeldet“, Prüfung `geprueft_bis` (Unabhängigkeit F-45).
+- Texte: `kompaktTexte` liefert die Sätze aus F-45/F-48 wörtlich, Datum als `TT.MM.JJJJ`; kein Text enthält „Monate“, „Stufe“, „Quelle“, „GBU“.
+- `unklarHinweis`: `unbekannt` → „Prüfdatum unbekannt. Vor der Nutzung beim Verantwortlichen nachfragen.“; `nicht_festgelegt` → „Prüftermin noch nicht festgelegt. …“; sonst null.
+- Demo (`tests/dienste-i3k.test.ts`): `holeTokenSeite` (anonym) für L-001 liefert `ansicht.offeneMaengel` und `gefaehrlicherMangelOffen`; nach `mangelMelden` (gefährlich) durch den Demo-MA an L-002 → `gefaehrlicherMangelOffen = true`, `nutzung = nicht_verwenden`; anonymes Ergebnis enthält weiterhin keine UUID.
+- Regression F-48: Demo-MA übernimmt P-005 (`wechselnd`, `unbekannt`) → ok; L-001 → Fehler mit `UEBERNAHME_HINWEIS_LABEL.nicht_verwenden`; `uebernahmeHinweis({kategorie:'wechselnd', betriebsstatus:'in_betrieb'}, 'unklar') === null`.
+- Regression SQL (statisch, liest `supabase/migrations/*.sql` als Text): die zuletzt definierte `app.geraet_nicht_verwenden` enthält kein `letzte_pruefung is null`; `public.uebernahme_starten` ruft `app.geraet_nicht_verwenden` auf.
+- `npm run typecheck` im ganzen Projekt grün (FE unverändert lauffähig, weil `GeraetKurzansicht.offeneMaengel` über den Kern erhalten bleibt).
+
+### D-I3K Kompaktmuster (designer)
+
+Siehe „Designer zuerst“. Zusätzlich die Symbole je Aussage und Wert (z. B. Verbotszeichen-Form für „Nicht verwenden“, Häkchen, Fragezeichen, Uhr) und die Texte aus F-45 gegenlesen.
+
+### FE-22 Komponente „Drei Aussagen“ und Übernahme-Hinweis
+
+Dateien: `src/components/KompaktAussagen.tsx` (neu, Server-Komponente), `src/components/MaAktionen.tsx`.
+
+- `KompaktAussagen` Props `{ aussagen: KompaktAussagen; groesse: 'karte' | 'seite'; ohneNutzungsband?: boolean }`; Texte nur aus `kompaktTexte()` (§11.2), keine eigenen Formulierungen. Reihenfolge Verwendbar · Geprüft · Mängel; „Nicht verwenden“ als Band (`band-*`), sonst Liste mit Symbol + Text; `aria-label` je Aussage; nie nur Farbe.
+- `MaAktionen`: Hinweis vor „Gerät übernehmen“ bei `kurz.nutzung === 'unklar'` = `unklarHinweis(kompaktAussagen(kurz))` statt „Prüfstatus unklar.“. Sonst unverändert (Knöpfe, Logik, Rechte).
+
+Abnahme: typecheck/lint grün; Komponente rendert alle fünf Prüfaussagen und drei Mängelaussagen (Storybook nicht vorhanden → Demo-Seiten in FE-23/FE-24); US-46 Hinweistext.
+
+### FE-23 „Meine Geräte“ und Gerätesuche kompakt
+
+Dateien: `src/components/MeinGeraetKarte.tsx`, `src/app/meine-geraete/page.tsx`, `src/app/meine-geraete/suchen/page.tsx` (nur falls Props sich ändern).
+
+- Karte nach F-46: Plakette, Bezeichnung, Inventarnummer (Treffer + Bereich), Halter-Zeile unverändert, `KompaktAussagen` (`groesse="karte"`), Aktionen. **Entfernt:** `NutzungsHinweis`, Zeile „Nächste Prüfung“, eigene Mängelzeile, Disclosure „Prüfungen (n)“ samt `PruefartKurzliste`.
+- Seite: Sammelmeldung „{n} Geräte nicht verwenden“ und Sortierung bleiben.
+
+Abnahme: US-44 im Demo-Modus als Jonas (Demo-Rolle „Mitarbeiter“), 360 px und 1280 px; HTML der Seite enthält keine der in US-44 verbotenen Wörter; ohne JavaScript bedienbar.
+
+### FE-24 QR-Seite kompakt
+
+Dateien: `src/components/OeffentlicheGeraeteansicht.tsx`, `src/components/PruefnachweisAufklapper.tsx` (neu), `src/app/g/[token]/page.tsx` (nur falls nötig).
+
+- Aufbau nach F-47: Band/„Verwendbar“-Aussage groß, Kennung (Bezeichnung, Inventarnummer, Betrieb, Plakette 96 „Aktueller Stand“), Aussagen „Geprüft“ und „Mängel“ (`KompaktAussagen`, `groesse="seite"`, `ohneNutzungsband` wenn das Band schon oben steht), `aktionen`, `PruefnachweisAufklapper`, Fuß „Stand“.
+- `PruefnachweisAufklapper` Props `{ pruefarten: OeffentlichePruefart[]; kategorie: GeraeteKategorie; hersteller: string | null; typ: string | null }`: `<details>` zu; Titel „Nachweis der letzten Prüfung“ bei `wechselnd`, sonst „Prüfnachweis“; je Prüfart Bezeichnung, „Letzte Prüfung {Datum} · {PRUEF_ERGEBNIS_LABEL}“ und „Prüfer: {Name}“ aus `letzterNachweis`; ohne Nachweis „Keine Prüfung in Readyloop erfasst“; darunter Hersteller/Typ. **Nicht** anzeigen: `frist`, `letztePruefungHerkunft`, `status`.
+- `TokenAktionen` bleibt unverändert (US-43).
+
+Abnahme: US-45 im Demo-Modus anonym und als MA; HTML enthält weder „Stufe“ noch „Prüfkatalog“, „Gefährdungsbeurteilung“, „Monate“; aufgeklappt Prüfername vorhanden; Antwort-Kopfzeilen unverändert (`no-store`, `same-origin`, `noindex`).
+
+### QA-5
+
+`npm run typecheck`, `npm run lint`, `npm test`, `npm run build` ohne Env. Demo-Durchlauf: Jonas `/meine-geraete` (US-44), Suche „Kabeltrommel“ und Übernahme (US-46), Mangel „gefährlich“ an L-002 melden und Anzeige prüfen; QR-Seiten L-001 und L-002 anonym (US-45, US-43); VER öffnet `/geraete/{id}` → Frist mit Quelle und Stufe unverändert. 360 px und 1280 px.
+
+## 11. TypeScript-Vertrag Inkrement I3K
+
+Verbindlich für BE und FE. „GEÄNDERT“ ersetzt die bisherige Definition vollständig; nicht Aufgeführtes gilt unverändert. `data.ts`, `actions.ts`, `rechte.ts`, `repo/types.ts` bleiben unverändert.
+
+### 11.1 `src/domain/types.ts`
+
+```ts
+// GEÄNDERT (I3K, F-45): zwei abgeleitete Felder; offeneMaengel aus GeraetKurzansicht hierher verschoben
+export interface GeraetStatusKern {
+  bezeichnung: string;
+  inventarnummer: string | null;
+  hersteller: string | null;
+  typ: string | null;
+  kategorie: GeraeteKategorie;
+  betriebsstatus: Betriebsstatus;
+  gesamtStatus: FristStatus; // über alle Prüfarten und alle offenen Mängel (F-21)
+  gesamtStatusGrund: VorNutzungGrund | null;
+  naechsteFaelligkeit: IsoDate | null;
+  nutzung: Nutzung;
+  pruefarten: OeffentlichePruefart[]; // nach Status-Schwere (FRIST_STATUS), dann Bezeichnung
+  offeneMaengel: number; // NEU hier: offen + in_bearbeitung, ohne Details (auch öffentliche Ansicht, Q-61)
+  gefaehrlicherMangelOffen: boolean; // NEU
+}
+
+// GEÄNDERT: offeneMaengel kommt aus GeraetStatusKern; übrige Felder unverändert
+export interface GeraetKurzansicht extends GeraetStatusKern {
+  geraetId: Id;
+  bereichName: string;
+  zugeordnetMir: boolean;
+  uebernahme: UebernahmeZustand | null;
+  uebernahmeHinweis: UebernahmeHinweis | null;
+}
+
+// ---------- Kompakte MA-Ansicht (I3K, F-44–F-48) ----------
+
+export type MaengelAussage =
+  | { art: 'keine' }
+  | { art: 'offen'; anzahl: number } // ≥ 1, kein gefährlicher
+  | { art: 'gefaehrlich'; anzahl: number }; // ≥ 1 gefährlicher; anzahl = alle offenen
+
+export type PruefAussage =
+  | { art: 'geprueft_bis'; datum: IsoDate } // alle Prüfarten ok/bald_faellig
+  | { art: 'ueberfaellig'; seit: IsoDate } // frühestes überschrittenes faelligAm (auch außer Betrieb)
+  | { art: 'vor_nutzung_pruefen'; grund: 'anlass' | 'nicht_bestanden' }
+  | { art: 'unbekannt' } // Prüfdatum unbekannt
+  | { art: 'nicht_festgelegt' }; // keine freigegebene Frist oder keine Prüfart
+
+export const KOMPAKT_NUTZUNG_GRUENDE = ['ausser_betrieb', 'gefaehrlicher_mangel', 'pruefung_ueberfaellig', 'nicht_bestanden', 'anlass'] as const;
+export type KompaktNutzungGrund = (typeof KOMPAKT_NUTZUNG_GRUENDE)[number];
+
+export interface KompaktAussagen {
+  nutzung: Nutzung; // F-21, unverändert berechnet
+  nutzungGrund: KompaktNutzungGrund | null; // nur bei nicht_verwenden (F-45 Nr. 2)
+  pruefung: PruefAussage;
+  maengel: MaengelAussage;
+}
+
+export interface KompaktTexte {
+  nutzung: string; // 'Verwendbar' | 'Vor Nutzung Verantwortlichen fragen' | 'Nicht verwenden – {Grund}'
+  nutzungZusatz: string | null; // bei verwendbar: SICHTKONTROLLE_HINWEIS (Q-64)
+  pruefung: string; // z. B. 'Geprüft bis 12.03.2027', 'Prüfung überfällig seit 01.11.2026'
+  maengel: string; // 'Keine offenen Mängel' | '1 Mangel gemeldet' | 'Gefährlicher Mangel gemeldet · 2 Mängel offen'
+}
+
+export const KOMPAKT_NUTZUNG_LABEL: Record<Nutzung, string> = {
+  nicht_verwenden: 'Nicht verwenden',
+  unklar: 'Vor Nutzung Verantwortlichen fragen',
+  verwendbar: 'Verwendbar',
+};
+
+export const KOMPAKT_NUTZUNG_GRUND_LABEL: Record<KompaktNutzungGrund, string> = {
+  ausser_betrieb: 'Außer Betrieb',
+  gefaehrlicher_mangel: 'Gefährlicher Mangel gemeldet',
+  pruefung_ueberfaellig: 'Prüfung überfällig',
+  nicht_bestanden: 'Letzte Prüfung nicht bestanden',
+  anlass: 'Muss vor der Nutzung geprüft werden',
+};
+
+export const SICHTKONTROLLE_HINWEIS = 'Vor Benutzung auf sichtbare Schäden prüfen.';
+```
+
+`NUTZUNG_LABEL` bleibt unverändert (Mails F-35, Seitentitel).
+
+### 11.2 `src/domain/kompakt.ts` (neu, rein)
+
+```ts
+import type { GeraetStatusKern, KompaktAussagen, KompaktTexte } from './types';
+
+/** F-45: drei Aussagen aus dem Status-Kern; nutzt kern.nutzung unverändert (F-21). */
+export function kompaktAussagen(kern: GeraetStatusKern): KompaktAussagen;
+
+/** F-45/Q-64: deutsche Sätze, Datum über formatDatum (TT.MM.JJJJ). Keine Fristwerte, keine Quelle/Stufe. */
+export function kompaktTexte(a: KompaktAussagen): KompaktTexte;
+
+/** F-48: Hinweis vor „Gerät übernehmen“ bei Nutzung 'unklar'; sonst null.
+ *  unbekannt → 'Prüfdatum unbekannt. Vor der Nutzung beim Verantwortlichen nachfragen.'
+ *  nicht_festgelegt → 'Prüftermin noch nicht festgelegt. Vor der Nutzung beim Verantwortlichen nachfragen.' */
+export function unklarHinweis(a: KompaktAussagen): string | null;
+```
+
+Grund-Reihenfolge bei `nicht_verwenden` (F-45 Nr. 2): `ausser_betrieb` → `gefaehrlicher_mangel` → `pruefung_ueberfaellig` (Prüfaussage `ueberfaellig`) → `nicht_bestanden` → `anlass`.
+
+### 11.3 Server und Routen
+
+Keine neuen Funktionen. `holeTokenSeite`, `listeMeineGeraete`, `sucheGeraete` liefern über den geänderten Kern automatisch `offeneMaengel` und `gefaehrlicherMangelOffen` (BE-29). Routen `/meine-geraete`, `/meine-geraete/suchen`, `/g/[token]` unverändert, nur Darstellung (FE-23, FE-24).
+
+## 12. Inkrement I4a – Excel/CSV-Import – Pakete
+
+Fachregeln F-49 bis F-57, User Stories US-16, US-47 bis US-50, Rechte-Matrix (Zeile `geraet.importieren`), RLS I4a, Datenmodell (`geraet_import`, `geraet.import_id`, Herkunft `import`), offene Fragen Q-67 bis Q-76, Gate G-5a: `docs/requirements.md`. Vertrag: §13 unten.
+
+**Nicht in I4a:** Export, Nachfrist, Ausmustern, Stammdaten bearbeiten (I4-Rest); Import von Nachweisen, Mängeln, Anlässen, Fristen, Zuweisungen, Zuordnungen; Zellen in der Vorschau bearbeiten; Import rückgängig machen (Q-76); KI (I4b).
+
+### Code-Stand (geprüft 01.12.2026)
+
+| Thema | Befund | Folge |
+|---|---|---|
+| Pflichtfelder | `geraetAnlegenSchema`/`pruefartEingabeSchema` (`src/domain/schemas.ts`): Bezeichnung 2–120, Kategorie, Bereich, Gerätegruppe (`sonstiges` erlaubt), 1–10 Prüfarten, Herstellerfrist 1–120 nur mit Quelle (FE), Datum ⇔ Herkunft | Import übernimmt dieselben Grenzen (F-52) |
+| Anlegen in Supabase | RPC `geraet_anlegen(p_geraet, p_pruefarten)` (`20261126000000_inkrement2.sql`), `security invoker`; Token per Trigger (I3M); Ereignis `geraet_angelegt` per Trigger (`init.sql`) | Neue RPC `geraete_importieren` nach demselben Muster, Trigger um `importId` erweitern |
+| Eindeutigkeit | Unique-Index `geraet (organisation_id, inventarnummer)` (exakt); Seriennummer nicht eindeutig | Dubletten normalisiert (strenger als der Index) |
+| Sichtbarkeit | VER sieht per RLS nur eigene Bereiche → Dubletten in fremden Bereichen sonst unsichtbar | RPC `import_dubletten` (security definer, nur „existiert“) |
+| Uploads | `next.config.ts`: `serverActions.bodySizeLimit` 11 MB (für Nachweis-PDFs) | Upload als Server Action reicht für 5 MB, keine Config-Änderung |
+| Abhängigkeiten | keine xlsx-Bibliothek installiert | `read-excel-file` (Q-67), CSV ohne Bibliothek |
+| Ereignis-Anzeige | `beschreibung()` in `src/components/VerlaufListe.tsx` hat einen `switch` ohne `default` über alle `EreignisTyp` | Neuer Typ bricht den FE-Typecheck → BE-30 ergänzt dort ausnahmsweise den minimalen `case` (siehe Dateibesitz) |
+| Herkunft | `DATUMSHERKUNFT` nur in `types.ts` als `Record` genutzt; DB-Check in `init.sql` | Wert `import` + Label + Check-Erweiterung |
+
+### Dateibesitz
+
+| Besitzer | Dateien |
+|---|---|
+| backend-dev | `src/domain/**` (neu `src/domain/import.ts`), `src/server/**` (neu `src/server/import/{datei,zip,signatur,beispiel}.ts`, `src/server/dienste-import.ts`), `supabase/**`, `tests/**` (neu `tests/fixtures/import/**`), `.env.example`; **ausnahmsweise** `package.json` + Lockfile nur in BE-30 (`read-excel-file`, devDependency `write-excel-file`; Freigabe Max, Q-67/Q-68) und in BE-30 der minimale `case 'geraete_importiert'` in `src/components/VerlaufListe.tsx` |
+| frontend-dev | FE-25: `src/app/import/page.tsx`, `src/components/ImportAssistent.tsx`, `src/components/ImportUploadForm.tsx`, `src/app/geraete/page.tsx` (nur Link „Importieren“) · FE-26: `src/components/ImportZuordnung.tsx`, `src/components/ImportVorgaben.tsx`, `ImportAssistent.tsx` · FE-27: `src/components/ImportVorschauTabelle.tsx`, `src/components/ImportBestaetigung.tsx`, `ImportAssistent.tsx` · FE-28: `src/app/import/verlauf/page.tsx`, `src/app/import/[id]/page.tsx`, `src/components/ImportProtokollListe.tsx`, `src/components/VerlaufListe.tsx` |
+| designer | `docs/design/**` |
+| niemand ohne Absprache | `next.config.*`, `tsconfig.json`, `eslint.config.*`, `src/app/globals.css` |
+
+- **Parallel möglich:** BE-31, BE-32 und BE-34 nach BE-30 (keine gemeinsamen Dateien; BE-31 nur `src/domain/import.ts` + `tests/import.test.ts`, BE-32 nur `src/server/import/{datei,zip,signatur}.ts` + `tests/import-datei.test.ts` + Fixtures, BE-34 nur `supabase/**`, `tests/migration.test.ts`, `tests/sql/**`). FE-28 parallel zu FE-26/FE-27.
+- **Nacheinander:** FE-25 → FE-26 → FE-27 (gemeinsame Datei `ImportAssistent.tsx`); BE-33 nach BE-31 und BE-32 (`repo/**`, `data.ts`, `actions.ts`); BE-35 nach BE-33 und BE-34.
+
+### Designer zuerst (D-I4a)
+
+| Paket | Designer vorher? | Was der designer liefert (`docs/design/designsystem.md` §8.x „Import“, Paket D-I4a in `umsetzung.md`) |
+|---|---|---|
+| FE-25 Upload | ja | Assistent mit drei Schritten (Datei · Zuordnen · Prüfen und anlegen) als Schrittleiste; Upload-Feld (Datei wählen, ohne Drag-and-drop-Pflicht), Blatt-/Kopfzeilenwahl, Fehlermeldungen, Demo-Knopf „Beispieldatei verwenden“ |
+| FE-26 Zuordnung, Vorgaben | ja | Zuordnungstabelle Spalte → Zielfeld (Auswahl je Zielfeld, Beispielwerte der ersten 3 Zeilen), Markierung „automatisch erkannt“, Liste „nicht übernommen“, Vorgaben-Block (Bereich, Kategorie, Gerätegruppe, Prüfart-Bezeichnung), Bestätigungs-Checkbox Herstellerfrist mit Quelle |
+| FE-27 Vorschau, Bestätigung | ja | Tabelle ab `lg`, Karten am Handy; Status-Badge bereit/Warnung/Fehler (Text + Symbol), Meldungen je Zeile, Zähler und Filter, Auswahl je Zeile + „alle bereiten wählen“, Überschreib-Auswahl Bereich/Kategorie/Gruppe, Kennzeichen „Entwurf“ und „Import“ an Prüfarten, Bestätigungsleiste „{n} Geräte anlegen“ |
+| FE-28 Protokoll | nein | Muster Tabelle §8.10 und Verlauf §6.14 genügen |
+
+### Reihenfolge
+
+```
+BE-30 ──┬── BE-31 ──┐
+        ├── BE-32 ──┴── BE-33 ──┬── BE-35 ──┐
+        └── BE-34 ──────────────┘           │
+D-I4a ──┬── FE-25 ── FE-26 ── FE-27 ────────┼── QA-6
+BE-30 ──┘       └── FE-28 ──────────────────┘
+          (FE kompiliert gegen Stubs ab BE-30, Daten ab BE-33)
+```
+
+| Paket | Besitzer | Inhalt | Hängt ab von | Parallel |
+|---|---|---|---|---|
+| BE-30 | backend-dev | Vertrag I4a: Typen, Schemas, Rechte, Repository-Interface, Stubs, Abhängigkeit installieren, `VerlaufListe`-Minimalfall | – (Freigabe Q-67) | – |
+| BE-31 | backend-dev | Domäne Import: Normalisierung, Spaltenvorschlag, CSV-Parser, Datum, Zuordnung von Bereich/Kategorie/Gruppe, `pruefeImport`, `importAnlagen` + Tests | BE-30 | ja, zu BE-32, BE-34 |
+| BE-32 | backend-dev | Datei lesen: Typerkennung, ZIP-Größe, xlsx, CSV-Zeichensatz, Kopfzeile/Blatt, Signatur + Fixtures + Tests | BE-30 | ja, zu BE-31, BE-34 |
+| BE-33 | backend-dev | Dienste, Demo-Repository, Beispieldatei, `data.ts`, `actions.ts` + Tests | BE-31, BE-32 | – |
+| BE-34 | backend-dev | Migration I4a: Herkunft, Ereignistyp, `geraet_import`, `geraet.import_id`, Trigger, RPCs, RLS, pgTAP, statischer Test | BE-30 | ja, zu BE-31, BE-32, BE-33 |
+| BE-35 | backend-dev | Supabase-Repository I4a + Mapping + Tests | BE-33, BE-34 | – |
+| D-I4a | designer | Muster Import-Assistent | – | ja |
+| FE-25 | frontend-dev | `/import` Schritt 1 (Upload, Blatt, Kopfzeile, Beispieldatei), Assistent-Gerüst, Link in der Geräteliste | BE-30, D-I4a | – |
+| FE-26 | frontend-dev | Schritt 2: Zuordnung und Vorgaben | FE-25 | – |
+| FE-27 | frontend-dev | Schritt 3: Vorschau, Auswahl, Überschreiben, Bestätigung | FE-26 | – |
+| FE-28 | frontend-dev | `/import/verlauf`, `/import/[id]`, Verlaufstext „Import vom …“ | FE-25 | ja, zu FE-26/FE-27 |
+| QA-6 | test-runner | typecheck, lint, test, build; Demo-Durchlauf US-47–US-50 | alle | – |
+
+---
+
+### BE-30 Vertrag I4a
+
+Dateien: `package.json` + Lockfile (`read-excel-file` exakt gepinnt; devDependency `write-excel-file`), `src/domain/types.ts` (§13.1), `src/domain/schemas.ts` (§13.2), `src/domain/rechte.ts` (§13.3), `src/domain/import.ts` (§13.4: Konstanten, Synonymlisten und Typen fertig; Funktionen `throw new Error('nicht implementiert (BE-31)')`), `src/server/import/{datei,zip,signatur}.ts` (§13.5, Stubs `… (BE-32)`), `src/server/repo/types.ts` (§13.6), `src/server/repo/demo/repository.ts` und `src/server/repo/supabase/repository.ts` (neue Methoden `throw … (BE-33/BE-35)`), `src/server/data.ts`, `src/server/actions.ts` (§13.7/§13.8, Rümpfe `throw … (BE-33)`), `src/components/VerlaufListe.tsx` (nur `case 'geraete_importiert': return { titel, details };`), `tests/rechte.test.ts`.
+
+Abnahme: `npm run typecheck` im ganzen Projekt grün; bestehende Tests grün; `tests/rechte.test.ts` mit `geraet.importieren` (ADM, VER true; SIF, PRF, MA false) und `darfImportSehen`; `npm audit --omit=dev` ohne hohe oder kritische Befunde.
+
+### BE-31 Domäne Import
+
+Dateien: `src/domain/import.ts`, `tests/import.test.ts`. Rein, kein `Date.now()`, keine Abhängigkeit zu Next, Supabase, `src/server` oder Bibliotheken.
+
+Abnahme (je Fall ein Test, `heute = '2026-12-01'`):
+- `normalisiereText('Inv.-Nr.')` = `'invnr'`; `('Prüfdatum')` = `'pruefdatum'`; `normalisiereNummer(' L 001 ')` = `'l001'`.
+- `spaltenVorschlag(['Inv.-Nr.','Bezeichnung','Hersteller','Fabriknummer','geprüft am','Prüfintervall','Name'])` → Inventarnummer 0, Bezeichnung 1, Hersteller 2, Seriennummer 3, Letzte Prüfung 4; kein Eintrag für Spalten 5 und 6; doppelte Köpfe → linke Spalte; kein Zielfeld zweimal.
+- `parseCsv`: `;` mit `"a;b"` in Anführungszeichen, `""` als Escape, Zeilenumbruch in Anführungszeichen, `\r\n` und `\n`, Tab-getrennt, leere letzte Zeile; Trennzeichen-Erkennung bei Kopf `a;b,c;d` → `;`.
+- `datumAusZelle`: `'12.03.2026'`, `'2.3.2026'`, `'2026-03-12'`, `'46093'` (Seriennummer) → Datum; `'12.03.26'` → Datum + Warnung; `'03/2025'`, `'März 2025'`, `'ca. 2023'` → null + Warnung; `'31.02.2026'` → null + Fehler; `'02.12.2026'` (Zukunft) → null + Fehler; `'1949-12-31'` → null + Fehler; `''` → null ohne Meldung.
+- `kategorieAus('PSA')` → personenbezogen; `('ortsfest')` → ortsgebunden; `('Pool')` → wechselnd; `('xyz')` → null. `gruppeAus('Leitern und Tritte')`/`('leiter')` → Gruppe `leiter`; `('Schweißgerät')` → null. `bereichAus(' lager ')` → Lager.
+- `pruefeImport` (Fixture: Bereiche Lager, Produktion; VER nur Lager; Bestand Inventarnummer `L-003`, Seriennummer `SN-1`):
+  - gültige Zeile mit Gruppe `leiter`, Datum → `bereit`, Prüfart aus dem Katalog mit Herkunft `import`, `vorausgewaehlt`.
+  - Inventarnummer `l 003` → `fehler` mit Dublette `bestand`; zweimal `X-1` in der Datei → erste `bereit`, zweite `fehler` mit `zeileNr` der ersten.
+  - Seriennummer `sn-1` → `warnung`, nicht vorausgewählt, wählbar.
+  - Bereich „Produktion“ als VER → `fehler` „gehört nicht zu Ihren Bereichen“; „Halle 9“ → `fehler` „gibt es nicht“; Vorgabe Bereich greift bei leerer Zelle; Überschreibung schlägt Spalte und Vorgabe.
+  - Gruppe `lastaufnahmemittel` (zwei Prüfarten) mit Datum → Datum nur an der ersten Prüfart, zweite `unbekannt`, Hinweis „Datum gilt für: …“.
+  - `sonstiges` ohne Spalte Prüfart und ohne Vorgabe → Prüfart „Wiederkehrende Prüfung“ (Default); Vorgabe `null` und Spalte leer → Fehler nur, wenn auch der Default abgeschaltet ist (Vorgabe leerer String).
+  - Herstellerfrist-Spalte zugeordnet ohne `herstellerfristBestaetigt` → jede Zeile mit Wert `fehler`; mit Bestätigung, ohne Quelle → `fehler`; mit Quelle „Betriebsanleitung“ → Quelle „Betriebsanleitung (Import inventar.xlsx)“, Wert 0 oder 121 → `fehler`.
+  - Bezeichnung fehlt → `fehler`; Zelle > 500 Zeichen wird vorher in BE-32 gekürzt (hier: 120 Zeichen Bezeichnung + 1 → `fehler`).
+  - Zähler stimmen; `ignorierteSpalten` nennt nicht zugeordnete Köpfe.
+- `importAnlagen`: nur gewählte, nicht fehlerhafte Zeilen; Zeile mit `fehler` in der Auswahl → `{ ok: false }`; leere Auswahl → `{ ok: false }`; Ergebnis enthält **kein** Feld `frist` und keine Herkunft außer `import`/`unbekannt`.
+- `dublettenWerte(entwurf)` liefert normalisierte, eindeutige Inventar- und Seriennummern (≤ 500 je Liste).
+
+### BE-32 Datei lesen und Signatur
+
+Dateien: `src/server/import/datei.ts`, `src/server/import/zip.ts`, `src/server/import/signatur.ts`, `tests/import-datei.test.ts`, `tests/fixtures/import/` (generiert mit `write-excel-file` im Test-Setup bzw. als kleine eingecheckte Dateien).
+
+- `dateiTypErkennen`: Endung `.xlsx` + ZIP-Signatur → `xlsx`; `.csv` (oder `.txt`) ohne Nullbyte in den ersten 8 KB → `csv`; sonst null („Bitte als .xlsx oder .csv speichern.“).
+- `zipEntpacktGroesse`: liest End-of-Central-Directory und Zentralverzeichnis (ohne Entpacken), summiert die unkomprimierten Größen; ungültig → null.
+- `leseImportDatei`: Größe > `IMPORT_MAX_BYTES` → Fehler; xlsx mit Summe > `IMPORT_MAX_ENTPACKT_BYTES` → Fehler vor dem Parsen; xlsx über `read-excel-file` (Blatt nach Name oder erstes; `blaetter` gefüllt), Zellwerte: `Date` → `YYYY-MM-DD` (UTC-Datumsteil), Zahl → `String(n)`, Boolean → `ja`/`nein`, `null` → `''`; csv über `dekodiereCsv` (BOM → UTF-8; gültiges UTF-8 → UTF-8; sonst `windows-1252` über `TextDecoder`) und `parseCsv` (BE-31; bis BE-31 fertig ist, testet BE-32 nur die Dekodierung). Kopfzeile: Default erste nicht leere Zeile, sonst `kopfzeile`; leere Köpfe → „Spalte {A, B, …}“; leere Zeilen überspringen, `nr` = Zeilennummer in der Datei; > `IMPORT_MAX_ZEILEN` Datenzeilen → Fehler mit Anzahl; > `IMPORT_MAX_SPALTEN` → Fehler; Zellen > `IMPORT_MAX_ZELLE` gekürzt (Kennzeichen in der Tabelle `gekuerzt` je Zelle über `zeilen[].gekuerzt`); `dateiSha256` über die Rohbytes; `dateiname` ohne Pfad, Steuerzeichen entfernt, ≤ 200 Zeichen.
+- `signatur.ts`: Schlüssel `IMPORT_SIGNATUR_SECRET` (≥ 32 Zeichen); fehlt er, im Demo-Modus oder bei `NODE_ENV ≠ production` fester Entwicklungsschlüssel `readyloop-dev-nur-import`, sonst null (→ Import „nicht eingerichtet“). Signatur = base64url(HMAC-SHA256(kanonisches JSON ohne `signatur`)), kanonisch = Schlüssel in fester Reihenfolge; Prüfung mit `timingSafeEqual`.
+
+Abnahme: Fixtures `inventar.xlsx` (Köpfe aus US-47, Datumszelle, Zahl, leere Zeile, zweites Blatt), `inventar-ansi.csv` (Windows-1252, `;`, Umlaute), `inventar-utf8-bom.csv` (`,`), `kopf-in-zeile-3.xlsx`, `zu-viele-zeilen.csv` (501), eine konstruierte ZIP mit angeblich 60 MB entpackt → je erwartetes Ergebnis; `.xls`-Bytes → Fehler; Signatur Hin- und Rückweg, eine geänderte Zelle → ungültig; ohne Secret mit `NODE_ENV=production` und Supabase-Modus → null.
+
+### BE-33 Dienste, Demo, Datenzugriff und Actions
+
+Dateien: `src/server/dienste-import.ts` (neu, §13.9), `src/server/import/beispiel.ts` (neu), `src/server/repo/demo/repository.ts` (Import-Methoden), `src/server/repo/demo/daten.ts` (nur, falls Demo-Stand ergänzt werden muss; Statusverteilung unverändert), `src/server/data.ts`, `src/server/actions.ts`, `tests/dienste-i4a.test.ts`, `tests/actions-i4a.test.ts`.
+
+- `liesImportDatei`: Recht `geraet.importieren`; Signatur-Schlüssel vorhanden; Datei aus `FormData` (`File`) → `leseImportDatei` → `spaltenVorschlag` → signierte Tabelle.
+- `pruefeImportEntwurf`: Signatur prüfen; Kontext laden (`listeBereiche`, erlaubte Bereiche nach Rolle, `listeGeraetegruppen`, `repo.importDubletten(org, …dublettenWerte)`) → `pruefeImport`.
+- `uebernimmImport`: wie `pruefeImportEntwurf`, dann `importAnlagen(vorschau, zeilen)`; Fehler → `ImportVorschauState` mit neuer Vorschau; sonst `repo.geraeteImportieren(...)` mit neuer Import-ID, `erstelltVon` = Sitzung; Demo: Geräte, Prüfarten, Token, `geraet_angelegt` (+ `importId`) und `geraete_importiert` wie Supabase-Trigger.
+- Demo-Repository `importDubletten`: über alle Geräte der Organisation, normalisiert; `geraetId` nur im Geltungsbereich der Sitzung (`imGeltungsbereich`).
+- `beispiel.ts`: `BEISPIEL_CSV` mit den Fällen aus F-57 (fiktive Namen nur in der Spalte „Verantwortlicher“, z. B. „Erika Musterfrau“), `BEISPIEL_DATEINAME`.
+
+Abnahme (Demo-Repository, `heute` injiziert):
+- VER Lager: Beispieldatei → Vorschau mit erwarteten Zählern (im Test festschreiben); Übernahme aller bereiten Zeilen → Geräte im Lager, je Prüfart Herkunft `import` bzw. `unbekannt`, `frist === null`, je Gerät aktiver Token; `listeImporte` als VER zeigt den Import, als anderer VER nicht; `holeImportProtokoll` als ADM ok, als SIF → `notFound`.
+- Zwischen Prüfen und Übernehmen wird `L-099` angelegt (Dienst `geraetAnlegen`) → Übernahme mit `L-099` in der Auswahl liefert `status: 'fehler'` mit neuer Vorschau, nichts angelegt (Anzahl Geräte unverändert).
+- Geänderte Tabelle (eine Zelle) → `fehler` „Die Importdaten wurden verändert …“.
+- SIF/PRF/MA → jede Import-Action abgelehnt; `importBeispielLaden` im Supabase-Modus abgelehnt.
+- Ereignisse: genau ein `geraete_importiert` mit `angelegt` = Anzahl; je Gerät `geraet_angelegt` mit `importId`.
+- Actions: `feldfehler` für `datei` (zu groß, falscher Typ), `zeilen` (leer); Erfolg `redirect('/import/{id}')`.
+
+### BE-34 Migration I4a
+
+Dateien: `supabase/migrations/20261202000000_import.sql`, `supabase/tests/rls_import.test.sql`, `tests/sql/rls-szenario-i4a.sql`, `tests/migration.test.ts` (erweitert). Frühere Migrationen unverändert.
+
+Inhalt:
+- `geraet_pruefart.letzte_pruefung_herkunft`-Check um `import` erweitern (Constraint ersetzen); Konsistenz-Check `letzte_pruefung is null ⇔ herkunft = 'unbekannt'` bleibt.
+- `ereignis.typ`-Check um `geraete_importiert` erweitern.
+- Tabelle `geraet_import` nach `requirements.md` §5 (Checks: `quelle in ('datei')`, `datei_typ in ('xlsx','csv')`, `zeilen_gesamt between 1 and 500`, `angelegt between 1 and zeilen_gesamt`, `length(dateiname) between 1 and 200`, `datei_sha256 ~ '^[0-9a-f]{64}$'`); `unique (id, organisation_id)`.
+- `geraet.import_id uuid null`, FK `(import_id, organisation_id)` → `geraet_import (id, organisation_id)`.
+- RLS `geraet_import`: SELECT `app.hat_rolle(org, '{admin}') or (app.hat_rolle(org, '{verantwortlicher}') and erstellt_von = auth.uid())`; INSERT ADM/VER mit `erstellt_von = auth.uid()`; keine UPDATE-/DELETE-Policy; Trigger verbietet UPDATE/DELETE auch für `service_role`. BEFORE INSERT stempelt `erstellt_von_name` (`app.akteur_name`) und `erstellt_am`.
+- Trigger AFTER INSERT `geraet_import` → Ereignis `geraete_importiert` (`daten`: `importId`, `quelle`, `dateiname`, `zeilenGesamt`, `angelegt`, `bereichIds` aus `p_geraete` über `readyloop.kontext`). `geraet_angelegt`-Trigger ergänzt `importId`, wenn `new.import_id` gesetzt ist.
+- RPC `geraete_importieren(p_import jsonb, p_geraete jsonb) returns uuid` (`security invoker`, `search_path` gesetzt): Länge 1–500; Import-Zeile einfügen; je Gerät `geraet` + `geraet_pruefart` wie `geraet_anlegen`, aber mit `import_id` und Herkunft aus der Eingabe (nur `import` oder `unbekannt`; **nie** `frist_*` – Spalten werden nicht gelesen); jede Verletzung (RLS, Unique, Check) bricht die ganze Transaktion ab, Fehlertext nennt die Zeilennummer aus `p_geraete[i].zeile_nr`.
+- RPC `import_dubletten(p_org uuid, p_inventarnummern text[], p_seriennummern text[]) returns jsonb` (`security definer`): `app.hat_rolle(p_org, '{admin,verantwortlicher}')` sonst `42501`; Arrays je ≤ 500 sonst `22023`; Vergleich `lower(regexp_replace(trim(x), '\s+', '', 'g'))` (identisch zu `normalisiereNummer`); Ergebnis `{ "inventarnummern": [{ "wert", "geraet_id" }], "seriennummern": [...] }` mit `geraet_id` nur bei `app.sieht_geraet(id)`, sonst `null`. Keine weiteren Felder.
+- `revoke execute … from public, anon` für beide; `grant execute … to authenticated`.
+
+Abnahme: `tests/migration.test.ts`: RLS an auf `geraet_import`; keine `for delete`/`for update`-Policy darauf; `import` und `geraete_importiert` in Checks; `geraete_importieren` ist `security invoker` und enthält kein `frist_`; `import_dubletten` `security definer` mit `revoke … anon`; `grant execute` an `anon` weiterhin genau einmal (nur `geraet_oeffentlich`). SQL-Szenario/pgTAP: VER Lager importiert 2 Geräte in Lager → ok, 2 `geraet_angelegt` + 1 `geraete_importiert`; VER Lager mit einer Zeile in Produktion → Fehler, 0 Geräte, 0 Importzeilen; SIF ruft `geraete_importieren` → Fehler; `import_dubletten` als VER Lager findet `P-001` ohne `geraet_id`, `L-001` mit `geraet_id`; als PRF → 42501; VER B liest Import von VER A → 0 Zeilen; ADM liest alle; UPDATE/DELETE `geraet_import` → Fehler.
+
+### BE-35 Supabase-Repository I4a
+
+Dateien: `src/server/repo/supabase/repository.ts`, `src/server/repo/supabase/mapping.ts`, `tests/supabase-mapping.test.ts` (erweitert).
+
+- `importDubletten` → RPC `import_dubletten`; `geraeteImportieren` → RPC `geraete_importieren` (snake_case-Mapping wie `geraet_anlegen`, `zeile_nr` je Gerät); `listeImporte` → Tabelle `geraet_import` (RLS filtert, zusätzlich `.eq('organisation_id', …)`), neueste zuerst; `holeImport`; `listeGeraeteVonImport` → `geraet` mit `.eq('import_id', …)`.
+- Mapping: `geraet.import_id` ↔ `Geraet.importId`; Herkunft `import`; `GeraetImport` hin und zurück.
+
+Abnahme: Mapping-Tests; Fake-Supabase-Test (`tests/hilfen/fake-supabase.ts`): RPC-Fehler mit Zeilennummer wird als `ImportVorschauState` mit Meldung zurückgegeben. Echter Lauf mit G-5a.
+
+### D-I4a Muster Import-Assistent (designer)
+
+Lieferung nach Tabelle „Designer zuerst“; Texte für Fehler und Leerzustände („Die Datei hat {n} Zeilen …“, „Bitte als .xlsx oder .csv speichern.“, „Import ist nicht eingerichtet.“).
+
+### FE-25 Import Schritt 1 und Einstieg
+
+Dateien: `src/app/import/page.tsx`, `src/components/ImportAssistent.tsx` (neu, Client-Komponente; Zustand: Schritt, `tabelle`, `zuordnung`, `vorgaben`, `ueberschreibungen`, `vorschau`), `src/components/ImportUploadForm.tsx` (neu), `src/app/geraete/page.tsx` (Sekundärlink „Importieren“ neben „Gerät anlegen“ bei `can(rolle, 'geraet.importieren')`).
+
+- Seite: `erfordereSitzung('geraet.importieren')`, `holeImportKontext()`; bei `!kontext.eingerichtet` nur Meldung „Import ist nicht eingerichtet.“. Link „Frühere Importe“ → `/import/verlauf`.
+- Upload über `importDateiLesen` (`useActionState`, `encType` multipart): Feld `datei` (`accept=".xlsx,.csv"`), nach dem ersten Lesen Auswahl `blatt` (aus `tabelle.blaetter`) und `kopfzeile` (1–20) → erneut lesen (Datei bleibt im Formular). Demo: Knopf „Beispieldatei verwenden“ (`importBeispielLaden`) bei `kontext.beispielVerfuegbar`.
+- Nach Erfolg zeigt der Assistent Dateiname, Zeilenanzahl und „Weiter zur Zuordnung“ (Schritt 2 folgt in FE-26; bis dahin Platzhalter).
+
+Abnahme: US-47 (Upload-Teil) im Demo-Modus; Fehler am Feld `datei`; 360/1280 px; SIF/PRF/MA → 404; Link nur für ADM/VER.
+
+### FE-26 Import Schritt 2: Zuordnung und Vorgaben
+
+Dateien: `src/components/ImportZuordnung.tsx` (neu), `src/components/ImportVorgaben.tsx` (neu), `src/components/ImportAssistent.tsx`.
+
+- Zuordnung: je Zielfeld (`IMPORT_ZIELFELD_LABEL`, Pflicht markiert) eine Auswahl der Spalten (Kopf + erste 3 Beispielwerte), Vorbelegung aus `zuordnung`, Kennzeichen „automatisch erkannt“; dieselbe Spalte nicht zweimal wählbar; Liste „Nicht übernommen: …“.
+- Herstellerfrist (Monate): nur wählbar mit Checkbox `herstellerfristBestaetigt` und Text „Diese Spalte enthält Angaben des Herstellers …“; ohne Quell-Spalte Pflichtfeld `herstellerfristQuelle` (≥ 3 Zeichen). Hinweis: „Fristen werden nicht aus der Datei übernommen. Readyloop schlägt sie nach dem Anlegen vor; Sifa oder Verantwortliche geben sie frei.“
+- Vorgaben: Bereich (nur `kontext.bereiche`), Kategorie, Gerätegruppe (`kontext.gruppen` + „Sonstiges“), Bezeichnung der Prüfart (Default `IMPORT_PRUEFART_STANDARD`).
+- „Weiter zur Vorschau“ ruft `importPruefen` mit `entwurfJson` (versteckt, `JSON.stringify(entwurf)`).
+
+Abnahme: US-47 (Zuordnung), US-50 (Herstellerfrist) im Demo-Modus; ohne Bezeichnung kein „Weiter“; Tastatur bedienbar.
+
+### FE-27 Import Schritt 3: Vorschau und Bestätigung
+
+Dateien: `src/components/ImportVorschauTabelle.tsx` (neu), `src/components/ImportBestaetigung.tsx` (neu), `src/components/ImportAssistent.tsx`.
+
+- Tabelle/Karten nach D-I4a mit allen Feldern aus F-54; Checkbox `zeilen` je wählbarer Zeile (vorausgewählt nach `vorausgewaehlt`), Fehlerzeilen ohne Checkbox; Filter Status; „Alle bereiten auswählen“.
+- Überschreiben je Zeile (Bereich, Kategorie, Gerätegruppe) ändert `ueberschreibungen` und ruft `importPruefen` erneut.
+- Prüfarten: Bezeichnung, Kennzeichen „Entwurf“ bei `katalogEntwurf`, „Letzte Prüfung {Datum} · Import aus Datei“ bzw. „Prüfdatum unbekannt“, Herstellerfrist mit Quelle, falls gesetzt.
+- Dubletten: „Inventarnummer gibt es schon“ mit Link `/geraete/{geraetId}` nur bei `geraetId`; „in einem anderen Bereich vorhanden“ ohne Link.
+- Bestätigung: Satz zu Fristen (F-54), Knopf „{n} Geräte anlegen“ → `importUebernehmen` (`entwurfJson`, `zeilen` mehrfach); Fehlerantwort zeigt die neue Vorschau mit Meldung oben.
+
+Abnahme: US-48, US-49 im Demo-Modus inkl. Neuprüfung (zweiter Tab legt eine Inventarnummer an); 360/1280 px; ohne JavaScript nicht nötig (Assistent ist Client-Komponente), aber alle Formulare sind echte `<form>`s mit Server Actions.
+
+### FE-28 Import-Protokoll und Verlauf
+
+Dateien: `src/app/import/verlauf/page.tsx`, `src/app/import/[id]/page.tsx`, `src/components/ImportProtokollListe.tsx` (neu), `src/components/VerlaufListe.tsx`.
+
+- `/import/verlauf`: `listeImporte()`; Tabelle Datum, Datei, Quelle, Zeilen, angelegt, von (Name); Link je Import.
+- `/import/[id]`: `holeImportProtokoll(id)`, `null` → `notFound()`; Kopf mit Dateiname, Zeitpunkt, Person, Zahlen; Liste der Geräte mit Link; Hinweis „Als Nächstes: Fristen freigeben“ mit Link `/geraete?status=gbu`; Hinweis „Etiketten drucken“ → `/etiketten`.
+- `VerlaufListe`: `geraet_angelegt` mit `daten.importId` → Detail „aus Import“ (Link `/import/{id}` nur, wenn die Person das Protokoll sehen darf – sonst Text); `geraete_importiert` → „{angelegt} Geräte aus {dateiname}“.
+
+Abnahme: US-49 (Protokoll-Teil); VER sieht fremde Importe nicht (404); SIF → 404.
+
+### QA-6
+
+`npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (a) ohne Env, (b) mit Dummy-Supabase-Env ohne `IMPORT_SIGNATUR_SECRET` und `NODE_ENV=production` → `/import` meldet „nicht eingerichtet“. Demo-Durchlauf: VER Lager mit Beispieldatei (US-47–US-50), ADM mit eigener xlsx (zwei Blätter, Kopfzeile 3), CSV aus deutschem Excel; Geräteakte eines importierten Geräts zeigt Herkunft „Import aus Datei“ und „Frist über GBU festlegen“ bzw. Katalogvorschlag; Etiketten für den Bereich drucken. Supabase-Durchlauf und `supabase test db` nur mit lokaler Supabase, sonst als offen melden (G-5a).
+
+## 13. TypeScript-Vertrag Inkrement I4a
+
+Verbindlich für BE und FE. „GEÄNDERT“ ersetzt die bisherige Definition vollständig; nicht Aufgeführtes gilt unverändert.
+
+### 13.1 `src/domain/types.ts`
+
+```ts
+// GEÄNDERT (I4a, F-55): + 'import'
+export const DATUMSHERKUNFT = ['nachweis', 'pruefbericht', 'plakette', 'import', 'unbekannt'] as const;
+export const DATUMSHERKUNFT_LABEL: Record<Datumsherkunft, string> = {
+  nachweis: 'Nachweis in Readyloop',
+  pruefbericht: 'Prüfbericht (Altbestand)',
+  plakette: 'Prüfplakette am Gerät',
+  import: 'Import aus Datei',
+  unbekannt: 'unbekannt',
+};
+// ERSTERFASSUNG_HERKUNFT unverändert ('import' entsteht nur durch den Import)
+
+// GEÄNDERT: EREIGNIS_TYPEN + 'geraete_importiert'; EREIGNIS_LABEL.geraete_importiert = 'Geräte importiert'
+// GEÄNDERT: AKTIONEN + 'geraet.importieren'
+
+// GEÄNDERT: Geraet + importId
+export interface Geraet {
+  /* … alle bisherigen Felder … */
+  importId: Id | null; // NEU (I4a): gesetzt nur bei Anlage durch Import
+}
+
+// ---------- Import (I4a, F-49–F-57) ----------
+
+export const IMPORT_MAX_ZEILEN = 500;
+export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+export const IMPORT_MAX_ENTPACKT_BYTES = 50 * 1024 * 1024;
+export const IMPORT_MAX_SPALTEN = 50;
+export const IMPORT_MAX_ZELLE = 500;
+export const IMPORT_MAX_KOPFZEILE = 20;
+export const IMPORT_PRUEFART_STANDARD = 'Wiederkehrende Prüfung';
+
+export const IMPORT_DATEITYPEN = ['xlsx', 'csv'] as const; // I4b: + 'pdf', 'bild'
+export type ImportDateiTyp = (typeof IMPORT_DATEITYPEN)[number];
+
+export const IMPORT_QUELLEN = ['datei'] as const; // I4b: + 'ki_tabelle', 'ki_dokument'
+export type ImportQuelle = (typeof IMPORT_QUELLEN)[number];
+
+export const IMPORT_ZIELFELDER = [
+  'bezeichnung', 'inventarnummer', 'seriennummer', 'hersteller', 'typ', 'baujahr',
+  'bereich', 'kategorie', 'geraetegruppe', 'pruefart', 'letztePruefung',
+  'herstellerfristMonate', 'herstellerfristQuelle',
+] as const;
+export type ImportZielfeld = (typeof IMPORT_ZIELFELDER)[number];
+
+export const IMPORT_ZIELFELD_LABEL: Record<ImportZielfeld, string> = {
+  bezeichnung: 'Bezeichnung',
+  inventarnummer: 'Inventarnummer',
+  seriennummer: 'Seriennummer',
+  hersteller: 'Hersteller',
+  typ: 'Typ',
+  baujahr: 'Baujahr',
+  bereich: 'Bereich',
+  kategorie: 'Kategorie',
+  geraetegruppe: 'Gerätegruppe',
+  pruefart: 'Prüfart (nur bei „Sonstiges“)',
+  letztePruefung: 'Letzte Prüfung',
+  herstellerfristMonate: 'Herstellerfrist (Monate)',
+  herstellerfristQuelle: 'Quelle der Herstellerfrist',
+};
+
+/** Spaltenindex (0-basiert) je Zielfeld; fehlend = nicht zugeordnet. */
+export type ImportZuordnung = Partial<Record<ImportZielfeld, number>>;
+
+export interface ImportZeile {
+  nr: number; // Zeilennummer in der Datei, 1-basiert
+  zellen: string[]; // Länge = spalten.length, Text normalisiert (F-50)
+  gekuerzt: number[]; // Spaltenindizes, deren Zelle auf IMPORT_MAX_ZELLE gekürzt wurde
+}
+
+export interface ImportTabelle {
+  quelle: ImportQuelle;
+  dateiname: string; // ohne Pfad, ≤ 200 Zeichen
+  dateiTyp: ImportDateiTyp;
+  dateiGroesse: number; // Bytes
+  dateiSha256: string; // hex, 64 Zeichen
+  blatt: string | null; // nur xlsx
+  blaetter: string[]; // xlsx: alle Blattnamen; sonst []
+  kopfzeile: number; // 1-basiert
+  spalten: string[];
+  zeilen: ImportZeile[]; // ≤ IMPORT_MAX_ZEILEN
+  ki: null; // I4b GEÄNDERT: KiTabellenMeta | null
+  signatur: string; // base64url HMAC-SHA256 über alle übrigen Felder (F-50)
+}
+
+export interface ImportVorgaben {
+  bereichId: Id | null;
+  kategorie: GeraeteKategorie | null;
+  geraetegruppe: string | null; // Schlüssel oder 'sonstiges'
+  pruefartBezeichnung: string | null; // null = IMPORT_PRUEFART_STANDARD; '' = keine Vorgabe
+  herstellerfristBestaetigt: boolean; // F-55
+  herstellerfristQuelle: string | null; // Pflicht (≥ 3), wenn herstellerfristMonate zugeordnet und herstellerfristQuelle nicht
+}
+
+export interface ImportUeberschreibung {
+  nr: number;
+  bereichId?: Id;
+  kategorie?: GeraeteKategorie;
+  geraetegruppe?: string;
+}
+
+export interface ImportEntwurf {
+  tabelle: ImportTabelle;
+  zuordnung: ImportZuordnung;
+  vorgaben: ImportVorgaben;
+  ueberschreibungen: ImportUeberschreibung[];
+}
+
+export const IMPORT_MELDUNG_ARTEN = ['fehler', 'warnung', 'hinweis'] as const;
+export type ImportMeldungArt = (typeof IMPORT_MELDUNG_ARTEN)[number];
+export interface ImportMeldung {
+  art: ImportMeldungArt;
+  feld: ImportZielfeld | null;
+  text: string; // ein Satz, nennt den Wert, nicht die Zeilennummer (die steht an der Zeile)
+}
+
+export interface ImportDublette {
+  feld: 'inventarnummer' | 'seriennummer';
+  ort: 'bestand' | 'datei';
+  geraetId: Id | null; // nur 'bestand' und im Geltungsbereich
+  zeileNr: number | null; // nur 'datei': erste Zeile mit demselben Wert
+}
+
+export interface ImportPruefartVorschau {
+  katalogSchluessel: string | null;
+  bezeichnung: string;
+  katalogEntwurf: boolean; // passender Katalogeintrag nur als Entwurf
+  letztePruefung: IsoDate | null;
+  letztePruefungHerkunft: Datumsherkunft; // I4a: 'import' | 'unbekannt'
+  herstellerfristMonate: number | null;
+  herstellerfristQuelle: string | null;
+}
+
+export const IMPORT_ZEILEN_STATUS = ['bereit', 'warnung', 'fehler'] as const;
+export type ImportZeilenStatus = (typeof IMPORT_ZEILEN_STATUS)[number];
+
+export interface ImportZeilenErgebnis {
+  nr: number;
+  status: ImportZeilenStatus;
+  waehlbar: boolean; // status !== 'fehler'
+  vorausgewaehlt: boolean; // status === 'bereit' (I4b: KI-Zeilen nie)
+  bezeichnung: string | null;
+  inventarnummer: string | null;
+  seriennummer: string | null;
+  hersteller: string | null;
+  typ: string | null;
+  baujahr: number | null;
+  bereichId: Id | null;
+  bereichName: string | null;
+  kategorie: GeraeteKategorie | null;
+  geraetegruppe: string | null;
+  geraetegruppeLabel: string | null;
+  pruefarten: ImportPruefartVorschau[];
+  meldungen: ImportMeldung[];
+  dubletten: ImportDublette[];
+  ki: null; // I4b GEÄNDERT: KiZeilenMeta | null
+}
+
+export interface ImportVorschau {
+  zeilen: ImportZeilenErgebnis[];
+  zaehler: { gesamt: number; bereit: number; warnung: number; fehler: number };
+  ignorierteSpalten: string[];
+  hinweise: string[]; // z. B. 'Datum gilt bei mehreren Prüfarten nur für die erste.'
+}
+
+export interface GeraetImport {
+  id: Id;
+  organisationId: Id;
+  quelle: ImportQuelle;
+  dateiname: string;
+  dateiTyp: ImportDateiTyp;
+  dateiGroesse: number;
+  dateiSha256: string;
+  zeilenGesamt: number;
+  angelegt: number;
+  erstelltVon: Id;
+  erstelltVonName: string;
+  erstelltAm: IsoDateTime;
+  kiModell: string | null; // I4a immer null
+}
+
+export interface ImportProtokoll {
+  import: GeraetImport;
+  geraete: { id: Id; bezeichnung: string; inventarnummer: string | null; bereichName: string }[];
+}
+
+export interface ImportKontext {
+  eingerichtet: boolean; // Signatur-Schlüssel vorhanden (Q-75)
+  bereiche: Bereich[]; // nur Bereiche, in denen die Sitzung anlegen darf
+  gruppen: GeraetegruppeOption[];
+  beispielVerfuegbar: boolean; // nur Demo-Modus
+}
+
+export interface ImportDateiState extends ActionState {
+  tabelle?: ImportTabelle;
+  zuordnung?: ImportZuordnung; // Vorschlag (F-51)
+}
+
+export interface ImportVorschauState extends ActionState {
+  vorschau?: ImportVorschau;
+}
+```
+
+### 13.2 `src/domain/schemas.ts` (Ergänzungen)
+
+```ts
+/** Felder neben der Datei (File wird in der Action auf Typ und Größe geprüft). */
+export const importDateiSchema = z.object({
+  blatt: optText(100),
+  kopfzeile: z.preprocess(leerZuNull, z.coerce.number().int().min(1).max(IMPORT_MAX_KOPFZEILE).nullable()),
+});
+
+/** Struktur des Entwurfs; Signatur und Inhalt prüft der Dienst (F-50). Grenzen: zeilen ≤ IMPORT_MAX_ZEILEN,
+ *  spalten ≤ IMPORT_MAX_SPALTEN, Zellen ≤ IMPORT_MAX_ZELLE, Zuordnung 0 ≤ i < spalten.length und ohne doppelte Spalten,
+ *  ueberschreibungen ≤ IMPORT_MAX_ZEILEN. */
+export const importEntwurfSchema: z.ZodType<ImportEntwurf>;
+
+export const importPruefenSchema = z.object({ entwurfJson: jsonText.pipe(importEntwurfSchema) });
+export const importUebernehmenSchema = importPruefenSchema.extend({
+  zeilen: z.array(z.coerce.number().int().min(1)).min(1, 'Bitte mindestens eine Zeile auswählen.').max(IMPORT_MAX_ZEILEN),
+});
+```
+
+(`jsonText` = String → `JSON.parse` mit Fehler „Importdaten unlesbar“, Muster wie `pruefartenJson`.)
+
+### 13.3 `src/domain/rechte.ts` (Ergänzungen)
+
+```ts
+// RECHTE['geraet.importieren'] = ['admin', 'verantwortlicher'];
+
+/** F-56: Import-Protokoll sehen – admin alle der Organisation; verantwortlicher nur eigene Importe; sonst false. */
+export function darfImportSehen(sitzung: Pick<Sitzung, 'rolle' | 'benutzer'>, imp: Pick<GeraetImport, 'erstelltVon'>): boolean;
+```
+
+Erlaubte Bereiche eines Imports = Bereiche, für die `geraet.anlegen` im Geltungsbereich gilt (ADM alle, VER `sitzung.bereichIds`).
+
+### 13.4 `src/domain/import.ts` (neu, rein)
+
+```ts
+/** Normalisierte Synonyme je Zielfeld (F-51); herstellerfristMonate und herstellerfristQuelle: [] (nie automatisch). */
+export const IMPORT_SPALTEN_SYNONYME: Record<ImportZielfeld, readonly string[]>;
+export const KATEGORIE_SYNONYME: Record<GeraeteKategorie, readonly string[]>;
+
+export function normalisiereText(s: string): string; // klein, ä→ae, ö→oe, ü→ue, ß→ss, nur [a-z0-9]
+export function normalisiereNummer(s: string): string; // trim, klein, innerer Leerraum entfernt (= SQL in import_dubletten)
+export function spaltenVorschlag(spalten: readonly string[]): ImportZuordnung;
+export function parseCsv(text: string): { trennzeichen: ';' | ',' | '\t'; zeilen: string[][] };
+export function excelSerienzahl(n: number): IsoDate | null; // 1900-System, 1–100000
+export function datumAusZelle(wert: string, heute: IsoDate): { datum: IsoDate | null; meldung: ImportMeldung | null };
+export function kategorieAus(wert: string): GeraeteKategorie | null;
+export function gruppeAus(wert: string, gruppen: readonly GeraetegruppeOption[]): GeraetegruppeOption | null;
+export function bereichAus(wert: string, bereiche: readonly Bereich[]): Bereich | null;
+
+export interface ImportBestand {
+  inventarnummern: { wert: string; geraetId: Id | null }[]; // wert normalisiert
+  seriennummern: { wert: string; geraetId: Id | null }[];
+}
+
+export interface ImportPruefKontext {
+  heute: IsoDate;
+  alleBereiche: Bereich[]; // der Organisation
+  erlaubteBereichIds: Id[];
+  gruppen: GeraetegruppeOption[];
+  bestand: ImportBestand;
+}
+
+/** Werte für die Bestandsabfrage (normalisiert, eindeutig, je ≤ IMPORT_MAX_ZEILEN). */
+export function dublettenWerte(entwurf: ImportEntwurf): { inventarnummern: string[]; seriennummern: string[] };
+
+/** F-52, F-53: deterministisch; gleiche Eingabe → gleiche Ausgabe. Setzt nie eine Frist. */
+export function pruefeImport(entwurf: ImportEntwurf, kontext: ImportPruefKontext): ImportVorschau;
+
+export interface ImportGeraetAnlage {
+  zeileNr: number;
+  geraet: {
+    bezeichnung: string;
+    inventarnummer: string | null;
+    seriennummer: string | null;
+    hersteller: string | null;
+    typ: string | null;
+    baujahr: number | null;
+    bereichId: Id;
+    kategorie: GeraeteKategorie;
+    geraetegruppe: string;
+  };
+  pruefarten: {
+    katalogSchluessel: string | null;
+    bezeichnung: string;
+    herstellerfristMonate: number | null;
+    herstellerfristQuelle: string | null;
+    letztePruefung: IsoDate | null;
+    letztePruefungHerkunft: Datumsherkunft; // nur 'import' | 'unbekannt' (I4b: + 'ki_vorschlag')
+  }[];
+}
+
+/** F-54: nur gewählte, wählbare Zeilen; eine Fehlerzeile in der Auswahl oder leere Auswahl → ok: false. */
+export function importAnlagen(
+  vorschau: ImportVorschau,
+  zeilen: readonly number[],
+): { ok: true; anlagen: ImportGeraetAnlage[] } | { ok: false; fehler: string };
+```
+
+### 13.5 `src/server/import/**` (neu, intern BE)
+
+```ts
+// src/server/import/datei.ts
+export interface HochgeladeneDatei { name: string; groesse: number; inhalt: Uint8Array }
+export type DateiLeseErgebnis = { ok: true; tabelle: Omit<ImportTabelle, 'signatur'> } | { ok: false; fehler: string };
+export function dateiTypErkennen(datei: HochgeladeneDatei): 'xlsx' | 'csv' | null;
+export function dekodiereCsv(inhalt: Uint8Array): string;
+export async function leseImportDatei(
+  datei: HochgeladeneDatei,
+  opt: { blatt: string | null; kopfzeile: number | null },
+): Promise<DateiLeseErgebnis>;
+
+// src/server/import/zip.ts
+/** Summe der unkomprimierten Größen laut Zentralverzeichnis, ohne zu entpacken; null = kein gültiges ZIP. */
+export function zipEntpacktGroesse(inhalt: Uint8Array): number | null;
+
+// src/server/import/signatur.ts
+export function importSchluessel(): Buffer | null; // F-50, Q-75
+export function signiereTabelle(t: Omit<ImportTabelle, 'signatur'>): ImportTabelle; // wirft ohne Schlüssel
+export function tabelleGueltig(t: ImportTabelle): boolean;
+
+// src/server/import/beispiel.ts
+export const BEISPIEL_DATEINAME = 'beispiel-inventar.csv';
+export const BEISPIEL_CSV: string; // F-57
+```
+
+### 13.6 `src/server/repo/types.ts` (Ergänzungen)
+
+```ts
+// Repository (Sitzung, RLS)
+importDubletten(organisationId: Id, inventarnummern: string[], seriennummern: string[]): Promise<ImportBestand>;
+/** Atomar: Import-Zeile + alle Geräte mit Prüfarten (+ Token, Ereignisse). Wirft mit Zeilennummer bei Verletzung. */
+geraeteImportieren(imp: Omit<GeraetImport, 'erstelltVonName' | 'erstelltAm'>, anlagen: ImportGeraetAnlage[]): Promise<Id>;
+listeImporte(organisationId: Id, nurVon: Id | null): Promise<GeraetImport[]>; // neueste zuerst
+holeImport(id: Id): Promise<GeraetImport | null>;
+listeGeraeteVonImport(importId: Id): Promise<Geraet[]>;
+```
+
+### 13.7 `src/server/data.ts` (Ergänzungen)
+
+```ts
+/** geraet.importieren (sonst notFound()). */
+export async function holeImportKontext(): Promise<ImportKontext>;
+
+/** geraet.importieren (sonst notFound()). ADM alle der Organisation, VER nur eigene; neueste zuerst. */
+export async function listeImporte(): Promise<GeraetImport[]>;
+
+/** null, wenn nicht vorhanden oder !darfImportSehen. Geräte nur, soweit im Geltungsbereich. */
+export async function holeImportProtokoll(id: Id): Promise<ImportProtokoll | null>;
+```
+
+### 13.8 `src/server/actions.ts` (Ergänzungen)
+
+Recht `geraet.importieren` und Organisation serverseitig; `feldfehler` mit Formularfeldnamen.
+
+```ts
+/** Felder: datei (File, ≤ IMPORT_MAX_BYTES, .xlsx/.csv), blatt?, kopfzeile?. Erfolg: { status: 'ok', tabelle, zuordnung }.
+ *  Ohne Signatur-Schlüssel: { status: 'fehler', meldung: 'Import ist nicht eingerichtet.' }. */
+export async function importDateiLesen(prev: ImportDateiState, formData: FormData): Promise<ImportDateiState>;
+
+/** Nur Demo-Modus (sonst fehler). Liest BEISPIEL_CSV wie eine hochgeladene Datei. */
+export async function importBeispielLaden(prev: ImportDateiState, formData: FormData): Promise<ImportDateiState>;
+
+/** Feld entwurfJson. Signatur ungültig → { status: 'fehler', meldung: 'Die Importdaten wurden verändert. Bitte Datei neu hochladen.' }.
+ *  Erfolg: { status: 'ok', vorschau }. */
+export async function importPruefen(prev: ImportVorschauState, formData: FormData): Promise<ImportVorschauState>;
+
+/** Felder entwurfJson, zeilen (mehrfach). Prüft neu; Fehler → { status: 'fehler', meldung, vorschau } ohne Speichern.
+ *  Erfolg: revalidatePath('/geraete', '/import/verlauf'), redirect(`/import/${id}`). */
+export async function importUebernehmen(prev: ImportVorschauState, formData: FormData): Promise<ImportVorschauState>;
+```
+
+### 13.9 Dienste (intern, BE)
+
+```ts
+// src/server/dienste-import.ts (Muster wie übrige Dienste)
+export async function holeImportKontext(sitzung: Sitzung, repo: Repository, demo: boolean): Promise<ImportKontext>;
+export async function liesImportDatei(sitzung: Sitzung, datei: HochgeladeneDatei, opt: { blatt: string | null; kopfzeile: number | null }): Promise<ImportDateiState>;
+export async function pruefeImportEntwurf(sitzung: Sitzung, repo: Repository, entwurf: ImportEntwurf, heute: IsoDate): Promise<ImportVorschauState>;
+export async function uebernimmImport(sitzung: Sitzung, repo: Repository, entwurf: ImportEntwurf, zeilen: number[], heute: IsoDate): Promise<ImportVorschauState & { importId?: Id }>;
+export async function listeImporte(sitzung: Sitzung, repo: Repository): Promise<GeraetImport[]>;
+export async function holeImportProtokoll(sitzung: Sitzung, repo: Repository, id: Id): Promise<ImportProtokoll | null>;
+```
+
+### 13.10 Routen I4a
+
+| Route | Besitzer | Zugriff |
+|---|---|---|
+| `/import` | FE (FE-25–FE-27) | `geraet.importieren` |
+| `/import/verlauf` | FE (FE-28) | `geraet.importieren` (VER nur eigene) |
+| `/import/[id]` | FE (FE-28) | `darfImportSehen`, sonst 404 |
+| `/geraete` | FE (FE-25) | unverändert; Link „Importieren“ bei `geraet.importieren` |
+
+### 13.11 Umgebungsvariablen I4a
+
+| Variable | Pflicht für | Hinweis |
+|---|---|---|
+| `IMPORT_SIGNATUR_SECRET` | Import im Produktionsmodus | ≥ 32 Zeichen; fehlt → Import „nicht eingerichtet“; Demo/Entwicklung fester Entwicklungsschlüssel; Wechsel macht nur laufende (nicht gespeicherte) Import-Entwürfe ungültig |
+
+## 14. Inkrement I4b – KI-Import (optional) – Pakete
+
+Fachregeln F-58 bis F-65, User Stories US-20, US-51 bis US-54, Rechte-Matrix (`ki.einstellen`), RLS I4b, Datenmodell (`ki_einstellung`, `ki_aufruf`, Herkunft `ki_vorschlag`), offene Fragen Q-77 bis Q-84, **Gate G-7**: `docs/requirements.md`. Vertrag: §15 unten. Setzt I4a voraus (gleiche Vorschau und Bestätigung).
+
+**Nicht in I4b:** KI für Nachweise oder Fristen, Herstellerfrist per KI (Q-82), Scans ohne Textebene, mehrere Fotos je Gerät, Sammelupload Prüfdienstleister (I6), automatischer Wiederholversuch.
+
+### Code-Stand (geprüft 01.12.2026)
+
+`@anthropic-ai/sdk` ist installiert (`package.json`), wird aber nirgends in `src/` verwendet; keine `ANTHROPIC_*`-Variable in `.env.example`. Muster für Adapter, Modus und Fake: `src/server/mail/{types,index,resend,vorschau}.ts` (I3). `next.config.ts` erlaubt 11 MB je Server Action (reicht für PDF ≤ 10 MB). Kein PDF-Text-Paket installiert.
+
+### Dateibesitz
+
+| Besitzer | Dateien |
+|---|---|
+| backend-dev | `src/domain/**` (neu `src/domain/ki-import.ts`), `src/server/**` (neu `src/server/ki/{types,index,claude,fake,prompt}.ts`, `src/server/import/pdf.ts`, `src/server/dienste-ki.ts`), `supabase/**`, `tests/**`, `.env.example`; **ausnahmsweise** `package.json` + Lockfile nur in BE-36 (`unpdf`, Freigabe Max Q-77) und in BE-36 der minimale `case 'ki_import_eingestellt'` in `src/components/VerlaufListe.tsx` |
+| frontend-dev | FE-29: `src/app/admin/ki/page.tsx`, `src/components/KiEinstellungForm.tsx`, `src/components/VerwaltungNav.tsx`, `src/app/admin/mitglieder/page.tsx`, `src/app/admin/bereiche/page.tsx` (nur Prop für den Tab) · FE-30: `src/components/ImportAssistent.tsx`, `src/components/KiDokumentForm.tsx` (neu), `src/components/ImportUploadForm.tsx`, `src/app/import/page.tsx` · FE-31: `src/components/KiSpaltenVorschlag.tsx` (neu), `src/components/ImportZuordnung.tsx`, `src/components/ImportVorschauTabelle.tsx` |
+| designer | `docs/design/**` |
+| niemand ohne Absprache | `next.config.*`, `tsconfig.json`, `eslint.config.*`, `src/app/globals.css` |
+
+- **Parallel möglich:** BE-37, BE-38 und BE-40 nach BE-36 (keine gemeinsamen Dateien). FE-29 parallel zu FE-30/FE-31 (keine gemeinsamen Dateien).
+- **Nacheinander:** FE-30 → FE-31 (FE-31 baut auf dem KI-Zustand im Assistenten auf; keine gemeinsamen Dateien, aber inhaltliche Abhängigkeit); BE-39 nach BE-37 und BE-38; BE-41 nach BE-39 und BE-40.
+
+### Designer zuerst (D-I4b)
+
+| Paket | Designer vorher? | Was der designer liefert |
+|---|---|---|
+| FE-29 KI-Einstellung | ja (klein) | Seite `/admin/ki`: Status (aus/an, Modell, „heute {n} von 20“), Zustimmungstext als lesbarer Block, Pflicht-Checkbox, Ein/Aus als Formular-Button; endgültige Formulierung von `KI_ZUSTIMMUNG_TEXT` |
+| FE-30 Dokument-Upload | ja | Zweite Quelle im Schritt 1 („PDF oder Typenschild-Foto mit KI lesen“), Hinweis vor dem Foto, Pflicht-Checkbox, Fortschritt „KI liest …“ (bis 60 s), Fehler- und Limit-Meldungen |
+| FE-31 KI in Zuordnung und Vorschau | ja | Knopf „Spalten mit KI zuordnen“, Konfidenz-Anzeige (Text, nicht nur Balken), Kennzeichen „KI-Vorschlag“ je Zeile/Feld, Zitat beim Datum, Hinweis „{n} Spalten und {m} Angaben vor dem KI-Aufruf entfernt“ |
+
+### Reihenfolge
+
+```
+BE-36 ──┬── BE-37 ──┐
+        ├── BE-38 ──┴── BE-39 ──┬── BE-41 ──┐
+        └── BE-40 ──────────────┘           │
+D-I4b ──┬── FE-29 ──────────────────────────┼── QA-7
+BE-36 ──┴── FE-30 ── FE-31 ─────────────────┘
+        (I4a fertig; FE kompiliert gegen Stubs ab BE-36, Daten ab BE-39)
+```
+
+| Paket | Besitzer | Inhalt | Hängt ab von | Parallel |
+|---|---|---|---|---|
+| BE-36 | backend-dev | Vertrag I4b: Typen, Schemas, Rechte, `KiAdapter`-Interface, Repository-Interface, Stubs, `unpdf`, `.env.example`, `VerlaufListe`-Minimalfall | I4a (QA-6), Freigabe Q-77 | – |
+| BE-37 | backend-dev | Domäne: Namensentfernung (Tabelle, Text), Prüfung der KI-Ausgabe (Schema, Zitat, Gruppe, Namen), Umwandlung in Import-Tabelle + Tests | BE-36 | ja, zu BE-38, BE-40 |
+| BE-38 | backend-dev | Adapter: Claude, Fake, Modus, Prompt, PDF-Text + Tests (SDK gemockt) | BE-36 | ja, zu BE-37, BE-40 |
+| BE-39 | backend-dev | Dienste KI, Demo-Repository (Einstellung, Zähler, bekannte Namen), `data.ts`, `actions.ts` + Tests | BE-37, BE-38 | – |
+| BE-40 | backend-dev | Migration I4b: Herkunft, Quellen, Ereignistyp, `ki_einstellung`, `ki_aufruf`, RPCs, RLS, pgTAP | BE-36 | ja, zu BE-37–BE-39 |
+| BE-41 | backend-dev | Supabase-Repository I4b + Mapping + Tests | BE-39, BE-40 | – |
+| D-I4b | designer | Muster KI-Einstellung, Dokument-Upload, KI-Kennzeichen | – | ja |
+| FE-29 | frontend-dev | `/admin/ki` + Tab in der Verwaltung | BE-36, D-I4b | ja, zu FE-30/FE-31 |
+| FE-30 | frontend-dev | PDF/Foto mit KI im Schritt 1, Verkleinerung im Browser | BE-36, D-I4b, FE-27 | ja, zu FE-29 |
+| FE-31 | frontend-dev | KI-Spaltenvorschlag, KI-Kennzeichen in Zuordnung und Vorschau | FE-30 | ja, zu FE-29 |
+| QA-7 | test-runner | typecheck, lint, test, build; Demo-Durchlauf US-51–US-54; statische Prüfungen | alle | – |
+
+---
+
+### BE-36 Vertrag I4b
+
+Dateien: `package.json` + Lockfile (`unpdf` exakt gepinnt), `src/domain/types.ts` (§15.1), `src/domain/schemas.ts` (§15.2), `src/domain/rechte.ts` (§15.3), `src/domain/ki-import.ts` (§15.4: Muster-Konstanten fertig, Funktionen `throw … (BE-37)`), `src/server/ki/types.ts` (§15.5, vollständig), `src/server/ki/{index,claude,fake}.ts` und `src/server/import/pdf.ts` (Stubs `… (BE-38)`), `src/server/repo/types.ts` (§15.6), Demo-/Supabase-Repository (Stubs `… (BE-39/BE-41)`), `src/server/data.ts`, `src/server/actions.ts` (§15.7/§15.8, Stubs), `.env.example` (`ANTHROPIC_API_KEY`, `KI_MODELL` mit Kommentar „nur nach Gate G-7 in Umgebungen mit echten Daten“), `src/components/VerlaufListe.tsx` (nur `case 'ki_import_eingestellt': return { titel, details };`), `tests/rechte.test.ts`.
+
+Abnahme: typecheck im ganzen Projekt grün; bestehende Tests (inkl. I4a) grün; Rechte-Test mit `ki.einstellen` (nur ADM); `npm audit --omit=dev` ohne hohe Befunde.
+
+### BE-37 Domäne KI-Import
+
+Dateien: `src/domain/ki-import.ts`, `tests/ki-import.test.ts`. Rein; keine Abhängigkeit zu `src/server` oder zum SDK.
+
+Abnahme (je Fall ein Test):
+- `entferneNamenTabelle`: Spalten „Verantwortlicher“, „Prüfer“, „E-Mail“, „Ausgegeben an“ entfernt; bekannter Name „Marco Lindner“ in „Bemerkung: Marco Lindner fragen“ → „[Name]“; „Lindner, Marco“ → „[Name]“; „lindner“ allein bleibt (nur volle Namen, Q-78 Restrisiko dokumentiert); E-Mail und Telefonnummer (`+49 351 123456`, `0351/123456`) ersetzt; höchstens `KI_BEISPIELZEILEN` Zeilen im Ergebnis; Zähler stimmen.
+- `entferneNamenText`: „Prüfer: Hans Beispiel“ → „Prüfer: [entfernt]“; „geprüft von Hans Beispiel am 12.03.2026“ → Text hinter „geprüft von“ bis Zeilenende ersetzt – **Datum geht dabei verloren** (gewollt: im Zweifel Name schützen; die Vorschau zeigt dann „Prüfdatum unbekannt“); „Unterschrift: ________“ ersetzt; Text ohne Muster unverändert.
+- `pruefeKiAusgabe`: ungültiges JSON-Schema → `ok: false`; zusätzliche Felder (`frist`, `intervall`, `vorschrift`) verworfen und in `verworfen` gemeldet; Gruppe mit unbekanntem Schlüssel → null; Konfidenz außerhalb 0–1 → null; Datum mit Zitat, das im Quelltext vorkommt und dasselbe Datum ergibt → übernommen; Zitat nicht im Text → Datum null; Zitat mit anderem Datum → null; Art `bild` → Datum immer null; Feldwert enthält bekannten Namen oder E-Mail → Feld null + Meldung „Angabe entfernt (Personenbezug)“; > `KI_MAX_VORSCHLAEGE` Geräte → gekappt mit Hinweis; Spalten-Ausgabe mit `herstellerfristMonate` → verworfen.
+- `kiGeraeteZuTabelle`: feste Spalten = `IMPORT_ZIELFELDER` ohne Herstellerfrist und Bereich/Kategorie/Prüfart; `quelle = 'ki_dokument'`; `ki.zeilen[nr]` mit Gruppe/Konfidenz/Zitat; Zuordnung 1:1 über `kiZuordnungFuerTabelle()`.
+- `pruefeImport` (aus I4a, erweitert in BE-37): Tabelle mit `quelle = 'ki_dokument'` → Herkunft `ki_vorschlag`, `vorausgewaehlt = false` für alle Zeilen, Gruppe ≥ `KI_GRUPPE_SCHWELLE` gesetzt mit `ki.gruppeVorschlag`, darunter `sonstiges` + Hinweis; `ki_tabelle` → Herkunft `import`.
+
+### BE-38 Adapter, Modus und PDF-Text
+
+Dateien: `src/server/ki/index.ts`, `src/server/ki/claude.ts`, `src/server/ki/fake.ts`, `src/server/ki/prompt.ts`, `src/server/import/pdf.ts`, `tests/ki-adapter.test.ts`, `tests/ki-statisch.test.ts`, `tests/fixtures/import/{liste-mit-text.pdf,scan-ohne-text.pdf}` (kleine eingecheckte Testdateien ohne echte Namen).
+
+- `kiModus()` nach F-58; `holeKiAdapter()` → `fake` im Demo-Modus, `claude` bei Schlüssel im Supabase-Modus, sonst null. `kiModell()` = `KI_MODELL` oder `KI_MODELL_STANDARD`.
+- `claude.ts`: `new Anthropic({ apiKey, timeout: 60_000, maxRetries: 0 })`; `messages.create` mit `model`, `max_tokens: KI_MAX_AUSGABE_TOKEN`, `system` aus `prompt.ts`, genau einem Werkzeug je Eingabeart (`spalten_zuordnen` bzw. `geraete_vorschlagen`) mit JSON-Schema und erzwungener Werkzeugwahl; Bild als `image`-Block (base64, `media_type`), Text als `text`-Block; PDF-Dateien werden **nie** gesendet. Antwort: Werkzeug-Eingabe → `KiAusgabe` (ungeprüft, Prüfung in BE-37/BE-39), `usage` → Token. Fehlerabbildung: Timeout/Abbruch → `zeitueberschreitung`; 429 → `rate_limit`; 5xx/Netz → `anbieter_fehler`; 401/403 → `konfiguration`; kein Werkzeugaufruf → `ungueltige_antwort`. Keine Ein- oder Ausgaben in Logs.
+- `fake.ts`: deterministisch, ohne Netz; `spalten` → Vorschlag aus `spaltenVorschlag` + unscharfem Abgleich einer kleinen festen Liste („Ding“ → Bezeichnung, „Nr. intern“ → Inventarnummer, „Wann zuletzt angeschaut“ → Letzte Prüfung), Konfidenz 0,9 bzw. 0,6; `text` → je Zeile mit erkennbarer Inventarnummer ein Gerät, Datum nur mit erstem wörtlichem Datum der Zeile als Zitat; `bild` → genau ein festes Gerät („Akku-Bohrschrauber“, Hersteller „Beispiel GmbH“, Gruppe `elektro_ortsveraenderlich` 0,92), nie Datum. Der Fake **zeichnet die letzte Eingabe auf** (`letzteEingabe()`, nur für Tests).
+- `prompt.ts`: Systemanweisung nach F-59 (deutsch), Werkzeug-Schemata; Gruppenliste aus `listeGeraetegruppen` (Schlüssel + Label).
+- `pdf.ts`: `pdfText(inhalt)` mit `unpdf`: > `KI_PDF_MAX_BYTES` oder > `KI_PDF_MAX_SEITEN` → Fehler; mittlere Zeichen je Seite < 50 → `{ ok: false, fehler: 'ohne_text' }`; sonst Text mit Seitentrennern.
+
+Abnahme: SDK gemockt – Erfolg mit Werkzeugaufruf, 429, 500, 401, Timeout, Antwort ohne Werkzeug → je erwartetes Ergebnis; gesendete Anfrage enthält kein `document`-Block, `model` aus Env, `max_tokens` gesetzt; Fake gleiche Eingabe → gleiche Ausgabe; `pdfText` mit beiden Fixtures. Statisch (`tests/ki-statisch.test.ts`): `@anthropic-ai/sdk` wird nur in `src/server/ki/claude.ts` importiert; `ANTHROPIC_API_KEY` kommt nur in `src/server/ki/index.ts`/`claude.ts` vor; nichts unter `src/app/**` oder `src/components/**` importiert `src/server/ki/*`.
+
+### BE-39 Dienste KI, Demo, Datenzugriff und Actions
+
+Dateien: `src/server/dienste-ki.ts` (neu, §15.9), `src/server/dienste-import.ts` (Signatur-Pfad für KI-Tabellen, Herkunft), `src/server/repo/demo/repository.ts` (KI-Methoden), `src/server/data.ts`, `src/server/actions.ts`, `tests/dienste-i4b.test.ts`, `tests/actions-i4b.test.ts`.
+
+- `holeKiStatus`: `kiModus()`; Einstellung; `aufrufeHeute`; `verfuegbar = modus !== null && aktiv`.
+- `setzeKiEinstellung`: `ki.einstellen`; `kiModus() === null` → Fehler „KI-Import ist nicht eingerichtet.“; einschalten nur mit `zustimmung`; speichert Version und Modell; Ereignis `ki_import_eingestellt`.
+- `kiSpaltenVorschlagen(entwurf)`: `geraet.importieren` + `verfuegbar`; Signatur prüfen; `bekannteNamen` laden; `entferneNamenTabelle`; `kiAufrufReservieren` (null → Limit-Meldung, **kein** Aufruf); Adapter `spalten`; `pruefeKiAusgabe`; `kiAufrufAbschliessen`; Ergebnis: neue Zuordnung + `zuordnungKonfidenz`, Tabelle neu signiert mit `quelle = 'ki_tabelle'` und `ki.bereinigung`.
+- `kiDokumentLesen(datei, bestaetigt)`: Typ PDF oder Bild (Magic Bytes `%PDF`, JPEG/PNG/WebP); Bild ohne `keineNamenBestaetigt` → Feldfehler; PDF → `pdfText` (ohne Text → Meldung ohne Aufruf und ohne Zähler) → `entferneNamenText` → Länge ≤ `KI_TEXT_MAX_ZEICHEN`; Reservieren, Aufruf, Prüfen, Abschließen; `kiGeraeteZuTabelle` → signierte Tabelle (`dateiTyp` `pdf`/`bild`). Die Datei wird nach der Anfrage nicht weiter referenziert (kein Cache, kein `globalThis`).
+- Demo-Repository: Einstellung je Organisation (Default aus), Zähler je Organisation und Tag, `bekannteNamen` = Namen aller Demo-Mitgliedschaften + Prüfernamen der Demo-Nachweise.
+
+Abnahme (Demo, Fake-Adapter):
+- Ohne Einstellung → `kiSpaltenVorschlagen` abgelehnt, `holeImportKontext().ki.verfuegbar === false`; ADM schaltet ohne Zustimmung → Feldfehler; mit → aktiv, Ereignis; VER → `kiImportEinstellen` abgelehnt.
+- Beispieldatei (I4a) mit KI-Spaltenvorschlag → `fake.letzteEingabe()` enthält weder „Erika Musterfrau“ noch einen Demo-Namen (Katrin Vogel, Dr. Jens Hartmann, Marco Lindner, Sabine Krüger, Tobias Berger, Jonas Richter, Aylin Demir) noch die Spalte „Verantwortlicher“, ≤ 5 Zeilen; Übernahme danach → Protokoll `quelle = 'ki_tabelle'`, Modell gesetzt, Herkunft `import`.
+- PDF-Fixture → Vorschau mit KI-Zeilen, alle abgewählt; Datum nur mit Zitat; Übernahme gewählter Zeilen → Herkunft `ki_vorschlag`, `frist === null`, `herstellerfristMonate === null`.
+- Foto ohne Bestätigung → Feldfehler, Zähler unverändert; mit → ein Vorschlag ohne Datum.
+- 20 Aufrufe → 21. abgelehnt ohne Adapter-Aufruf; andere Organisation nicht betroffen; Folgetag wieder frei.
+- Supabase-Modus ohne `ANTHROPIC_API_KEY` → `kiModus() === null`, `holeKiStatus() === null`, `/admin/ki`-Daten `notFound`.
+
+### BE-40 Migration I4b
+
+Dateien: `supabase/migrations/20261203000000_ki_import.sql`, `supabase/tests/rls_ki_import.test.sql`, `tests/sql/rls-szenario-i4b.sql`, `tests/migration.test.ts` (erweitert).
+
+Inhalt:
+- Herkunft-Check um `ki_vorschlag`; `ereignis.typ` um `ki_import_eingestellt`; `geraet_import.quelle` um `ki_tabelle`, `ki_dokument`; `geraet_import.datei_typ` um `pdf`, `bild`; Spalte `geraet_import.ki_modell text` (Pflicht bei KI-Quelle per Check); `geraete_importieren` akzeptiert Herkunft `ki_vorschlag` nur bei Quelle `ki_dokument`.
+- Tabelle `ki_einstellung` (PK `organisation_id`), RLS nach `requirements.md` §6 „RLS I4b“; BEFORE-Trigger stempelt `geaendert_*`; AFTER-Trigger schreibt `ki_import_eingestellt` (`aktiv`, `zustimmungVersion`, `modell`); `aktiv = true` verlangt `zustimmung_version is not null` (Check).
+- Tabelle `ki_aufruf` ohne Benutzerspalte; RLS an, keine Policies; Checks für `quelle`, `status`.
+- RPCs (`security definer`, `search_path` gesetzt, `revoke … from public, anon`, `grant … to authenticated`): `ki_aufruf_reservieren(p_org, p_quelle, p_modell) returns uuid` – nur ADM/VER mit aktiver Einstellung; `pg_advisory_xact_lock(hashtext(p_org::text || app.heute()::text))`; Anzahl Zeilen mit `datum = app.heute()` und Status ≠ `abgelehnt` ≥ 20 → `null`; sonst Zeile `reserviert`. `ki_aufruf_abschliessen(p_id, p_status, p_token_ein, p_token_aus)` – nur Zeilen der eigenen Organisation im Status `reserviert`. `ki_bekannte_namen(p_org) returns text[]` – nur ADM/VER; `mitgliedschaft.anzeigename` (alle) ∪ `nachweis.pruefer_name` (alle) der Organisation.
+
+Abnahme: statisch – RLS an auf beiden Tabellen, keine Policy auf `ki_aufruf`, keine `for delete`-Policy, neue Enum-Werte in Checks, `grant execute` an `anon` weiterhin genau einmal. SQL/pgTAP: VER schaltet Einstellung → Fehler; ADM ohne Version → Fehler; ADM mit → Ereignis; 21. Reservierung → `null`; PRF reserviert → 42501; `ki_bekannte_namen` als MA → 42501; `select * from ki_aufruf` als ADM → 0 Zeilen.
+
+### BE-41 Supabase-Repository I4b
+
+Dateien: `src/server/repo/supabase/repository.ts`, `src/server/repo/supabase/mapping.ts`, `tests/supabase-mapping.test.ts` (erweitert).
+
+- Einstellung über Tabelle `ki_einstellung` (Upsert), Zähler über RPCs, `aufrufeHeute` über RPC-Rückgabe bzw. eigene schlanke RPC-Variante (`ki_aufrufe_heute(p_org) returns int`, ADM/VER – in BE-40 mit anlegen), `bekannteNamen` über `ki_bekannte_namen`; `GeraetImport.kiModell`.
+
+Abnahme: Mapping-Tests; Fake-Supabase: `ki_aufruf_reservieren` → `null` wird als Limit-Meldung abgebildet. Echter Lauf erst nach G-7 (mit Testschlüssel und Testdaten ohne echte Namen).
+
+### D-I4b Muster KI (designer)
+
+Lieferung nach Tabelle „Designer zuerst“; dazu Texte: Zustimmungstext (Entwurf in §15.1, juristisch mit G-7 abstimmen), Foto-Hinweis, Fehler- und Limit-Meldungen, Kennzeichen „KI-Vorschlag“.
+
+### FE-29 KI-Import einstellen
+
+Dateien: `src/app/admin/ki/page.tsx`, `src/components/KiEinstellungForm.tsx` (neu), `src/components/VerwaltungNav.tsx` (Prop `zeigeKi?: boolean`, Tab „KI-Import“, `aktiv` um `'ki'` erweitert), `src/app/admin/mitglieder/page.tsx`, `src/app/admin/bereiche/page.tsx` (übergeben `zeigeKi={kiStatus !== null}`).
+
+- Seite: `erfordereSitzung('ki.einstellen')`, `holeKiStatus()`; `null` → `notFound()`. Status, Modell, „heute {n} von {max}“, Zustimmungstext, Formular `kiImportEinstellen` (Felder `aktiv` = `ja`/`nein`, `zustimmung` Checkbox nur beim Einschalten), Bestätigung.
+
+Abnahme: US-51 im Demo-Modus; mit Supabase-Dummy-Env ohne Schlüssel → 404 und kein Tab; ohne JavaScript bedienbar.
+
+### FE-30 PDF und Typenschild-Foto mit KI
+
+Dateien: `src/components/KiDokumentForm.tsx` (neu, Client), `src/components/ImportUploadForm.tsx` (zweite Quelle nur bei `kontext.ki?.verfuegbar`), `src/components/ImportAssistent.tsx` (Übergang KI-Ergebnis → Schritt 3 ohne Zuordnung, weil 1:1), `src/app/import/page.tsx` (`export const maxDuration = 60`).
+
+- Auswahl „PDF“ oder „Foto des Typenschilds“; Foto: `accept="image/jpeg,image/png,image/webp"` (`capture="environment"` optional, keine Pflicht – P-09), Verkleinerung im Browser per `<canvas>` auf `KI_BILD_MAX_KANTE` und JPEG 0,85 vor dem Upload, > 20 MB vorher ablehnen; Hinweis „Fotografieren Sie nur das Typenschild …“; Pflicht-Checkbox `keineNamenBestaetigt` mit `KI_FOTO_BESTAETIGUNG`. PDF: Hinweis „Nur PDFs mit Text, keine Scans“.
+- Senden an `kiDokumentLesen`; während der Anfrage „KI liest das Dokument … (bis zu einer Minute)“; Fehler und Limit als Meldung, Excel-Weg bleibt sichtbar.
+
+Abnahme: US-53 im Demo-Modus (Fake); ohne aktive KI keinerlei KI-Elemente im HTML; 360/1280 px.
+
+### FE-31 KI-Spaltenvorschlag und Kennzeichen
+
+Dateien: `src/components/KiSpaltenVorschlag.tsx` (neu), `src/components/ImportZuordnung.tsx` (Knopf + Konfidenz je Zielfeld), `src/components/ImportVorschauTabelle.tsx` (Kennzeichen „KI-Vorschlag“, Konfidenz der Gerätegruppe in Prozent, Zitat zum Datum, Hinweis zur Bereinigung).
+
+Abnahme: US-52, US-53 (Vorschau-Teil) im Demo-Modus; KI-Zeilen abgewählt; Konfidenz als Text; ohne aktive KI kein Knopf.
+
+### QA-7
+
+`npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (a) ohne Env (Demo, Fake), (b) mit Dummy-Supabase-Env ohne `ANTHROPIC_API_KEY` → keine KI-Elemente, Excel-Import läuft. Demo-Durchlauf: ADM schaltet KI ein (US-51); VER: Beispieldatei mit KI-Spaltenvorschlag (US-52), PDF-Fixture und Foto (US-53), Tageslimit per Test; Geräteakte zeigt Herkunft „KI-Vorschlag aus Dokument (bestätigt)“; Protokoll mit Quelle und Modell. Statische Tests BE-38. Echter Claude-Aufruf nur nach G-7 mit Testschlüssel und synthetischen Dateien, sonst als offen melden.
+
+## 15. TypeScript-Vertrag Inkrement I4b
+
+Verbindlich für BE und FE. „GEÄNDERT“ ersetzt die bisherige Definition vollständig; nicht Aufgeführtes gilt unverändert (inkl. §13).
+
+### 15.1 `src/domain/types.ts`
+
+```ts
+// GEÄNDERT (I4b, F-62): + 'ki_vorschlag'
+export const DATUMSHERKUNFT = ['nachweis', 'pruefbericht', 'plakette', 'import', 'ki_vorschlag', 'unbekannt'] as const;
+// DATUMSHERKUNFT_LABEL.ki_vorschlag = 'KI-Vorschlag aus Dokument (bestätigt)'
+
+// GEÄNDERT: IMPORT_DATEITYPEN = ['xlsx', 'csv', 'pdf', 'bild'] as const;
+// GEÄNDERT: IMPORT_QUELLEN = ['datei', 'ki_tabelle', 'ki_dokument'] as const;
+// GEÄNDERT: EREIGNIS_TYPEN + 'ki_import_eingestellt'; EREIGNIS_LABEL.ki_import_eingestellt = 'KI-Import eingestellt'
+// GEÄNDERT: AKTIONEN + 'ki.einstellen'
+
+export type KiModus = 'claude' | 'fake' | null;
+
+export const KI_QUELLEN = ['tabelle', 'pdf', 'bild'] as const; // Q-78: 'bild' streichen = Fotos aus
+export type KiQuelle = (typeof KI_QUELLEN)[number];
+
+export const KI_MODELL_STANDARD = 'claude-sonnet-5-5';
+export const KI_MAX_AUFRUFE_TAG = 20;
+export const KI_MAX_AUSGABE_TOKEN = 8_000;
+export const KI_ZEITLIMIT_MS = 60_000;
+export const KI_BEISPIELZEILEN = 5;
+export const KI_MAX_VORSCHLAEGE = 200;
+export const KI_PDF_MAX_BYTES = 10 * 1024 * 1024;
+export const KI_PDF_MAX_SEITEN = 20;
+export const KI_TEXT_MAX_ZEICHEN = 60_000;
+export const KI_BILD_MAX_BYTES = 5 * 1024 * 1024; // nach Verkleinerung
+export const KI_BILD_MAX_KANTE = 1568;
+export const KI_GRUPPE_SCHWELLE = 0.8;
+
+export const KI_ZUSTIMMUNG_VERSION = 1;
+/** Entwurf; endgültige Fassung D-I4b + G-7. Platzhalter {betrieb}, {modell}. */
+export const KI_ZUSTIMMUNG_TEXT: string;
+export const KI_FOTO_BESTAETIGUNG = 'Auf dem Foto sind keine Personen und keine Namen zu sehen (nur das Typenschild).';
+
+export interface KiEinstellung {
+  organisationId: Id;
+  aktiv: boolean; // Default false
+  zustimmungVersion: number | null;
+  modell: string | null; // Modell bei der Einschaltung
+  geaendertVon: Id | null;
+  geaendertVonName: string | null;
+  geaendertAm: IsoDateTime | null;
+}
+
+export interface KiStatus {
+  modus: Exclude<KiModus, null>;
+  modell: string;
+  einstellung: KiEinstellung;
+  verfuegbar: boolean; // einstellung.aktiv
+  aufrufeHeute: number;
+  maxAufrufe: number; // KI_MAX_AUFRUFE_TAG
+}
+
+export interface KiZeilenMeta {
+  gruppeVorschlag: { schluessel: string; label: string; konfidenz: number } | null;
+  datumZitat: string | null;
+  entfernt: ImportZielfeld[]; // wegen Personenbezug verworfene Felder
+}
+
+export interface KiTabellenMeta {
+  modell: string;
+  quelle: KiQuelle;
+  bereinigung: { spaltenEntfernt: string[]; ersetzungen: number };
+  zeilen: { nr: number; meta: KiZeilenMeta }[]; // nur ki_dokument; bei ki_tabelle []
+}
+
+// GEÄNDERT: ImportTabelle.ki: KiTabellenMeta | null
+// GEÄNDERT: ImportZeilenErgebnis.ki: KiZeilenMeta | null
+// GEÄNDERT: ImportKontext + ki: KiStatus | null (null = kiModus() === null)
+// GEÄNDERT: ImportDateiState + zuordnungKonfidenz?: Partial<Record<ImportZielfeld, number>>
+```
+
+### 15.2 `src/domain/schemas.ts` (Ergänzungen)
+
+```ts
+export const kiEinstellungSchema = z
+  .object({ aktiv: z.enum(['ja', 'nein']), zustimmung: checkbox })
+  .refine((v) => v.aktiv === 'nein' || v.zustimmung, { message: 'Bitte bestätigen Sie den Text.', path: ['zustimmung'] });
+
+export const kiDokumentSchema = z.object({ keineNamenBestaetigt: checkbox }); // Pflicht nur bei Bildern (Dienst prüft)
+// kiSpaltenVorschlagen nutzt importPruefenSchema (entwurfJson)
+// GEÄNDERT: importEntwurfSchema erlaubt quelle/ki/dateiTyp nach §15.1
+```
+
+### 15.3 `src/domain/rechte.ts` (Ergänzungen)
+
+```ts
+// RECHTE['ki.einstellen'] = ['admin'];
+// KI nutzen: can(rolle, 'geraet.importieren') && kiStatus?.verfuegbar (kein eigenes Recht)
+```
+
+### 15.4 `src/domain/ki-import.ts` (neu, rein)
+
+```ts
+export const PERSONEN_SPALTEN_MUSTER: readonly RegExp[]; // F-61 (a), auf normalisierte Köpfe
+export const PERSONEN_BEZEICHNER_MUSTER: readonly RegExp[]; // F-61 (c)
+export const EMAIL_MUSTER: RegExp;
+export const TELEFON_MUSTER: RegExp;
+
+export interface Bereinigung { spaltenEntfernt: string[]; ersetzungen: number }
+
+/** F-61 (a)–(d) für Spaltenvorschlag: Köpfe + höchstens KI_BEISPIELZEILEN Zeilen. */
+export function entferneNamenTabelle(
+  spalten: readonly string[],
+  zeilen: readonly string[][],
+  bekannteNamen: readonly string[],
+): { spalten: string[]; spaltenIndex: number[]; zeilen: string[][]; bereinigung: Bereinigung };
+
+/** F-61 (b)–(d) für PDF-Text. */
+export function entferneNamenText(text: string, bekannteNamen: readonly string[]): { text: string; bereinigung: Bereinigung };
+
+/** F-62: Zod-Prüfung, Gruppe nur aus Liste, Datum nur mit Zitat im Quelltext (bild: nie), Namen/E-Mail in Feldern verwerfen. */
+export function pruefeKiAusgabe(
+  roh: unknown,
+  kontext: {
+    art: KiEingabe['art'];
+    gruppen: readonly { schluessel: string; label: string }[];
+    quelltext: string | null; // bereinigter Text bzw. Tabelle als Text; null bei bild
+    bekannteNamen: readonly string[];
+    heute: IsoDate;
+    spaltenAnzahl: number; // nur art 'spalten'
+  },
+): { ok: true; ausgabe: KiAusgabe; verworfen: string[] } | { ok: false; fehler: string };
+
+/** F-60: Vorschläge → Tabelle mit festen Spalten (ohne signatur). */
+export function kiGeraeteZuTabelle(
+  geraete: KiGeraetVorschlag[],
+  datei: { name: string; groesse: number; sha256: string; typ: 'pdf' | 'bild' },
+  meta: { modell: string; quelle: KiQuelle; bereinigung: Bereinigung },
+): Omit<ImportTabelle, 'signatur'>;
+
+/** Zuordnung 1:1 für Tabellen aus kiGeraeteZuTabelle. */
+export function kiZuordnungFuerTabelle(t: Pick<ImportTabelle, 'spalten'>): ImportZuordnung;
+```
+
+`KiEingabe`, `KiAusgabe`, `KiGeraetVorschlag` sind in `src/server/ki/types.ts` definiert und werden von der Domäne nur als Typ importiert (`import type`) – alternativ dort nach `src/domain/types.ts` verschieben, wenn der Linter Importe aus `src/server` in `src/domain` verbietet (BE-36 entscheidet, Vertrag gilt für beide Orte gleich).
+
+### 15.5 `src/server/ki/types.ts` (neu, vollständig in BE-36)
+
+```ts
+export interface KiKatalogGruppe { schluessel: string; label: string }
+
+export type KiEingabe =
+  | { art: 'spalten'; spalten: string[]; beispiele: string[][]; zielfelder: ImportZielfeld[] } // ohne herstellerfrist*
+  | { art: 'text'; text: string; gruppen: KiKatalogGruppe[] } // PDF-Text nach Namensentfernung
+  | { art: 'bild'; daten: Uint8Array; mime: 'image/jpeg' | 'image/png' | 'image/webp'; gruppen: KiKatalogGruppe[] };
+
+export interface KiGeraetVorschlag {
+  bezeichnung: string | null;
+  hersteller: string | null;
+  typ: string | null;
+  seriennummer: string | null;
+  inventarnummer: string | null;
+  baujahr: number | null;
+  geraetegruppe: { schluessel: string; konfidenz: number } | null;
+  letztePruefung: { datum: IsoDate; zitat: string } | null;
+}
+
+export type KiAusgabe =
+  | { art: 'spalten'; zuordnung: { zielfeld: ImportZielfeld; spalte: number; konfidenz: number }[]; kopfzeile: number | null }
+  | { art: 'geraete'; geraete: KiGeraetVorschlag[] };
+
+export type KiFehler = 'zeitueberschreitung' | 'rate_limit' | 'anbieter_fehler' | 'konfiguration' | 'ungueltige_antwort';
+
+export interface KiAdapter {
+  readonly name: 'claude' | 'fake';
+  readonly modell: string;
+  analysiere(
+    eingabe: KiEingabe,
+    opt: { signal?: AbortSignal },
+  ): Promise<{ ok: true; roh: unknown; tokenEin: number; tokenAus: number } | { ok: false; fehler: KiFehler }>;
+}
+
+// src/server/ki/index.ts
+export function kiModus(): KiModus;
+export function kiModell(): string;
+export function holeKiAdapter(): KiAdapter | null;
+
+// src/server/import/pdf.ts
+export async function pdfText(inhalt: Uint8Array): Promise<{ ok: true; text: string; seiten: number } | { ok: false; fehler: 'zu_gross' | 'zu_viele_seiten' | 'ohne_text' | 'unlesbar' }>;
+```
+
+### 15.6 `src/server/repo/types.ts` (Ergänzungen)
+
+```ts
+holeKiEinstellung(organisationId: Id): Promise<KiEinstellung>; // fehlt → aktiv false
+speichereKiEinstellung(organisationId: Id, aktiv: boolean, zustimmungVersion: number | null, modell: string | null): Promise<KiEinstellung>;
+kiAufrufReservieren(organisationId: Id, quelle: KiQuelle, modell: string, heute: IsoDate): Promise<Id | null>; // null = Limit
+kiAufrufAbschliessen(id: Id, status: 'ok' | 'fehler', tokenEin: number | null, tokenAus: number | null): Promise<void>;
+kiAufrufeHeute(organisationId: Id, heute: IsoDate): Promise<number>;
+bekannteNamen(organisationId: Id): Promise<string[]>; // F-61 (b); verlässt den Server nie
+```
+
+### 15.7 `src/server/data.ts` (Ergänzungen)
+
+```ts
+/** null, wenn kiModus() === null. Sonst Status der Organisation (ADM und VER; andere Rollen null). */
+export async function holeKiStatus(): Promise<KiStatus | null>;
+// GEÄNDERT: holeImportKontext() füllt ImportKontext.ki
+```
+
+### 15.8 `src/server/actions.ts` (Ergänzungen)
+
+```ts
+/** ki.einstellen; kiModus() !== null. Felder aktiv ('ja' | 'nein'), zustimmung (checkbox, Pflicht bei 'ja').
+ *  Erfolg: revalidatePath('/admin/ki', '/import'), { status: 'ok', meldung: 'KI-Import eingeschaltet' | 'KI-Import ausgeschaltet' }. */
+export async function kiImportEinstellen(prev: ActionState, formData: FormData): Promise<ActionState>;
+
+/** geraet.importieren + KI verfügbar. Feld entwurfJson. Erfolg: { status: 'ok', tabelle (quelle 'ki_tabelle', neu signiert),
+ *  zuordnung, zuordnungKonfidenz }. Limit → { status: 'fehler', meldung: 'Das Tageslimit für KI-Vorschläge ist erreicht. …' }. */
+export async function kiSpaltenVorschlagen(prev: ImportDateiState, formData: FormData): Promise<ImportDateiState>;
+
+/** geraet.importieren + KI verfügbar. Felder datei (PDF ≤ KI_PDF_MAX_BYTES oder Bild ≤ KI_BILD_MAX_BYTES), keineNamenBestaetigt
+ *  (Pflicht bei Bild). Erfolg: { status: 'ok', tabelle (quelle 'ki_dokument'), zuordnung (1:1) }. */
+export async function kiDokumentLesen(prev: ImportDateiState, formData: FormData): Promise<ImportDateiState>;
+```
+
+`importPruefen` und `importUebernehmen` (§13.8) bleiben die einzigen Wege zur Vorschau und zum Speichern.
+
+### 15.9 Dienste (intern, BE)
+
+```ts
+// src/server/dienste-ki.ts
+export async function holeKiStatus(sitzung: Sitzung, repo: Repository, heute: IsoDate): Promise<KiStatus | null>;
+export async function setzeKiEinstellung(sitzung: Sitzung, repo: Repository, aktiv: boolean, zustimmung: boolean): Promise<ActionState>;
+export async function kiSpaltenVorschlagen(sitzung: Sitzung, repo: Repository, adapter: KiAdapter, entwurf: ImportEntwurf, heute: IsoDate): Promise<ImportDateiState>;
+export async function kiDokumentLesen(sitzung: Sitzung, repo: Repository, adapter: KiAdapter, datei: HochgeladeneDatei, keineNamenBestaetigt: boolean, heute: IsoDate): Promise<ImportDateiState>;
+```
+
+### 15.10 Routen I4b
+
+| Route | Besitzer | Zugriff |
+|---|---|---|
+| `/admin/ki` | FE (FE-29) | `ki.einstellen` und `kiModus() !== null`, sonst 404 |
+| `/import` | FE (FE-30, FE-31) | wie §13.10; KI-Elemente nur bei `kontext.ki?.verfuegbar`; `maxDuration = 60` |
+
+### 15.11 Umgebungsvariablen I4b
+
+| Variable | Pflicht für | Hinweis |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | KI-Modus `claude` (Supabase-Modus) | **erst nach Gate G-7** in Umgebungen mit echten Daten; nur serverseitig; im Demo-Modus ignoriert (Fake) |
+| `KI_MODELL` | optional | Default `claude-sonnet-5-5` (Q-83) |
+
+## 16. Spätere Inkremente (Pakete grob)
+
+**I4 Rest: Export, Nachfrist, Ausmustern, Stammdaten** – BE: Stichtagsexport Excel/PDF/ZIP mit Frist, Quelle, Stufe, Fundstelle, Herkunft (inkl. `import`/`ki_vorschlag`); Aufbewahrungs-Nachfrist; Ausmustern löst Zuordnung und beendet Übernahme (Q-46); Stammdaten und Kategorie bearbeiten (Q-45). FE: Export-Dialog, Bearbeiten-Formular. Kandidat aus I4a-Pilotfeedback: Sammel-Freigabe von GBU-Fristen nach einem Import (Q-69).
 
 **I5 NFC, PWA, Offline** – BE: NFC-Tags mit derselben Token-URL wie QR. FE: PWA-Manifest, Service Worker (Offline-Lesen „Meine Geräte“ und zuletzt geöffnete QR-Seiten), Foto zum Mangel.
 
-**I6 KI-Import und Prüfdienstleister** – BE: KI-Adapter-Interface + Claude-Implementierung serverseitig, Namensentfernung vor Aufruf, Ergebnis nur als Vorschlag; Sammelupload; Import Prüfgeräte-CSV/XML über Inventarnummer. FE: Upload, Prüf- und Bestätigungsmaske.
+**I6 Prüfdienstleister** – BE: Sammelupload; Import Prüfgeräte-CSV/XML über Inventarnummer (nutzt die Import-Strecke aus I4a). FE: Upload, Prüf- und Bestätigungsmaske. (KI-Import nach I4b vorgezogen.)
 
 **I7 Should/Could-Rest** – nach Pilotfeedback priorisieren.
