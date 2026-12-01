@@ -27,6 +27,8 @@ import {
 } from '@/domain/types';
 import {
   SUCHE_MAX,
+  type ExportProtokollDaten,
+  type ExportRohdaten,
   type KurzAuswahl,
   type KurzRohdaten,
   type ProtokollRohdaten,
@@ -40,6 +42,8 @@ import { neuerToken } from '../../token';
 import { erzeugeDemoStand, type DemoStand } from './daten';
 
 const kopie = <T>(wert: T): T => structuredClone(wert);
+/** Ereignistypen für die Rekonstruktion zum Stichtag (F-67). */
+const EXPORT_EREIGNIS_TYPEN: readonly Ereignis['typ'][] = ['frist_freigegeben', 'betriebsstatus_geaendert', 'geraet_verschoben'];
 const nachNeuestem = (a: Nachweis, b: Nachweis) => b.pruefdatum.localeCompare(a.pruefdatum) || b.erfasstAm.localeCompare(a.erfasstAm);
 
 /** Höchstzahl hochgeladener PDFs im Speicher; danach wird das älteste verworfen. Demo-PDFs bleiben erhalten. */
@@ -676,16 +680,46 @@ export class DemoRepository implements Repository {
     return [...namen].sort((a, b) => a.localeCompare(b, 'de'));
   }
 
-  // ---------- I4c (§17.7 Teil A) – Stubs aus BE-42, Umsetzung in BE-45
+  // ---------- I4c (§17.7 Teil A, BE-45)
 
-  async holeExportRohdaten(...args: Parameters<Repository['holeExportRohdaten']>): ReturnType<Repository['holeExportRohdaten']> {
-    void args;
-    throw new Error('nicht implementiert (BE-45)');
+  /** Wie Supabase (RLS + Filter): Geräte der Organisation, bei Auswahl nur mit aktuellem Bereich in der Liste. */
+  async holeExportRohdaten(organisationId: Id, bereichIds: readonly Id[] | null): Promise<ExportRohdaten> {
+    const organisation = this.stand.organisationen.find((o) => o.id === organisationId);
+    if (!organisation) throw new Error('Organisation nicht gefunden');
+    const geraete = this.stand.geraete.filter(
+      (g) => g.organisationId === organisationId && (bereichIds === null || bereichIds.includes(g.bereichId)),
+    );
+    const ids = new Set(geraete.map((g) => g.id));
+    const maengel = this.stand.maengel.filter((m) => m.organisationId === organisationId && ids.has(m.geraetId));
+    const namen: Record<Id, string> = {};
+    for (const m of maengel) {
+      if (m.verantwortlichId === null) continue;
+      const b = this.stand.benutzer.find((x) => x.id === m.verantwortlichId);
+      if (b) namen[b.id] = b.name;
+    }
+    return kopie({
+      organisation,
+      bereiche: this.stand.bereiche.filter((b) => b.organisationId === organisationId),
+      geraete,
+      pruefarten: this.stand.pruefarten.filter((p) => p.organisationId === organisationId && ids.has(p.geraetId)),
+      nachweise: this.stand.nachweise.filter((n) => n.organisationId === organisationId && ids.has(n.geraetId)),
+      anlaesse: this.stand.anlaesse.filter((a) => a.organisationId === organisationId && ids.has(a.geraetId)),
+      maengel,
+      ereignisse: this.stand.ereignisse.filter(
+        (e) => e.organisationId === organisationId && e.geraetId !== null && ids.has(e.geraetId) && EXPORT_EREIGNIS_TYPEN.includes(e.typ),
+      ),
+      katalog: this.stand.katalog,
+      namen,
+      aufbewahrungJahre: null,
+    });
   }
 
-  async protokolliereExport(...args: Parameters<Repository['protokolliereExport']>): ReturnType<Repository['protokolliereExport']> {
-    void args;
-    throw new Error('nicht implementiert (BE-45)');
+  /** Wie RPC export_protokollieren: genau ein Ereignis export_erstellt ohne Gerät. */
+  async protokolliereExport(organisationId: Id, daten: ExportProtokollDaten, ereignis: Ereignis): Promise<void> {
+    if (ereignis.organisationId !== organisationId || ereignis.typ !== 'export_erstellt' || ereignis.geraetId !== null) {
+      throw new Error('Export-Ereignis ungültig');
+    }
+    this.stand.ereignisse.push(kopie({ ...ereignis, daten: { ...daten } }));
   }
 }
 

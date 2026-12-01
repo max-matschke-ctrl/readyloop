@@ -1,0 +1,368 @@
+/*
+ * Prüfbericht zum Stichtag (Designsystem-I4 §8.29, FE-33): A4 hoch, Nutzbreite 186 mm.
+ * Schwarz-weiß am Bildschirm und auf Papier (Leitsatz 13). Farben nur black und white (§2.4 Druck-Ausnahme),
+ * keine Graustufenflächen, keine Zebrastreifen. Farbig ist nur die Bildschirmleiste (Tailwind, .bildschirm-only).
+ */
+@page {
+  size: A4 portrait;
+  margin: 15mm 12mm;
+}
+
+/* ---------- Blatt ---------- */
+.bericht {
+  box-sizing: border-box;
+  color: black;
+  background: white;
+  font-family: var(--font-sans);
+  font-size: 10pt;
+  line-height: 14pt;
+}
+
+.bericht h1,
+.bericht h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: black;
+  letter-spacing: -0.01em;
+}
+
+.bericht h2 {
+  font-size: 12pt;
+  line-height: 16pt;
+  margin: 8mm 0 2mm;
+  break-after: avoid;
+}
+
+.bericht section:first-of-type h2 {
+  margin-top: 6mm;
+}
+
+.bericht-marke {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 10pt;
+  line-height: 6mm;
+  margin: 0 0 4mm;
+}
+
+.bericht-glyph {
+  width: 6mm;
+  height: 6mm;
+  flex-shrink: 0;
+}
+
+.bericht-titel {
+  font-size: 18pt;
+  line-height: 22pt;
+  margin: 0;
+}
+
+.bericht-stichtag {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14pt;
+  line-height: 18pt;
+  font-variant-numeric: tabular-nums;
+  margin: 1mm 0 4mm;
+}
+
+.bericht-angaben {
+  display: grid;
+  grid-template-columns: 32mm 1fr;
+  gap: 0.5mm 0;
+  margin: 0 0 4mm;
+}
+
+.bericht-angaben dt {
+  font-weight: 600;
+}
+
+.bericht-angaben dd {
+  margin: 0;
+}
+
+.bericht-hinweis {
+  display: flex;
+  gap: 2mm;
+  align-items: flex-start;
+  border: 0.75pt solid black;
+  padding: 3mm;
+  margin: 0 0 2mm;
+  break-inside: avoid;
+}
+
+.bericht-hinweis p {
+  margin: 0;
+}
+
+.bericht-text {
+  margin: 2mm 0 0;
+}
+
+.bericht-nebenzahl {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 10pt;
+}
+
+/* Symbol im schwarzen Kreis ohne Fläche (Status nie nur über Farbe). */
+.bericht-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.6mm;
+  height: 3.6mm;
+  border: 0.75pt solid black;
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 7pt;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+  vertical-align: -0.6mm;
+}
+
+.bericht-fett {
+  font-weight: 600;
+}
+
+.bericht-block,
+.bericht-neben,
+.bericht-neben-normal {
+  display: block;
+}
+
+.bericht-neben {
+  font-size: 8pt;
+  line-height: 11pt;
+}
+
+.bericht-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.bericht-umbruch,
+.bericht-frist {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Tabellen ---------- */
+.bericht table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.bericht caption {
+  caption-side: top;
+  text-align: left;
+}
+
+.bericht-tabelle {
+  font-size: 9pt;
+  line-height: 12pt;
+}
+
+.bericht-tabelle th,
+.bericht-tabelle td {
+  text-align: left;
+  vertical-align: top;
+  padding: 1.2mm 1.5mm 1.2mm 0;
+  font-weight: 400;
+}
+
+.bericht-tabelle thead th {
+  font-weight: 600;
+  border-bottom: 0.75pt solid black;
+}
+
+.bericht-tabelle .bericht-bereichszeile th {
+  font-size: 10pt;
+  border-bottom: 0;
+  padding-bottom: 0.5mm;
+}
+
+.bericht-tabelle .bericht-geraetzelle {
+  font-weight: 400;
+}
+
+/* Geräte trennt eine Linie 0,75 pt, Zeilen innerhalb eines Geräts 0,25 pt gepunktet. */
+.bericht-geraet {
+  border-top: 0.75pt solid black;
+  break-inside: avoid;
+}
+
+.bericht-geraet tr + tr td {
+  border-top: 0.25pt dotted black;
+}
+
+.bericht-geraet tr {
+  break-inside: avoid;
+}
+
+.bericht-plakette {
+  padding-right: 1mm;
+}
+
+.plakette-10 {
+  width: 10mm;
+  height: 10mm;
+}
+
+.bericht-status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1mm;
+}
+
+/* Zusammenfassung: Zähler 14/16, Symbol + Wort darunter. */
+.bericht-zaehler {
+  border: 0.75pt solid black;
+}
+
+.bericht-zaehler caption {
+  font-size: 8pt;
+  line-height: 11pt;
+  margin-bottom: 1mm;
+}
+
+.bericht-zaehler th,
+.bericht-zaehler td {
+  border-left: 0.75pt solid black;
+  padding: 1.5mm 2mm;
+  text-align: left;
+  vertical-align: top;
+}
+
+.bericht-zaehler th:first-child,
+.bericht-zaehler td:first-child {
+  border-left: 0;
+}
+
+.bericht-zaehler thead th {
+  font-size: 8pt;
+  line-height: 11pt;
+  font-weight: 400;
+}
+
+.bericht-zaehler tbody td {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 14pt;
+  line-height: 16pt;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Zahl über dem Wort: tbody optisch zuerst. */
+.bericht-zaehler thead {
+  display: table-footer-group;
+}
+
+/* ---------- Legende und Ende ---------- */
+.bericht-legende {
+  font-size: 8pt;
+  line-height: 11pt;
+  break-inside: avoid;
+}
+
+.bericht-legende-spalten {
+  columns: 2;
+  column-gap: 8mm;
+}
+
+.bericht-legende-spalten > * {
+  break-inside: avoid;
+  margin: 0 0 2mm;
+}
+
+.bericht-legende dl {
+  display: grid;
+  grid-template-columns: 12mm 1fr;
+}
+
+.bericht-legende dt {
+  font-weight: 600;
+}
+
+.bericht-legende dd {
+  margin: 0;
+}
+
+.bericht-legende ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.bericht-legende-titel {
+  font-weight: 600;
+  margin: 0;
+}
+
+.bericht-ende {
+  font-size: 8pt;
+  line-height: 11pt;
+  margin: 6mm 0 0;
+}
+
+/* ---------- Bildschirm: Blatt 210 mm auf paper, Scrollen nur im eigenen Container ---------- */
+@media screen {
+  .bericht-rahmen {
+    overflow-x: auto;
+    padding: 6mm 0;
+  }
+  .bericht {
+    width: 210mm;
+    margin: 0 auto;
+    padding: 15mm 12mm;
+    border: 1px solid var(--color-steel-200);
+  }
+}
+
+/* ---------- Druck ---------- */
+@media print {
+  html,
+  body {
+    background: white;
+    margin: 0;
+  }
+  /* Kopfleiste, Demo-Banner und Bildschirmleiste nicht drucken. */
+  body:has(.bericht) > :not(main),
+  .bildschirm-only {
+    display: none !important;
+  }
+  main:has(.bericht) {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .bericht-rahmen {
+    overflow: visible;
+    padding: 0;
+  }
+  .bericht {
+    width: auto;
+    padding: 0;
+    color: black;
+    border: 0;
+  }
+  .bericht table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  .bericht-tabelle thead {
+    display: table-header-group;
+  }
+  .bericht tbody,
+  .bericht tr {
+    break-inside: avoid;
+  }
+  .bericht h2 {
+    break-after: avoid;
+  }
+}

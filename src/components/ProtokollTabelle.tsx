@@ -2,11 +2,13 @@ import { ChevronDown } from 'lucide-react';
 import {
   MAIL_ART_LABEL,
   MAIL_FEHLER_LABEL,
+  POSTEN_IN_SUMME_LABEL,
   POSTEN_ROLLE_LABEL,
   ROLLE_LABEL,
   type ProtokollEintrag,
   type ProtokollPosten,
 } from '@/domain/types';
+import { Kennzeichen } from './Kennzeichen';
 import { VersandStatusBadge } from './VersandStatusBadge';
 import { uhrzeit } from './erinnerung-format';
 import { datum } from './format';
@@ -57,6 +59,19 @@ function PostenAnzahl({ e }: { e: ProtokollEintrag }) {
 }
 
 /** Postenliste (§8.22, E-10): ab md kleine Tabelle, darunter Liste. Fläche steel-50, eingerückt. */
+/**
+ * Stufe mit Kennzeichen „in Summe genannt“ (R-I3-1, F-33): Posten stand wegen MAIL_MAX_POSTEN nicht einzeln in
+ * der Mail, gilt aber als erinnert. Kennzeichen §6.31 (eckig, kein Status), Text statt Farbe.
+ */
+function Erinnerung({ p }: { p: ProtokollPosten }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <span>{p.stufeLabel}</span>
+      {p.inSumme && <Kennzeichen>{POSTEN_IN_SUMME_LABEL}</Kennzeichen>}
+    </span>
+  );
+}
+
 function Posten({ posten }: { posten: ProtokollPosten[] }) {
   return (
     <div className="mt-1 ml-4 rounded-flaeche bg-steel-50 p-3">
@@ -81,7 +96,9 @@ function Posten({ posten }: { posten: ProtokollPosten[] }) {
               </td>
               <td>{p.bereichName}</td>
               <td>{p.pruefartBezeichnung ?? '–'}</td>
-              <td>{p.stufeLabel}</td>
+              <td>
+                <Erinnerung p={p} />
+              </td>
               <td className="whitespace-nowrap font-mono tabular-nums">{datum(p.faelligAm)}</td>
               <td>{POSTEN_ROLLE_LABEL[p.rolle]}</td>
             </tr>
@@ -98,8 +115,18 @@ function Posten({ posten }: { posten: ProtokollPosten[] }) {
               {p.pruefartBezeichnung && <> · {p.pruefartBezeichnung}</>}
             </p>
             <p>
-              {p.stufeLabel}, fällig am <span className="font-mono">{datum(p.faelligAm)}</span>
+              {p.stufeLabel}
+              {p.faelligAm && (
+                <>
+                  , fällig am <span className="font-mono">{datum(p.faelligAm)}</span>
+                </>
+              )}
             </p>
+            {p.inSumme && (
+              <p className="mt-1">
+                <Kennzeichen>{POSTEN_IN_SUMME_LABEL}</Kennzeichen>
+              </p>
+            )}
             <p className="text-steel">{POSTEN_ROLLE_LABEL[p.rolle]}</p>
           </li>
         ))}

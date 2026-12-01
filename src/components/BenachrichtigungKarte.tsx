@@ -8,7 +8,8 @@ import { Meldung } from './Meldung';
 import { AbsendenButton, useFormularAction } from './formular';
 
 /**
- * Karte der eigenen Mailart (§8.20, E-9): genau eine je Rolle. Pflichtmail mit Schloss und Begründung, ohne
+ * Karte einer eigenen Mailart (§8.20, E-9): die Lauf-Art der Rolle, für ADM/SIF/VER dazu die Sofortmeldung
+ * (F-78) als zweite Pflicht-Karte. Überschrift-ID je Mailart, damit mehrere Karten eindeutig benannt sind. Pflichtmail mit Schloss und Begründung, ohne
  * Bedienelement. Abbestellbare Mail mit Zustandszeile (Text + Symbol, keine Marke, kein Schalter) und einem
  * Formular-Button (48 px), ohne JavaScript nutzbar. Erfolgsmeldung in der Karte über dem Button, Fokus darauf.
  */
@@ -16,13 +17,14 @@ export function BenachrichtigungKarte({ benachrichtigung }: { benachrichtigung: 
   const { art, label, beschreibung, abbestellbar, abgemeldet, pflichtBegruendung } = benachrichtigung;
   const { state, formAction, pending, onSubmit } = useFormularAction(benachrichtigungSetzen);
   const meldungRef = useRef<HTMLDivElement>(null);
+  const titelId = `benachrichtigung-${art}-titel`;
   useEffect(() => {
     if (state.status !== 'idle') meldungRef.current?.focus();
   }, [state]);
 
   return (
-    <section aria-labelledby="benachrichtigung-titel" className="karte space-y-3 p-4">
-      <h2 id="benachrichtigung-titel" className="text-xl font-semibold leading-7 tracking-[-0.01em]">
+    <section aria-labelledby={titelId} className="karte space-y-3 p-4">
+      <h2 id={titelId} className="text-xl font-semibold leading-7 tracking-[-0.01em]">
         {label}
       </h2>
       <p className="max-w-prose">{beschreibung}</p>

@@ -370,7 +370,9 @@ describe('Migration Inkrement I3M', () => {
   it('Migrationsversionen sind eindeutig (Zeitstempel-Präfix)', () => {
     const versionen = readdirSync(MIGRATIONEN).filter((f) => f.endsWith('.sql')).map((f) => f.split('_')[0]);
     expect(new Set(versionen).size).toBe(versionen.length);
-    expect(versionen.at(-1)).toBe('20261203000000'); // I4b (BE-40)
+    // I4 (§16.0.1): Zeitstempel fest; neue Migrationen nur danach (BE-46, BE-50, …)
+    expect(versionen.indexOf('20261203000000')).toBeGreaterThanOrEqual(0);
+    expect(versionen.filter((v) => v > '20261203000000').every((v) => ['20261204000000', '20261205000000', '20261206000000', '20261207000000'].includes(v))).toBe(true);
   });
 
   it('neue Tabellen geraet_token und uebernahme mit RLS und organisation_id', () => {

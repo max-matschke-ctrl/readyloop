@@ -25,7 +25,7 @@ import type {
   Uebernahme,
 } from '@/domain/types';
 import type { ImportBestand, ImportGeraetAnlage } from '@/domain/import';
-import type { KurzRohdaten, ProtokollRohdaten, StatusRohdaten, TokenRohdaten, UebernahmeVerlaufEintrag } from '../types';
+import type { ExportProtokollDaten, KurzRohdaten, ProtokollRohdaten, StatusRohdaten, TokenRohdaten, UebernahmeVerlaufEintrag } from '../types';
 
 // ---------- Zeilentypen (Spalten wie in den Migrationen) ----------
 
@@ -1113,6 +1113,35 @@ export function pgFehlerText(code: string | undefined, nachricht?: string): stri
 }
 
 /** Fehler aus dem Supabase-Repository mit deutscher Meldung (Actions zeigen meldung an). */
+// ---------- I4c Export (BE-47)
+
+/** Ereignistypen für die Rekonstruktion zum Stichtag (F-67); stammdaten_geaendert ab I4e wird ignoriert. */
+export const EXPORT_EREIGNIS_TYPEN = ['frist_freigegeben', 'betriebsstatus_geaendert', 'geraet_verschoben'] as const;
+
+/** p_daten der RPC export_protokollieren (Schlüssel wie das Ereignis export_erstellt, F-71). */
+export function vonExportProtokoll(d: ExportProtokollDaten): Record<string, unknown> {
+  return {
+    format: d.format,
+    stichtag: d.stichtag,
+    bereichIds: [...d.bereichIds],
+    geraete: d.geraete,
+    pruefarten: d.pruefarten,
+    nachweise: d.nachweise,
+    mitAusgemusterten: d.mitAusgemusterten,
+  };
+}
+
+/** Namen nur der Verantwortlichen offener/behobener Mängel (nie Melder, F-68); Anzeigename der Mitgliedschaft. */
+export function zuExportNamen(
+  mitglieder: readonly Pick<MitgliedschaftLeseZeile, 'benutzer_id' | 'anzeigename'>[],
+  maengel: readonly Pick<MangelZeile, 'verantwortlich_id'>[],
+): Record<string, string> {
+  const gesucht = new Set(maengel.map((m) => m.verantwortlich_id).filter((id): id is string => id !== null));
+  const namen: Record<string, string> = {};
+  for (const m of mitglieder) if (gesucht.has(m.benutzer_id)) namen[m.benutzer_id] = m.anzeigename;
+  return namen;
+}
+
 export class RepositoryFehler extends Error {
   constructor(
     readonly meldung: string,

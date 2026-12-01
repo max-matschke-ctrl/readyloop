@@ -49,6 +49,7 @@ import * as erinnerungen from './dienste-erinnerungen';
 import { holeSystemRepository } from './erinnerungen/system';
 import { mailModus as mailModusIntern } from './mail/index';
 import * as etiketten from './dienste-etiketten';
+import * as exportDienste from './dienste-export';
 import * as importDienste from './dienste-import';
 import * as kiDienste from './dienste-ki';
 import * as maengel from './dienste-maengel';
@@ -350,19 +351,27 @@ export async function holeKiStatus(): Promise<KiStatus | null> {
   return kiDienste.holeKiStatus(sitzung, await holeRepository(sitzung), heuteIntern());
 }
 
-// ---------- Export zum Stichtag (I4c, §17.8) – Stubs aus BE-42, Umsetzung in BE-45 ----------
+// ---------- Export zum Stichtag (I4c, §17.8, BE-45) ----------
 
 /** export.erstellen; sonst notFound(). */
 export async function holeExportKontext(): Promise<ExportKontext> {
-  await erfordereSitzung('export.erstellen');
-  throw new Error('nicht implementiert (BE-45)');
+  const sitzung = await erfordereSitzung('export.erstellen');
+  return exportDienste.holeExportKontext(sitzung, await holeRepository(sitzung), heute());
 }
 
 /** export.erstellen + Auswahl aus searchParams; protokolliert Format 'bericht' (F-71). */
 export async function holeExportBericht(
   searchParams: Record<string, string | string[] | undefined>,
 ): Promise<ExportErgebnis<ExportStand>> {
-  await erfordereSitzung('export.erstellen');
-  void searchParams;
-  throw new Error('nicht implementiert (BE-45)');
+  const sitzung = await erfordereSitzung('export.erstellen');
+  const repo = await holeRepository(sitzung);
+  const jetzt = new Date();
+  const tag = heute();
+  const auswahl = await exportDienste.pruefeExportAuswahl(sitzung, repo, searchParams, tag);
+  if (!auswahl.ok) return auswahl;
+  const r = await exportDienste.erstelleExportStand(sitzung, repo, auswahl.wert, 'bericht', { heute: tag, jetzt });
+  if (!r.ok) return r;
+  const p = await exportDienste.protokolliereExport(sitzung, repo, r.wert.stand, 'bericht', 0, jetzt);
+  if (!p.ok) return p;
+  return { ok: true, wert: r.wert.stand };
 }

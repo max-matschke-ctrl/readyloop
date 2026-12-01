@@ -377,8 +377,8 @@ describe('Mängel', () => {
     expect(ver.every((m) => m.bereichName === 'Lager')).toBe(true);
     const adm = await sitzung('admin');
     expect((await listeMaengel(adm, repo, HEUTE)).map((m) => m.schwere)).toEqual(['gefaehrlich', 'erheblich', 'gering']);
-    expect(await listeMaengel(adm, repo, HEUTE, { status: 'behoben' })).toHaveLength(1);
-    expect(await listeMaengel(adm, repo, HEUTE, { status: 'alle', bereichId: DEMO_BEREICH_IDS.produktion })).toHaveLength(1);
+    expect(await listeMaengel(adm, repo, HEUTE, { status: 'behoben' })).toHaveLength(2); // + P-002 vor 20 Tagen behoben (F-73)
+    expect(await listeMaengel(adm, repo, HEUTE, { status: 'alle', bereichId: DEMO_BEREICH_IDS.produktion })).toHaveLength(2);
     expect(await listeMaengel(adm, repo, HEUTE, { schwere: 'gering' })).toHaveLength(1);
     expect((await listeMaengel(await sitzung('pruefer'), repo, HEUTE)).map((m) => m.geraetBezeichnung)).toEqual(['Anschlagkette 2-Strang']);
     expect(await holeMangel(await sitzung('verantwortlicher'), repo, HEUTE, (await detail('P-004')).maengel[0].id)).toBeNull();

@@ -5,8 +5,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { PROTOKOLL_PRO_SEITE, type AbbestellbareMailArt, type Id } from '@/domain/types';
 import type { Repository } from '../types';
 import {
+  EXPORT_EREIGNIS_TYPEN,
   RepositoryFehler,
   SPALTEN,
+  vonExportProtokoll,
+  zuExportNamen,
   SPALTEN_I3,
   SPALTEN_I4A,
   importFehlerText,
@@ -70,6 +73,10 @@ import {
 } from './mapping';
 
 export const NACHWEIS_BUCKET = 'nachweise';
+const SEITE = 1000; // PostgREST max-rows
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Abfrage = any;
 
 interface PgFehler {
   code?: string;
@@ -129,6 +136,15 @@ export function supabaseRepository(
       email: string;
     }[];
     return new Map(zeilen.map((z) => [z.benutzer_id, z.email]));
+  };
+  /** Alle Zeilen seitenweise (PostgREST kappt bei max-rows). */
+  const alleSeiten = async <Z>(kontext: string, baue: () => Abfrage): Promise<Z[]> => {
+    const zeilen: Z[] = [];
+    for (let von = 0; ; von += SEITE) {
+      const teil = (pruefe(await baue().range(von, von + SEITE - 1), kontext) ?? []) as Z[];
+      zeilen.push(...teil);
+      if (teil.length < SEITE) return zeilen;
+    }
   };
   /** UPDATE einer Zeile; 0 betroffene Zeilen = nicht sichtbar oder keine Berechtigung (RLS). */
   const aendere = async (tabelle: string, id: Id, werte: Record<string, unknown>) => {
@@ -563,12 +579,55 @@ export function supabaseRepository(
       return zuBekannteNamen(pruefe(await client.rpc('ki_bekannte_namen', { p_org: org }), 'ki_bekannte_namen'));
     },
 
-    // ---------- I4c (§17.7 Teil A) – Stubs aus BE-42, Umsetzung in BE-47
-    async holeExportRohdaten() {
-      throw new Error('nicht implementiert (BE-47)');
+    // ---------- I4c (§17.7 Teil A, BE-47)
+    /** Seitenweise (keine 1 000-Zeilen-Kappung); RLS filtert, zusätzlich Organisation und – bei Auswahl – aktueller Bereich.
+     *  Abhängige Tabellen je Organisation gelesen und auf die Geräte der Auswahl gefiltert (keine langen IN-Listen). */
+    async holeExportRohdaten(org, bereichIds) {
+      const organisation = await eine<OrganisationZeile>('organisation', SPALTEN.organisation, org);
+      if (!organisation) throw new RepositoryFehler(pgFehlerText('42501'), '42501');
+      const [bereiche, katalog] = await Promise.all([
+        liste<BereichZeile>('bereich', SPALTEN.bereich, [['organisation_id', org]]),
+        liste<KatalogZeile>('katalog_eintrag', SPALTEN.katalog),
+      ]);
+      const geraete =
+        bereichIds !== null && bereichIds.length === 0
+          ? []
+          : await alleSeiten<GeraetZeile>('geraet lesen (Export)', () => {
+              const q = client.from('geraet').select(SPALTEN.geraet).eq('organisation_id', org);
+              return (bereichIds === null ? q : q.in('bereich_id', [...bereichIds])).order('id');
+            });
+      const ids = new Set(geraete.map((g) => g.id));
+      const jeOrg = <Z extends { geraet_id: string | null }>(tabelle: string, spalten: string, weiter: (q: Abfrage) => Abfrage = (q) => q) =>
+        ids.size === 0
+          ? Promise.resolve([] as Z[])
+          : alleSeiten<Z>(`${tabelle} lesen (Export)`, () => weiter(client.from(tabelle).select(spalten).eq('organisation_id', org)).order('id')).then(
+              (zeilen) => zeilen.filter((z) => z.geraet_id !== null && ids.has(z.geraet_id)),
+            );
+      const [pruefarten, nachweise, anlaesse, maengel, ereignisse, mitglieder] = await Promise.all([
+        jeOrg<PruefartZeile>('geraet_pruefart', SPALTEN.pruefart),
+        jeOrg<NachweisZeile>('nachweis', SPALTEN.nachweis),
+        jeOrg<AnlassZeile>('anlass', SPALTEN.anlass),
+        jeOrg<MangelZeile>('mangel', SPALTEN.mangel),
+        jeOrg<EreignisZeile>('ereignis', SPALTEN.ereignis, (q) => q.in('typ', [...EXPORT_EREIGNIS_TYPEN])),
+        liste<MitgliedschaftLeseZeile>('mitgliedschaft', SPALTEN.mitgliedschaft, [['organisation_id', org]]),
+      ]);
+      return {
+        organisation: zuOrganisation(organisation),
+        bereiche: bereiche.map(zuBereich),
+        geraete: geraete.map(zuGeraet),
+        pruefarten: pruefarten.map(zuPruefart),
+        nachweise: nachweise.map(zuNachweis),
+        anlaesse: anlaesse.map(zuAnlass),
+        maengel: maengel.map(zuMangel),
+        ereignisse: ereignisse.map(zuEreignis),
+        katalog: katalog.map(zuKatalog),
+        namen: zuExportNamen(mitglieder, maengel),
+        aufbewahrungJahre: null, // ab I4e (BE-59)
+      };
     },
-    async protokolliereExport() {
-      throw new Error('nicht implementiert (BE-47)');
+    /** RPC export_protokollieren (security definer, BE-46); 42501 → RepositoryFehler mit Code (Dienst: Rechtefehler). */
+    async protokolliereExport(org, daten) {
+      pruefe(await client.rpc('export_protokollieren', { p_org: org, p_daten: vonExportProtokoll(daten) }), 'export_protokollieren');
     },
   };
 }
