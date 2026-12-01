@@ -1,6 +1,6 @@
 # Anforderungen Readyloop – Pilot Mittelstand
 
-Stand 01.12.2026 (I3M und I3 umgesetzt. **Neue Reihenfolge, Entscheidung Max 01.12.2026: I3K → I4a → I4b**, danach I4-Rest, I5, I6, I7. Geplant: **I3K** kompakte Mitarbeiter-Ansicht (§3d F-44–F-48, US-44–US-46, Entscheidungen Max 25.11.2026), **I4a** Excel/CSV-Import, aus I4 vorgezogen (§3e F-49–F-57, US-16 → US-47–US-50), **I4b** optionaler KI-Import, aus I6 vorgezogen (§3f F-58–F-65, US-20 → US-51–US-54, Gate G-7); offene Fragen Q-61–Q-84. Offen aus früheren Runden: FE-15a, Rest R-I3-1 (Backlog §8.0), Gates G-4/G-5/G-6) · Quellen: `docs/context/projektstand.md`, `docs/research/recherche-anforderungen.md`, `docs/research/infobedarf-mitarbeiter.md` · Backlog: `docs/backlog.md`
+Stand 01.12.2026, zweite Runde (I3M, I3, I3K, I4a, I4b umgesetzt, main b7c6833. **Geplant: I4-Rest in drei Teilen, Entscheidungen Max 01.12.2026:** **I4c** Export zum Stichtag – zuerst, Kern des Kaufgrunds (§3g F-66–F-73, US-15 → US-55–US-59); **I4d** Sofortmeldung bei gefährlichem Mangel per Mail (§3h F-74–F-78, US-60–US-61, entscheidet Q-50 teilweise); **I4e** Gerätelebenszyklus: Ausmustern, Stammdaten und Kategorie ändern, Aufbewahrungs-Nachfrist, Betriebsanleitung (§3i F-79–F-85, US-62–US-66); dazu FE-15a einfarbige Prüfplakette auf dem Etikett, freigegeben (US-67), und Rest R-I3-1 (US-68). Offene Fragen Q-85–Q-106. Danach I5, I6, I7. Offen: Gates G-4/G-5/G-5a/G-6/G-7, neu G-5b) · Quellen: `docs/context/projektstand.md`, `docs/research/recherche-anforderungen.md`, `docs/research/infobedarf-mitarbeiter.md` · Backlog: `docs/backlog.md`
 
 ## 1. Rahmen
 
@@ -19,30 +19,30 @@ Regel: Must = Gewicht 5, rechtlich zwingend oder Kern des Pilots. Gewichte unver
 | ID | Anforderung (kurz) | Gew. | MoSCoW | Inkr. | Begründung / Abweichung |
 |---|---|---|---|---|---|
 | R-01 | Nachweis mit Pflichtfeldern § 14 Abs. 7 | 5 | Must | I1 | |
-| R-02 | Nachweise nicht löschbar, Nachfrist einstellbar | 5 | Must | I1 / I4 | I1: keine Löschfunktion, keine Delete-Policy. Nachfrist-Einstellung I4 |
+| R-02 | Nachweise nicht löschbar, Nachfrist einstellbar | 5 | Must | I1 / I4e | I1: keine Löschfunktion, keine Delete-Policy. I4e: Nachfrist je Betrieb einstellbar (Default unbegrenzt), Anzeige „aufzubewahren bis“ an ausgemusterten Geräten und im Export; **keine Löschung** in I4 (F-82, Q-12, Q-100) |
 | R-03 | Nachweis am Einsatzort per QR/NFC ohne Login | 5 | Must | I3M / I3K / I5 | I3M: QR-Seite ohne Login (F-24); bei schlechtem Netz trägt die gedruckte Prüfplakette auf dem Etikett den Termin (TRBS 1201 lässt Plakette zu). I3K: Hauptansicht nur drei Aussagen, Nachweis der letzten Prüfung (§ 14 Abs. 7 S. 4 BetrSichV) bleibt eingeklappt auf der Seite (F-47, Q-62). NFC und Offline I5 |
 | R-04 | Frist mit Fundstelle, Stufe, Freigabe, Katalogversion | 5 | Must | I1 | |
 | R-05 | Mehrere Prüfarten je Gerät | 5 | Must | I1 | |
 | R-06 | Frist nach Prüfergebnis neu festlegen | 4 | Must | I2 | rechtlich zwingend (§ 14 Abs. 2 BetrSichV). I1 erlaubt Neufestlegung jederzeit über „Frist freigeben“. I2: Bezug auf Nachweis, Prüfer-Empfehlung, Richtung (F-13) |
 | R-07 | Anlassbezogene Prüfungen | 4 | Must | I2 | rechtlich zwingend (§ 14 Abs. 1, 3 BetrSichV). F-10 |
-| R-08 | Frist ab tatsächlichem Prüfdatum; außer Betrieb → vor Nutzung prüfen | 4 | Must | I1 / I2 | Kern der Regel-Engine (I1). „Außer Betrieb“-Logik I2 (F-11) |
+| R-08 | Frist ab tatsächlichem Prüfdatum; außer Betrieb → vor Nutzung prüfen | 4 | Must | I1 / I2 / I4e | Kern der Regel-Engine (I1). „Außer Betrieb“-Logik I2 (F-11). Ausmustern I4e (F-79–F-81) |
 | R-09 | „Überfällig, nicht verwenden“ deutlich anzeigen | 4 | Must | I1 / I2 / I3M / I3K | Kern des Pilots. I1 Büro-Ampel, I2 Status „vor Nutzung prüfen“, I3M Nutzbarkeit für Mitarbeiter und QR-Seite (F-21), I3K drei Aussagen „Mängel? Verwendbar? Geprüft?“ (F-45) |
 | R-10 | Prüferqualifikation + Warnung bei Typ-Konflikt | 4 | Should | I2 | Pflicht ist die Befähigung, nicht ihre Hinterlegung in Software. I2: Typen je Prüfer-Mitgliedschaft, nur Warnung (F-15); Gültigkeit/Nachweisdokument später |
 | R-11 | Verweis auf GBU je Frist | 3 | Should | I1 (Teil) / I2 | I1: GBU-Frist verlangt Fundstelle. I2: Titel + https-Link je Prüfart, kein Upload (F-18, Q-21) |
-| R-12 | Mängel als eigene Objekte | 5 | Must | I2 | F-14 |
+| R-12 | Mängel als eigene Objekte | 5 | Must | I2 / I4d | F-14. I4d: gefährlicher Mangel → sofort Mail an VER des Bereichs, Sifa in Kopie (F-74–F-78, Entscheidung Max 01.12.2026) |
 | R-13 | Überwachungsbedürftige Anlagen als eigene Klasse | 3 | Should | I7 | |
 | R-14 | Kontrollen (arbeitstäglich/wöchentlich) | 3 | Could | I7 | |
 | R-15 | Elektro-Messwerte, Fehlerquote | 3 | Could | I7 | |
 | R-16 | Fälligkeitsübersicht, Vorlauf 90/60/30 | 5 | Must | I1 / I3 | I1: Übersicht mit festem Vorlauf 30 Tage. I3: Mail-Staffel 90/60/30 je Bereich einstellbar (F-31); Status-Schwelle „bald fällig“ bleibt 30 Tage (F-30, Q-4) |
 | R-17 | Eskalationskette per E-Mail | 5 | Must | I3 | F-32: VER (+0) → SIF (+7) → ADM/Geschäftsführung (+14), je Bereich einstellbar; Sammelmail, idempotent, Versandprotokoll (F-33, F-41) |
-| R-18 | Geräteakte | 5 | Must | I1 / I2 / I4 | I1 Stammdaten, Herstellerfrist, Historie. I2 Mängel, Anlässe, Betriebsstatus. Betriebsanleitung-Upload von I2 nach I4 verschoben (nicht im I2-Umfang; Upload-Strecke entsteht dort mit dem Import) |
+| R-18 | Geräteakte | 5 | Must | I1 / I2 / I4e | I1 Stammdaten, Herstellerfrist, Historie. I2 Mängel, Anlässe, Betriebsstatus. Betriebsanleitung-Upload von I2 nach I4 verschoben; jetzt I4e (F-84): PDF je Gerät, nur Büro-Rollen, kein Löschen. Stammdaten bearbeiten I4e (F-83) |
 | R-19 | „Prüfdatum unbekannt“, Datum mit Herkunft | 4 | Must | I1 | Projektstand: nicht verhandelbar |
-| R-20 | QR/NFC-Etiketten, Prüfplakette drucken | 4 | Must | I3M / I5 | MVP-Entscheidung (NFC + QR für wechselnde Geräte). I3M: QR-Etikett mit Prüfplakette als Druckseite (F-25). NFC I5 |
+| R-20 | QR/NFC-Etiketten, Prüfplakette drucken | 4 | Must | I3M / I4 / I5 | MVP-Entscheidung (NFC + QR für wechselnde Geräte). I3M: QR-Etikett mit Prüfplakette als Druckseite (F-25). I4: Plakette auf dem Etikett einfarbig (FE-15a, Designsystem §9.7, freigegeben Max 01.12.2026, US-67). NFC I5 |
 | R-21 | Offline-Erfassung | 4 | Should | I5 | Nicht in I3M (Vorgabe Max) |
 | R-22 | Organisationsstruktur, Geräte verschiebbar | 5 | Must | I1 / I2 | Abweichung: Ebene Gebäude/Kostenstelle entfällt im Pilot (ein Standort; Bereich reicht). Standort-Tabelle ab I1. Verschieben mit Historie I2 |
 | R-23 | Bereichsbezogene Rollen und Rechte | 5 | Must | I1 | |
 | R-24 | Unveränderlicher Audit-Trail | 5 | Must | I1 / I2 | I1: Ereignisse geraet_angelegt, frist_freigegeben, nachweis_erfasst; I2: alle Typen aus F-19 |
-| R-25 | Export BG/Behörde | 5 | Must | I4 | |
+| R-25 | Export BG/Behörde | 5 | Must | I4c | Zuerst im I4-Rest (Kern des Kaufgrunds, Max 01.12.2026): Excel, Prüfbericht (PDF über Druckseite), ZIP mit Nachweis-PDFs, Stichtag auch rückwirkend (F-66–F-73) |
 | R-26 | ISO-Audit-Berichte | 4 | Should | I7 | |
 | R-27 | Excel/CSV-Import | 5 | Must | I4a | Aus I4 vorgezogen (Max 01.12.2026): Pilotkunden starten mit ihrer Excel-Liste; ohne Import ist die Ersterfassung der Engpass. F-49–F-57 |
 | R-28 | Externe Prüfdienstleister: Konto über mehrere Betriebe, Aufträge, Sammelupload | 5 | Must | I1 / I2 / I6 | I1: Prüfer-Ansicht, Mitgliedschaft je Betrieb im Datenmodell. I2: Einladen, Zuweisen, Betriebswechsel (F-8, F-15, F-17). Aufträge/Sammelupload I6 |
@@ -62,7 +62,7 @@ Regel: Must = Gewicht 5, rechtlich zwingend oder Kern des Pilots. Gewichte unver
 | R-42 | AVV, TOM, Unterauftragsverarbeiter | 5 | Must | Gate | organisatorisch, vor erstem echten Datensatz |
 | R-43 | EU-Hosting, KI ohne Personennamen | 4 | Must | I1 / I4b | CLAUDE.md: nicht verhandelbar. I1: Supabase-Region EU. KI-Adapter aus I6 nach I4b vorgezogen (Max 01.12.2026): nur serverseitig, Namensentfernung vor dem Aufruf, standardmäßig aus, eigenes Gate G-7 (F-58–F-65) |
 | R-44 | Betriebsrats-Paket | 4 | Must | Gate G-4 (vor Pilotnutzung I3M) | Projektstand: Betriebsrat vor Pilot. Datenkatalog Mitarbeiter in §6a als Baustein |
-| R-45 | Keine Leistungsauswertung je Mitarbeiter, Löschkonzept | 4 | Should | ab I1 (Designregel) / I3M / I3 | Designregel gilt ab I1: keine Auswertung je Person. I3M: Sichtbarkeit, 90-Tage-Pseudonymisierung der Übernahmen, Lösen bei Austritt (F-27). I3: Versandprotokoll ohne Filter/Zählung je Person, MA-Hinweise ohne Gerät in der Ansicht und nach 90 Tagen ohne Empfänger (F-41) |
+| R-45 | Keine Leistungsauswertung je Mitarbeiter, Löschkonzept | 4 | Should | ab I1 (Designregel) / I3M / I3 | Designregel gilt ab I1: keine Auswertung je Person. I3M: Sichtbarkeit, 90-Tage-Pseudonymisierung der Übernahmen, Lösen bei Austritt (F-27). I3: Versandprotokoll ohne Filter/Zählung je Person, MA-Hinweise ohne Gerät in der Ansicht und nach 90 Tagen ohne Empfänger (F-41). I4: Export ohne Melder, Halter, Zuordnung, Übernahmen (F-68); Sofortmeldung ohne Namen des Meldenden (F-76) |
 
 Ergänzende Anforderungen aus Projektstand und Vorgaben dieser Runde:
 
@@ -80,6 +80,8 @@ Ergänzende Anforderungen aus Projektstand und Vorgaben dieser Runde:
 | P-10 | E-Mail nur serverseitig hinter austauschbarem `MailAdapter` (Resend; wie der KI-Adapter); Demo/Dev ohne Versand mit Mail-Vorschau; Auslöser Vercel Cron und `pg_cron` gleichwertig, Lauf mit injizierbarem „heute“ (F-36, F-37; Vorgabe Max 23.11.2026) | Must | I3 |
 | P-11 | Kompakte Mitarbeiter-Ansicht: je Gerät nur drei Aussagen (offene Mängel? verwendbar? aktuell geprüft?) in „Meine Geräte“, Gerätesuche MA und QR-Seite; Büro-Ansichten unverändert mit Quelle und Stufe (Vorgabe Max 25.11.2026, F-44–F-48) | Must | I3K |
 | P-12 | KI-Import optional: standardmäßig aus; aktiv nur mit `ANTHROPIC_API_KEY` **und** bewusster Einschaltung durch den Admin des Betriebs; KI nur hinter `KiAdapter`, Demo mit deterministischem Fake-Adapter; ohne KI funktioniert der Excel-Import unverändert (Vorgabe Max 01.12.2026, F-58) | Must | I4b |
+| P-13 | Export ohne Server-Zwischenspeicher: Excel serverseitig erzeugt und direkt ausgeliefert, Prüfbericht als druckoptimierte Seite („Als PDF speichern“ im Browser), ZIP im Browser aus Excel und den Nachweis-PDFs gebaut; keine Exportdatei in Storage oder Datenbank; alle Formate im Demo-Modus (Vorgabe Max 01.12.2026, F-70, Q-86, Q-87) | Must | I4c |
+| P-14 | Sofortmeldung über den bestehenden Mail-Weg aus I3 (`MailAdapter`, Resend, Vorschau im Demo-Modus, Versandprotokoll, Idempotenz), Pflichtmail ohne Abmeldung, Versand nach der Antwort ohne die Meldung zu verzögern (Vorgabe Max 01.12.2026, F-77) | Must | I4d |
 
 ## 3. Fachregeln Regel-Engine (verbindlich für I1)
 
@@ -128,7 +130,7 @@ F-9 ersetzt die Reihenfolge in F-5 und die Rangfolge in F-6. Alle übrigen Regel
 
 **F-10 Anlassprüfung (R-07).** Arten: vor (Wieder-)Inbetriebnahme, prüfpflichtige Änderung/Instandsetzung, Unfall oder Schadensfall, längere Nichtbenutzung, Naturereignis, sonstiges außergewöhnliches Ereignis (§ 14 Abs. 1 und 3 BetrSichV). Ein Vorgang erfasst den Anlass für 1..n Prüfarten eines Geräts (je Prüfart ein Datensatz); Datum ≤ heute, Beschreibung Pflicht (≥ 5 Zeichen). Ein Anlass ist offen, bis (a) zur selben Prüfart ein Nachweis mit Ergebnis `ohne_maengel` oder `maengel_weiterbetrieb` vorliegt, dessen Prüfdatum nach dem Anlassdatum liegt oder – bei gleichem Datum – der nach dem Anlass erfasst wurde (Erfassungszeitpunkt Nachweis > Erfassungszeitpunkt Anlass; ein am Anlasstag zuvor erfasster Nachweis erledigt den Anlass nicht), oder (b) er mit Begründung (≥ 10 Zeichen) aufgehoben wird (Q-25); aufheben lässt sich nur ein offener Anlass, ein durch Nachweis erledigter nicht (Server und DB lehnen ab). Anlässe sind sonst unveränderlich. Der erledigende Nachweis schreibt die letzte Prüfung nach F-7 fort (Q-14).
 
-**F-11 Außer Betrieb (R-08).** Betriebsstatus `in_betrieb` ↔ `ausser_betrieb`, Begründung optional, Ereignis. Außer Betrieb hemmt die Frist nicht; eine abgelaufene Frist zeigt `vor_nutzung_pruefen` statt `ueberfaellig` (und wird in I3 nicht eskaliert). Zurück auf `in_betrieb` mit abgelaufener Frist ergibt sofort `ueberfaellig`; die Oberfläche warnt vorher. `ausgemustert` ist in I2 nicht setzbar (I4, Q-20).
+**F-11 Außer Betrieb (R-08).** Betriebsstatus `in_betrieb` ↔ `ausser_betrieb`, Begründung optional, Ereignis. Außer Betrieb hemmt die Frist nicht; eine abgelaufene Frist zeigt `vor_nutzung_pruefen` statt `ueberfaellig` (und wird in I3 nicht eskaliert). Zurück auf `in_betrieb` mit abgelaufener Frist ergibt sofort `ueberfaellig`; die Oberfläche warnt vorher. `ausgemustert` ist in I2 nicht setzbar (I4, Q-20); ab I4e eigene Aktion „Ausmustern“ nach F-79–F-81, nicht über das Betriebsstatus-Formular.
 
 **F-12 Nicht bestanden (Q-6).** `nicht_bestanden` lässt die letzte Prüfung unverändert; die Frist startet erst mit einem bestandenen Nachweis (Nachprüfung) neu. Bis dahin `vor_nutzung_pruefen`. Nach einem Nachweis mit Ergebnis ≠ `ohne_maengel` wird die erfassende Person zur Mängelerfassung geführt (wenn sie `mangel.erfassen` darf); die Prüfart zeigt „Mängel aus Nachweis vom … noch nicht erfasst“, bis mindestens ein Mangel mit diesem Nachweis verknüpft ist. Erzwungen wird die Erfassung nicht.
 
@@ -224,7 +226,7 @@ Umfang: Rolle Mitarbeiter (MA), „Meine Geräte“, Übernahme/Rückgabe, Zuord
 - Gespeichert wird ein Mangel nach F-14: Status `offen`, ohne Prüfart, ohne Nachweis, ohne Verantwortlichen; Termin automatisch nach Q-16 (gefährlich heute, erheblich +30, gering +90). Ereignis `mangel_erfasst`. Ein gefährlicher Mangel macht das Gerät sofort `vor_nutzung_pruefen` (F-9) und damit „Nicht verwenden“.
 - MA erfassen Mängel nur über „Mangel melden“; die Action `mangelErfassen` lehnt die Rolle `mitarbeiter` ab.
 - Der Name des Melders ist für ADM, SIF und VER (Bereich) am Mangel sichtbar (Rückfragen, Q-37). Kein Filter, keine Spalte und keine Zählung nach Melder (R-45). MA sehen keine Mängelliste, nur die Anzahl offener Mängel je Gerät.
-- Bestätigung: „Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.“ (Eine Mail an den VER bei gemeldeten Mängeln ist **nicht** Teil von I3, Q-50.)
+- Bestätigung: „Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.“ (Eine Mail an den VER bei gemeldeten Mängeln ist **nicht** Teil von I3, Q-50. Ab I4d bei Schwere `gefaehrlich` Sofortmeldung und geänderter Bestätigungstext nach F-78.)
 
 **F-27 Datensparsamkeit bei Zuordnung und Übernahme (R-45; Betriebsrats-Gate G-4 bleibt).**
 - Aktueller Halter (offene Übernahme) und Zuordnung mit Namen: ADM, SIF, VER (Bereich). PRF: nichts. Andere MA: nur „Wird von einer anderen Person genutzt“. Öffentlich: nichts.
@@ -504,6 +506,135 @@ Umfang: KI-Vorschläge für Excel/CSV mit unklarer Struktur (Spaltenzuordnung), 
 
 KI-Aufrufe selbst erzeugen kein Ereignis (Zähler nach F-63); das Import-Protokoll nennt Quelle und Modell.
 
+## 3g. Fachregeln Inkrement I4c – Export zum Stichtag
+
+Umfang: Export des Prüfstands zum Stichtag als Excel, als Prüfbericht (PDF über druckoptimierte Seite) und als ZIP mit Excel und Nachweis-PDFs; Stichtag auch rückwirkend; Protokoll je Export. **Nicht in I4c:** CSV/REST-Export (R-33, I7), Export des Versandprotokolls, Betriebsanleitungen im ZIP (Q-105), serverseitig erzeugtes PDF (Q-86), zeitgesteuerte Exporte, Export für MA oder PRF. Alle Regeln aus §3 bis §3f gelten weiter. Grundsatz aus §1: In jedem Exportformat erscheint ein Fristwert nie ohne Quelle und Stufe.
+
+**F-66 Rechte und Umfang (R-25).**
+- Neue Aktion `export.erstellen`: ADM und SIF für die ganze Organisation, VER nur für eigene Bereiche; PRF und MA nicht (Matrix §6, Zeile war als „export (I4)“ vorgesehen).
+- Auswahl: Stichtag (F-67), Bereiche (Mehrfachauswahl ⊆ Geltungsbereich; leer = alle im Geltungsbereich; ein VER kann keine fremden Bereiche wählen – der Server ignoriert sie nicht stillschweigend, sondern lehnt mit Feldfehler ab), „Ausgemusterte Geräte einschließen“ (Default aus), Umfang der Nachweise nur für ZIP (F-70).
+- Exportiert werden Geräte der Auswahl, die am Stichtag existierten (`angelegtAm` ≤ Ende des Stichtags Europe/Berlin) und – ohne die Option – am Stichtag nicht ausgemustert waren. Bereichsfilter und Geltungsbereich beziehen sich auf den **aktuellen** Bereich des Geräts; der Bereich am Stichtag steht zusätzlich in einer Spalte, wenn er abweicht (Q-88).
+- Formate: `xlsx` (Excel), `bericht` (Prüfbericht zum Drucken bzw. „Als PDF speichern“), `zip` (Excel + Nachweis-PDFs + `LIESMICH.txt` + `pruefsummen.txt`).
+
+**F-67 Stichtag und Rekonstruktion (Domänenfunktion `standZumStichtag`, rein und deterministisch).** Stichtag S ist ein Kalendertag mit heute − 10 Jahre ≤ S ≤ heute (`EXPORT_MAX_JAHRE_ZURUECK`), Default heute. Maßgeblich ist der Stand am **Ende** von S (23:59:59 Europe/Berlin). Je Gerät:
+1. **Bereich und Betriebsstatus am S:** ausgehend vom aktuellen Wert werden alle Ereignisse `geraet_verschoben` bzw. `betriebsstatus_geaendert` mit Zeitpunkt nach S in umgekehrter Reihenfolge zurückgerechnet (Wert = `vonBereichId` bzw. `alt`). Übrige Stammdaten (Bezeichnung, Kategorie, Hersteller …) in ihrer aktuellen Fassung; der Export nennt das im Kopf (Q-88).
+2. **Frist am S:** unter der aktuellen Frist und allen `daten.neu` der Ereignisse `frist_freigegeben` der Prüfart die mit dem spätesten `freigegebenAm` ≤ Ende S. Keine → „Frist über GBU festlegen“ (zum Stichtag nicht freigegeben). Snapshot mit Quelle, Stufe, Fundstelle, Katalog-Version, Freigebendem.
+3. **Letzte Prüfung am S:** das späteste Datum aus (a) Nachweisen der Prüfart mit Ergebnis ≠ `nicht_bestanden` und Prüfdatum ≤ S – Herkunft `nachweis` – und (b) dem gespeicherten Prüfdatum, wenn dessen Herkunft ≠ `nachweis` ist und das Datum ≤ S liegt (Herkunft wie gespeichert: `pruefbericht`, `plakette`, `import`, `ki_vorschlag`). Ein Nachweis zählt nach seinem Prüfdatum, auch wenn er erst nach S erfasst wurde; der Export zeigt dann „erfasst am“ (Transparenz). Kein Datum → „Prüfdatum unbekannt“.
+4. **Anlässe am S:** Datum ≤ S und erfasst ≤ Ende S; offen nach F-10, wobei nur Nachweise mit Prüfdatum ≤ S und Aufhebungen mit Zeitpunkt ≤ Ende S zählen.
+5. **Mängel offen am S:** erfasst ≤ Ende S und (`behobenAm` leer oder > S); Status am S `in_bearbeitung`, wenn Kenntnisnahme ≤ Ende S, sonst `offen`; „Termin überschritten“, wenn Termin < S.
+6. **Status je Prüfart und Gesamtstatus** nach F-9 mit „heute“ = S und den Daten aus 1–5 (dieselben Funktionen wie die App, keine zweite Statuslogik). Letzter Nachweis je Prüfart = neuester mit Prüfdatum ≤ S.
+7. Für S = heute ergibt `standZumStichtag` exakt den Status der Geräteliste (Regressionstest).
+8. **Grenzen der Rekonstruktion** (stehen in `LIESMICH.txt`, im Blatt „Info“ und im Berichtskopf, wenn S < heute): „Stand zum Stichtag aus den in Readyloop erfassten Daten rekonstruiert. Stammdaten in aktueller Fassung. Ein beim Anlegen übernommenes Prüfdatum, das später durch einen Nachweis ersetzt wurde, ist für frühere Stichtage nicht mehr enthalten.“
+
+**F-68 Excel (`.xlsx`).** Vier Blätter, Datumszellen als echte Excel-Daten (Anzeige `TT.MM.JJJJ`), Texte als Textzellen (keine Formeln; Werte, die mit `=`, `+`, `-`, `@` beginnen, bleiben Text). Kopfzeile fixiert, Autofilter.
+- **Info:** Betrieb, BG, Stichtag, erstellt am (Datum, Uhrzeit), erstellt von (Name), Bereiche der Auswahl, Option Ausgemusterte, Zähler je Status, Hinweis Rekonstruktion (F-67 Nr. 8), Entwurfshinweis wie F-38 (wenn mindestens eine Prüfart einen Katalogschlüssel ohne freigegebenen Eintrag hat), Legende Stufen A–D und Herkünfte (`DATUMSHERKUNFT_LABEL`), Aufbewahrungs-Nachfrist (F-82).
+- **Prüfungen** (eine Zeile je Gerät × Prüfart; Gerät ohne Prüfart → eine Zeile mit „Frist über GBU festlegen“): Bereich · Bereich am Stichtag (nur bei Abweichung) · Inventarnummer · Bezeichnung · Gerätegruppe · Kategorie · Hersteller · Typ · Seriennummer · Baujahr · Betriebsstatus am Stichtag · Prüfart · Frist (Monate) bzw. „Frist über GBU festlegen“ · Quelle · Stufe · Fundstelle · Quelle-URL · Katalog-Version · Katalog-Entwurf („ja“/leer) · Begründung (bei GBU-Frist) · Frist freigegeben von · Frist freigegeben am · GBU-Verweis (Titel, Link) · Herstellerfrist (Monate) · Quelle Herstellerfrist · Letzte Prüfung · Herkunft des Prüfdatums · Fällig am · Status am Stichtag (Text nach `FRIST_STATUS_LABEL`) · Grund „vor Nutzung prüfen“ · Letzter Nachweis: Prüfdatum · Ergebnis · Prüfer · erfasst am · Offene Anlässe · Offene Mängel · davon gefährlich · Ausgemustert am · Nachweise aufzubewahren bis. Sortierung: Bereich, Inventarnummer, Bezeichnung, Prüfart.
+- **Offene Mängel** (am Stichtag): Bereich · Inventarnummer · Gerät · Prüfart · Schwere · Beschreibung · erfasst am · Termin · Termin überschritten · Status am Stichtag · verantwortlich (Name; nur Rollen ADM/SIF/VER) · aus Nachweis vom.
+- **Nachweise:** die Nachweise im Umfang nach F-70 (bei `xlsx` allein: Umfang `letzte`): Bereich · Inventarnummer · Gerät · Prüfart · Prüfdatum · Ergebnis · Prüfumfang · Prüfer · Frist-Empfehlung · erfasst am · PDF-Dateiname · SHA-256 · Pfad im ZIP (nur beim ZIP).
+- **Datensparsamkeit (R-45, Q-90):** kein Melder eines Mangels, kein Halter, keine Zuordnung, keine Übernahme, keine MA-Namen, kein Versandprotokoll. Enthalten sind Prüfername (Pflichtinhalt § 14 Abs. 7 BetrSichV), Freigebender (R-04) und verantwortliche Person eines Mangels.
+- Dateiname `readyloop-pruefstand_{Betrieb-kurz}_{S}.xlsx` (Betrieb-kurz: ASCII, ä→ae usw., nur `[A-Za-z0-9-]`, ≤ 30 Zeichen).
+
+**F-69 Prüfbericht (PDF über Druckseite, Q-86).** Seite `/export/bericht` mit denselben Auswahlparametern, druckoptimiert A4 hoch, Bedienelemente nur am Bildschirm, Hinweis „Zum Speichern als PDF: Drucken → Als PDF speichern“.
+- Inhalt: Kopf (Betrieb, BG, Stichtag, erstellt am/von, Bereiche, Hinweis Rekonstruktion bei S < heute, Entwurfshinweis); Zusammenfassung (Zähler je Status, offene Mängel, davon gefährlich); je Bereich eine Tabelle Gerät × Prüfart mit Prüfplakette (Erkennungszeichen, Druckvariante nach FE-15a), Frist als „{n} Monate · {Quelle} · Stufe {A–D} · {Fundstelle}“ bzw. „Frist über GBU festlegen“, letzte Prüfung mit Herkunft, fällig am, Status mit Text (nie nur Farbe); Abschnitt „Offene Mängel am Stichtag“; Fuß je Seite „Readyloop · {Betrieb} · Stichtag {S} · Seite“ (soweit der Browser das unterstützt).
+- Höchstens `EXPORT_BERICHT_MAX_ZEILEN` = 1 000 Prüfart-Zeilen; mehr → statt des Berichts die Meldung „Der Bericht hätte {n} Zeilen. Bitte nach Bereichen aufteilen oder Excel verwenden.“
+- Aufruf nur über ein GET-Formular bzw. einen normalen Link ohne Prefetch (das Öffnen protokolliert einen Export, F-71).
+
+**F-70 ZIP mit Nachweisen (Q-87, Q-89).**
+- Das ZIP entsteht **im Browser**: Die Seite lädt die Excel-Datei (`/api/export/xlsx`), ein Manifest (`/api/export/manifest`) und je Nachweis das PDF über die bestehende Route `/api/nachweise/{id}` (Rechte wie bisher) und packt alles ohne Kompression der PDFs (`fflate`, schon Abhängigkeit). Begründung: keine Serverantwort über der Plattformgrenze (Vercel 4,5 MB), kein Zeitlimit der Funktion, keine Zwischenspeicherung personenbezogener Exportdateien. Ohne JavaScript ist das ZIP nicht verfügbar; Excel und Bericht funktionieren ohne JavaScript.
+- Umfang der Nachweise: `letzte` (Default) = je Prüfart der neueste Nachweis mit Prüfdatum ≤ S, zusätzlich der Nachweis, auf dem die letzte Prüfung am S beruht, falls verschieden; `zeitraum` = alle Nachweise mit Prüfdatum in [von, S], von ≥ S − 10 Jahre.
+- Aufbau: `readyloop-export_{Betrieb-kurz}_{S}.zip` mit `pruefstand_{S}.xlsx`, `nachweise/{Bereich}/{Inventarnummer oder Bezeichnung}/{Prüfart}/{Prüfdatum}_{Ergebnis}_{ID-8}.pdf`, `LIESMICH.txt` (Kopfangaben wie Blatt „Info“, Umfang, Anzahl Dateien, Hinweise), `pruefsummen.txt` (je Datei SHA-256 aus dem Nachweis und Pfad). Pfadsegmente: ASCII-Umschrift, nur `[A-Za-z0-9._-]`, ≤ 60 Zeichen, Kollisionen durch die ID eindeutig.
+- Der Browser prüft je PDF die SHA-256 gegen das Manifest; Abweichung oder Ladefehler → Datei fehlt bzw. ist markiert, und `LIESMICH.txt` listet sie unter „Nicht enthalten / Abweichung“. Ein Abbrechen-Knopf beendet das Laden.
+- Grenzen: höchstens `EXPORT_ZIP_MAX_DATEIEN` = 500 PDFs (Manifest lehnt mehr ab: „Bitte Zeitraum oder Bereiche verkleinern.“) und `EXPORT_ZIP_MAX_BYTES` = 300 MB Summe (beim Laden geprüft, Abbruch mit Meldung).
+
+**F-71 Protokoll (R-24).** Jeder Export erzeugt das Ereignis `export_erstellt` (geraetId `null`) mit `format`, `stichtag`, `bereichIds` (leer = alle im Geltungsbereich), `geraete`, `pruefarten`, `nachweise` (nur `zip`), `mitAusgemusterten`. Ausgelöst beim Erzeugen der Excel-Datei (auch wenn sie Teil des ZIP ist, zählt das ZIP über das Manifest einmal mit Format `zip`; die Excel-Abfrage aus dem ZIP-Ablauf trägt den Parameter `zip=1` und protokolliert nicht), beim Erzeugen des Manifests und beim Öffnen des Berichts. Supabase: über RPC `export_protokollieren` (Trigger-Muster; schreibt nur dieses Ereignis). Anzeige der Exporte in einer Liste ist nicht Teil von I4c (Q-91).
+
+**F-72 Grenzen und Fehler.** Excel ≤ `EXPORT_XLSX_MAX_ZEILEN` = 5 000 Prüfart-Zeilen, sonst Feldfehler „Bitte nach Bereichen aufteilen.“; Route `maxDuration` 60 s; Stichtag außerhalb des Bereichs oder in der Zukunft → Feldfehler; ungültige Parameter → 400 ohne Details; fehlendes Recht oder fremder Bereich → 404 (Routen) bzw. Feldfehler (Formular).
+
+**F-73 Demo-Modus.** Alle drei Formate ohne Supabase; die Demo-Nachweise liefern die bestehenden Platzhalter-PDFs (`platzhalterPdf`) mit korrekter SHA-256. Die Demo-Daten enthalten für die Rekonstruktion mindestens: eine Frist-Neufestlegung (älterer und neuerer Snapshot), ein verschobenes Gerät, ein vor 30 Tagen außer Betrieb gesetztes Gerät, einen vor 20 Tagen behobenen Mangel und einen Nachweis, der nach seinem Prüfdatum erfasst wurde (fehlende Fälle ergänzt BE-45, Statusverteilung von heute bleibt unverändert).
+
+## 3h. Fachregeln Inkrement I4d – Sofortmeldung bei gefährlichem Mangel
+
+Umfang: Mail sofort nach Erfassung eines Mangels der Schwere `gefaehrlich` an die Verantwortlichen des Bereichs, Sifa in Kopie, über den Mail-Weg aus I3. Entscheidet Q-50 für gefährliche Mängel (Max 01.12.2026). **Nicht in I4d:** Sofortmails für erhebliche/geringe Mängel, Anlässe oder „Prüfdatum unbekannt“ (Q-95), SMS, Push, Mail an den Meldenden, Mail an Prüfer oder MA. Alle Regeln aus §3c (F-30–F-43) gelten weiter, soweit hier nichts anderes steht.
+
+**F-74 Auslöser.** Jede erfolgreich gespeicherte Erfassung eines Mangels mit Schwere `gefaehrlich` – MA über „Mangel melden“ (F-26), SIF/VER/PRF über „Mangel erfassen“ (F-14, auch aus einem Nachweis) – löst eine Sofortmeldung aus (Mailart `mangel_sofort`). Kenntnisnahme und Behebung lösen nichts aus. Der Versand läuft **nach** der Antwort an den Meldenden (`after()`); die Meldung wartet nicht auf den Versand, und ein Versandfehler ändert die Meldung nicht.
+
+**F-75 Empfänger (wie F-31/F-33).** Maßgeblich ist der Bereich des Geräts zum Meldezeitpunkt und dessen Erinnerungs-Einstellung (F-39).
+- Zuständig: alle aktiven VER des Bereichs. Kopie: SIF, wenn `sifaInKopie` (Auswahl oder alle aktiven SIF).
+- Bereich ohne aktiven VER: zuständig die SIF (Auswahl oder alle), ohne aktive SIF die ADM-Auswahl (oder alle ADM); Hinweis „Bereich ohne Verantwortlichen“.
+- Die meldende Person erhält keine Mail, auch wenn sie sonst Empfänger wäre (Q-94). Bleibt danach niemand übrig, wird nichts versendet (die Person, die erfasst hat, ist selbst zuständig).
+- Ist eine Person zuständig und in Kopie, erhält sie eine Mail als zuständig. Nur aktive Mitgliedschaften mit E-Mail.
+- **Nicht abbestellbar** (Pflichtmail wie `frist_digest`, ohne `List-Unsubscribe`). Begründung: Beschäftigte müssen unmittelbare erhebliche Gefahren unverzüglich melden (§ 16 Abs. 1 ArbSchG); der Arbeitgeber muss organisieren, dass diese Meldung die Verantwortlichen erreicht. Empfänger ändert nur der ADM über die Bereichseinstellung (F-39).
+
+**F-76 Inhalt (datensparsam, Q-92, Q-93).**
+- Betreff: „Readyloop · {Betrieb}: Gefährlicher Mangel – {Bezeichnung} nicht verwenden“ (CR/LF entfernt, ≤ 150 Zeichen). Anrede „Guten Tag,“ ohne Namen.
+- Inhalt: Betrieb; Gerät, Inventarnummer, Bereich; Prüfart (falls angegeben); Schwere „Gefährlich – Weiterbetrieb nicht zulässig“; gemeldet am (Datum und Uhrzeit Europe/Berlin); gemeldet von als **Rolle** („Mitarbeiter/in“, „Prüfer/in“, „Sifa“, „Verantwortliche/r“, „Admin“); aktueller Zustand „Nicht verwenden – Gefährlicher Mangel gemeldet“; Rolle des Empfängers („Sie sind zuständig“ / „Zur Kenntnis“), ggf. Hinweis „Bereich ohne Verantwortlichen“; Handlung „Bitte sorgen Sie dafür, dass das Gerät nicht verwendet wird, und bearbeiten Sie den Mangel in Readyloop.“; Link `{NEXT_PUBLIC_SITE_URL}/maengel/{id}` (Anmeldung nötig).
+- **Nicht enthalten:** Name der meldenden Person (F-38: kein Personenname in Mails; Q-37: der Name steht für ADM/SIF/VER am Mangel in der App), Mängelbeschreibung (Freitext kann Namen oder Gesundheitsangaben enthalten), Fristwerte, Halter, Übernahmen.
+- Fußzeile: `MANGEL_SOFORT_BEGRUENDUNG` („Diese Sofortmeldung gehört zur Organisation des Arbeitsschutzes Ihres Betriebs (§ 16 ArbSchG) und kann nicht abbestellt werden. Empfänger legt der Admin je Bereich fest.“). Text- und HTML-Teil nach D-I3a, Prüfplakette als Text-Badge, keine externen Ressourcen.
+
+**F-77 Versand, Idempotenz, Nachholung (P-14).**
+- Weg wie F-37: `MailAdapter` je Modus (`resend` / `vorschau` / `aus`). Modus `aus` → nichts. Demo-Modus: Vorschau-Speicher + Versandprotokoll mit Status `vorschau` (zählt im Demo als erfolgreich). Supabase-Modus mit `vorschau`: Trockenlauf (nur Vorschau, keine Datensätze, F-33).
+- Je Empfänger ein eigener Versand (eine Mail je Mangel und Person; die Regel „eine Mail je Tag“ aus F-30 gilt nur für die Lauf-Arten). `laufId` ist `null`, `laufDatum` = Meldedatum (Europe/Berlin). Posten: Art `mangel_sofort`, Stufe `gefaehrlich`, Schlüssel `mangel:{mangelId}:{empfaengerId}`, Gerät, Prüfart, Bereich, Bezugsdatum = Meldedatum, Rolle.
+- Idempotenz: Je Schlüssel höchstens ein Versand im Status `vorbereitet` oder erfolgreich (`VERSAND_ERFOLGREICH`, im Demo `VERSAND_ERFOLGREICH_DEMO`); die Reservierung prüft das unter einer Sperre je Schlüssel. `Idempotency-Key` bei Resend = Versand-ID.
+- Versuche im Anschluss an die Meldung: bis 2 (`MANGEL_SOFORT_VERSUCHE`, Wartezeit 1 s) bei wiederholbaren Fehlern, danach `fehler`. Hängende `vorbereitet`-Versände ohne Lauf, älter als 15 Minuten, setzt der nächste Lauf-Start auf `fehler`/`abgebrochen` (wie F-36).
+- **Nachholung:** Der Erinnerungslauf (F-36, Werktage) versucht für jeden noch offenen (`offen`, `in_bearbeitung`) gefährlichen Mangel, der höchstens `MANGEL_SOFORT_NACHHOLEN_TAGE` = 7 Tage alt ist, die Sofortmeldung erneut für alle aktuellen Empfänger ohne erfolgreichen Posten. Das zählt zum Zeitbudget des Laufs und läuft vor den Sammelmails.
+- Begrenzung: höchstens `MANGEL_SOFORT_MAX_STUNDE` = 30 Sofort-Versände je Organisation und Stunde; darüber wird nicht sofort gesendet, die Nachholung übernimmt (Q-97). Keine Zählung je Person (R-45).
+- Sicherheit (Erweiterung F-43): Der Versand nutzt das System-Repository mit Service-Role, weil MA keine Leserechte auf Mitglieder und Adressen haben. Der Auslöser übergibt nur Organisation, Mangel-ID und Benutzer-ID der Sitzung; der Dienst versendet nur, wenn der Mangel zur Organisation gehört, `gefaehrlich` und offen ist und – beim Sofortversand – von genau diesem Benutzer erfasst wurde. Schreiben nur über `service_role`-RPCs.
+
+**F-78 Anzeige und Protokoll.**
+- Versandprotokoll (F-41): Art `mangel_sofort` („Sofortmeldung gefährlicher Mangel“) mit Empfänger (Name, Rolle) und Posten (Gerät, Prüfart, Stufe-Label „Gefährlicher Mangel“, gemeldet am, Rolle); kein Melder. Filter „Art“ kennt die neue Art. Zusätzlich (Rest R-I3-1): Kennzeichen „in Summe genannt“ an Posten mit `inSumme`.
+- „Benachrichtigungen“ (F-40): ADM, SIF, VER sehen zwei Pflicht-Karten (`frist_digest`, `mangel_sofort`) mit Begründung; PRF und MA unverändert.
+- Bestätigung nach „Mangel melden“ (F-26) bei Schwere `gefaehrlich` und Mail-Modus ≠ `aus`: „Mangel gemeldet. Der Verantwortliche erhält sofort eine E-Mail. Bei unmittelbarer Gefahr bitte zusätzlich direkt Bescheid geben.“ Sonst unverändert. (Recherche infobedarf-mitarbeiter: Die Bestätigung darf nicht suggerieren, die Meldung ersetze das Gespräch bei unmittelbarer Gefahr.)
+- Kein Ereignis für den Versand (F-42).
+
+## 3i. Fachregeln Inkrement I4e – Gerätelebenszyklus
+
+Umfang: Ausmustern und Rücknahme, Stammdaten und Kategorie ändern, Aufbewahrungs-Nachfrist für Nachweise, Betriebsanleitung je Gerät. **Nicht in I4e:** Löschen von Nachweisen, Geräten, Dokumenten (R-02, Q-12); Prüfarten nachträglich hinzufügen oder entfernen, Gerätegruppe ändern (Q-101); weitere Dokumentarten (Q-102); Dokumente für MA oder auf der QR-Seite (Q-103); direkter Upload in den Storage (Q-104). Alle Regeln aus §3 bis §3h gelten weiter.
+
+**F-79 Ausmustern (R-02, R-08, Q-20, Q-46).**
+- Recht `geraet.bearbeiten` im Geltungsbereich (ADM alle Bereiche, VER eigene). Aus `in_betrieb` oder `ausser_betrieb`. Eingabe: Begründung (≥ 10 Zeichen, ≤ 500) und Pflicht-Checkbox „Das Gerät wird nicht mehr verwendet. Nachweise und Verlauf bleiben erhalten.“ Vor dem Speichern zeigt die Oberfläche die Folgen: „{n} offene Mängel bleiben offen“, „{n} offene Anlässe bleiben bestehen“, „Zuordnung zu einer Person wird gelöst“, „Übernahme durch eine Person wird beendet“ (nur zutreffende Zeilen, ohne Namen).
+- In **einer** Transaktion: Betriebsstatus `ausgemustert`, `ausgemustertAm` = jetzt, `ausgemustertGrund` = Begründung; Zuordnung lösen (Ereignis `zuordnung_geaendert` mit `zugeordnet: false`, F-22); offene Übernahme beenden mit Ende-Art `beendet_verwaltung` (F-23, Q-46); Ereignis `betriebsstatus_geaendert` mit `alt`, `neu: 'ausgemustert'`, `begruendung`, `zuordnungGeloest`, `uebernahmeBeendet` (Booleans, ohne Person).
+- **Nichts wird gelöscht:** Nachweise, PDFs, Mängel, Anlässe, Fristen, Prüfer-Zuweisungen, Token, Dokumente und Verlauf bleiben. Offene Mängel bleiben offen und bearbeitbar (Q-99).
+
+**F-80 Ausgemustertes Gerät.**
+- Lesbar wie bisher (Geräteakte mit Kennzeichen „Ausgemustert am {Datum} – {Begründung}“ und „Nachweise aufzubewahren bis {Datum}“ bzw. „unbegrenzt“, F-82; Nachweis-PDFs, Dokumente, Export).
+- Abgelehnt in Server **und** Datenbank: Nachweis erfassen, Anlass erfassen/aufheben, Frist freigeben, GBU-Verweis, Prüfer zuweisen, verschieben, Betriebsstatus ändern (außer Rücknahme F-81), zuordnen, übernehmen, Mangel erfassen/melden, Stammdaten ändern, Dokument hochladen, Aufkleber erneuern. Meldung: „Das Gerät ist ausgemustert.“ Erlaubt: Mängel zur Kenntnis nehmen und beheben, lesen, Nachweis-PDFs und Dokumente öffnen, exportieren.
+- Nicht mehr enthalten in: Geräteliste und Statuszählern im Default (Filter „Ausgemusterte anzeigen“), Prüfer-Ansicht, Erinnerungen und Nachholung (F-30 nur `in_betrieb`; F-77 nur nicht ausgemusterte Geräte), MA-Suche, „Meine Geräte“, Etiketten-Auswahl, Export ohne Option (F-66).
+- Nutzbarkeit (F-21 Regel 1) `nicht_verwenden` mit Grund „Ausgemustert“ (neuer Grund `ausgemustert`, auch in `KOMPAKT_NUTZUNG_GRUENDE`). QR-Seite: Band „Nicht verwenden – Ausgemustert“, keine Aktionen (kein Übernehmen, kein Mangel melden), Prüfnachweis eingeklappt wie bisher. In Listen statt Ampel das Kennzeichen „Ausgemustert“ (Text + Symbol); keine Fälligkeit, keine Prüfplakette mit Termin.
+
+**F-81 Ausmusterung zurücknehmen (Q-98).** Nur ADM (`geraet.reaktivieren`), Begründung ≥ 10 Zeichen. Ergebnis immer `ausser_betrieb` (nie direkt `in_betrieb`): `ausgemustertAm`/`ausgemustertGrund` leer, Ereignis `betriebsstatus_geaendert` (`alt: 'ausgemustert'`, `neu: 'ausser_betrieb'`). Zuordnung und Übernahme werden nicht wiederhergestellt. Danach gilt F-11 (zurück auf `in_betrieb` mit Warnung bei abgelaufener Frist).
+
+**F-82 Aufbewahrungs-Nachfrist (R-02, Q-12, Q-100).**
+- Je Organisation `nachweisAufbewahrungJahre`: `null` = unbegrenzt (Default) oder ganze Jahre 1–30 (`AUFBEWAHRUNG_MAX_JAHRE`). Einstellen nur ADM (`aufbewahrung.einstellen`) unter Verwaltung; jede Änderung erzeugt `aufbewahrung_eingestellt` (`alt`, `neu`).
+- Wirkung in I4: Anzeige „Nachweise aufzubewahren bis {ausgemustertAm + n Jahre}“ (bzw. „unbegrenzt“) an ausgemusterten Geräten, im Export (Spalte, Blatt „Info“) und in `LIESMICH.txt`. **Readyloop löscht in I4 keine Nachweise**, weder automatisch noch manuell; nach Ablauf der Nachfrist zeigt die Akte nur „Nachfrist abgelaufen – Löschung nach Ihrem Löschkonzept (Funktion folgt nach rechtlicher Klärung)“. Für nicht ausgemusterte Geräte gilt: Aufbewahrung über die Lebensdauer (mindestens bis zur nächsten Prüfung, § 14 Abs. 7 BetrSichV).
+- Text auf der Einstellungsseite: „Readyloop löscht keine Nachweise. Die Nachfrist dokumentiert, wie lange Sie Nachweise ausgemusterter Geräte mindestens aufbewahren. Eine Löschfunktion folgt erst nach rechtlicher Klärung.“
+
+**F-83 Stammdaten und Kategorie ändern (Q-45, Q-76, Q-101).**
+- Recht `geraet.bearbeiten` im Geltungsbereich; nicht bei ausgemusterten Geräten. Änderbar: Bezeichnung (2–120), Inventarnummer (≤ 40, leer erlaubt; eindeutig im Betrieb nach `normalisiereNummer` – Konflikt → Feldfehler „Diese Inventarnummer gibt es schon.“ ohne Daten des anderen Geräts), Hersteller, Typ, Seriennummer (je ≤ 120), Baujahr (1900 – aktuelles Jahr), Einsatzort-Override (`null` = Einsatzort des Bereichs), Kategorie. **Nicht** änderbar: Bereich (→ Verschieben F-16), Betriebsstatus (eigene Aktionen), Gerätegruppe und Prüfarten (Q-101), Herkunft/Import.
+- Kategoriewechsel: weg von `personenbezogen` → Zuordnung lösen; weg von `wechselnd` → offene Übernahme beenden (`beendet_verwaltung`). Hat der Wechsel eine Folge, zeigt das Formular sie vorher und verlangt die Checkbox „Folgen bestätigt“ (Feld `folgenBestaetigt`); ohne → Feldfehler. Nach `wechselnd` keine Folge.
+- Einsatzort-Änderung: Hinweis `kuerzerer_vorschlag` entsteht automatisch nach F-16; die Frist ändert sich nie selbst.
+- Eine Transaktion; Ereignis `stammdaten_geaendert` mit `aenderungen: { feld, alt, neu }[]` (nur geänderte Felder), `zuordnungGeloest`, `uebernahmeBeendet`. Keine Änderung → Fehler „Keine Änderung.“
+- Token bleibt gültig. Bei Änderung von Bezeichnung oder Inventarnummer Hinweis „Aufkleber zeigen die alten Angaben, bis Sie sie neu drucken.“ mit Link zu `/etiketten?geraet={id}`.
+
+**F-84 Betriebsanleitung (R-18).**
+- Je Gerät Dokumente der Art `betriebsanleitung` (`DOKUMENT_ARTEN`), nur PDF (Prüfung über `%PDF-`), ≤ `DOKUMENT_MAX_BYTES` = 10 MB, Titel 3–200 Zeichen (Default Dateiname ohne Endung), höchstens `DOKUMENT_MAX_JE_GERAET` = 10 je Gerät.
+- Hochladen: `geraet.bearbeiten` im Geltungsbereich (ADM, VER Bereich), nicht bei ausgemusterten Geräten. Lesen und öffnen: `geraet.lesen` im Geltungsbereich (ADM, SIF, VER Bereich, PRF nur Geräte mit zugewiesener Prüfart – der Prüfer braucht die Herstellerangaben, TRBS 1201). Nicht MA, nicht öffentlich.
+- Speicherung: privater Storage-Bucket `dokumente`, Pfad `{organisation_id}/{geraet_id}/{dokument_id}.pdf`, dazu Dateiname, Größe, SHA-256, hochgeladen von/am. Unveränderlich; kein Löschen und kein Ersetzen in I4 (neue Fassung = neues Dokument, Liste neueste zuerst, Q-102). Ausliefern über `/api/dokumente/{id}` wie Nachweis-PDFs (`no-store`, `nosniff`, 404 ohne Recht).
+- Ereignis `dokument_hochgeladen` (`dokumentId`, `art`, `titel`, `dateiname`). Hinweis nach dem Upload: „Enthält die Anleitung eine Prüffrist des Herstellers? Diese wirkt nur, wenn sie an der Prüfart als Herstellerfrist eingetragen und freigegeben ist.“ (Fristen nur nach F-3/F-4.)
+- Upload-Weg wie Nachweis (Server Action, `bodySizeLimit` 11 MB). Grenze der Hosting-Plattform siehe Q-104.
+
+**F-85 Ereignisse I4 (R-24).** Supabase per Trigger bzw. RPC, Demo durch die Dienste, gleiche `daten`-Struktur.
+
+| Typ | geraetId | daten |
+|---|---|---|
+| `export_erstellt` (neu, I4c) | null | `format`, `stichtag`, `bereichIds`, `geraete`, `pruefarten`, `nachweise` (nur zip, sonst 0), `mitAusgemusterten` |
+| `betriebsstatus_geaendert` (erweitert, I4e) | ✓ | wie F-19 + `neu` auch `ausgemustert`, `alt` auch `ausgemustert` (Rücknahme) + `zuordnungGeloest`, `uebernahmeBeendet` |
+| `zuordnung_geaendert` (I4e beim Ausmustern/Kategoriewechsel) | ✓ | wie F-28 (`zugeordnet: false`) |
+| `stammdaten_geaendert` (neu, I4e) | ✓ | `aenderungen` (`{ feld, alt, neu }[]`), `zuordnungGeloest`, `uebernahmeBeendet` |
+| `aufbewahrung_eingestellt` (neu, I4e) | null | `alt`, `neu` (Jahre oder null) |
+| `dokument_hochgeladen` (neu, I4e) | ✓ | `dokumentId`, `art`, `titel`, `dateiname` |
+
+Sofortmeldungen (I4d) erzeugen kein Ereignis (Versandprotokoll, F-42).
+
 ## 4. User Stories (Must und Should)
 
 Rollen: ADM Admin · SIF Sifa · VER Verantwortlicher · PRF Prüfer · MA Mitarbeiter.
@@ -581,7 +712,7 @@ Rollen: ADM Admin · SIF Sifa · VER Verantwortlicher · PRF Prüfer · MA Mitar
 
 **US-14 Erinnerung und Eskalation (R-16, R-17, I3)** – ersetzt durch US-34 bis US-43 (Fachregeln F-30 bis F-43).
 
-**US-15 Export (R-25, I4)** – Als SIF will ich zum Stichtag den Prüfstatus aller Geräte, offene Mängel und Nachweise als Excel/PDF/ZIP.
+**US-15 Export (R-25, I4c)** – Als SIF will ich zum Stichtag den Prüfstatus aller Geräte, offene Mängel und Nachweise als Excel/PDF/ZIP. Ausformuliert in US-55 bis US-59 (F-66–F-73).
 - T: Export enthält je Prüfart Frist, Quelle, Stufe, Fundstelle, letzte Prüfung mit Herkunft.
 
 **US-16 Excel-Import (R-27, I4a)** – Als VER will ich meine Excel-Liste importieren. Ausformuliert in US-47 bis US-50 (F-49–F-57).
@@ -851,7 +982,103 @@ Rollen: ADM Admin · SIF Sifa · VER Verantwortlicher · PRF Prüfer · MA Mitar
 - G: 21. KI-Aufruf am Tag im Betrieb. T: abgelehnt ohne Anbieter-Aufruf; anderer Betrieb nicht betroffen.
 - G: Zählerdatensätze. T: ohne Benutzer-ID oder Namen.
 
-**Pilot-Gates (kein Code):** G-1 Katalogeinträge der Pilotgeräte vom Sicherheitsingenieur freigegeben (R-40). G-2 AVV, TOM, Unterauftragsverarbeiter-Liste unterschrieben (R-42). G-3 Supabase-Projekt in EU-Region (R-43). G-4 Betriebsrat informiert, Betriebsvereinbarung oder schriftlicher Verzicht, bevor im Pilot der erste Mitarbeiter eingeladen wird (R-44; Grundlage: F-27 und Datenkatalog §6a). Ohne Betriebsrat: schriftliche Bestätigung der Geschäftsführung, dass keiner besteht. G-5 Migrationen I1+I2+I3M (inkl. `20261129000000_review_i3m.sql`) gegen echte Supabase eingespielt (I3M inkl. `pg_cron`-Job für F-27; keine WARNING „READYLOOP F-27“ beim Einspielen, `cron_pseudonymisierung.test.sql` grün), pgTAP-RLS-Tests (`supabase test db`) grün, E-Mail-Vorlagen (Einladung, Passwort) und SMTP-Absender mit EU-Anbieter eingerichtet – vor dem ersten echten Datensatz. **G-6 (vor der ersten echten Erinnerungs-Mail, I3):** Resend-Konto mit Senderegion EU, Absenderdomain mit SPF, DKIM und DMARC verifiziert, Öffnungs-/Klick-Tracking aus; Resend mit AVV in der Unterauftragsverarbeiter-Liste (G-2, Q-55); `CRON_SECRET` (≥ 32 Zeichen), `RESEND_API_KEY`, `MAIL_ABSENDER`, `MAIL_ABMELDE_SECRET` (≥ 32 Zeichen), `RESEND_WEBHOOK_SECRET` und `NEXT_PUBLIC_SITE_URL` (Produktions-URL, Pflicht) gesetzt, Webhook eingerichtet; Vercel Cron mit beiden Einträgen (05:00 und 05:20 UTC) aktiv; Migration I3 eingespielt mit `pg_cron` **und** `pg_net`, Vault-Secrets `readyloop_cron_url` und `readyloop_cron_secret` angelegt, keine WARNING „READYLOOP F-36“, `cron_erinnerungen.test.sql` grün (Jobs `readyloop_erinnerungen`, `readyloop_erinnerungen_fortsetzung`, `readyloop_mail_pseudonymisieren`); Probeaufruf der Cron-Route mit gültigem Bearer antwortet nicht 503; ein Probelauf mit Pilotdaten im Modus `vorschau` von Sifa gegengelesen; Betriebsrat über MA-Hinweis und Protokoll informiert (Datenkatalog §6a, G-4). **G-5a (vor dem ersten echten Import, I4a):** Migration `…_import.sql` eingespielt, pgTAP `rls_import.test.sql` grün, `IMPORT_SIGNATUR_SECRET` (≥ 32 Zeichen) gesetzt; ein Probeimport mit einer echten Liste des Pilotkunden im Demo-Modus durchgespielt. **G-7 (bevor `ANTHROPIC_API_KEY` in einer Umgebung mit echten Daten gesetzt wird, I4b):** AVV/DPA mit Anthropic abgeschlossen und Anthropic in der Unterauftragsverarbeiter-Liste (G-2); Datenregion und Drittlandübermittlung geklärt und dokumentiert (Verarbeitungsort, Rechtsgrundlage SCC bzw. Angemessenheitsbeschluss, Zero-Data-Retention angefragt); schriftliche Zustimmung des Pilotkunden (Geschäftsführung, DSB) zum KI-Import mit dem Zustimmungstext aus F-58 inkl. Restrisiko Fotos (Q-78); Ausgabenlimit im Anthropic-Konto gesetzt; `KI_MODELL` festgelegt; Namensentfernung mit drei echten (geschwärzten) Pilotdateien geprüft; Betriebsrat informiert, dass keine Mitarbeiterdaten an die KI gehen (G-4).
+Demo-Bezug I4 (Elbtal Fördertechnik GmbH): ADM Katrin Vogel, SIF Dr. Jens Hartmann, VER Lager Marco Lindner, VER Produktion Sabine Krüger (Bereich Produktion: Sifa in Kopie aus), PRF Tobias Berger, MA Jonas Richter; Bereich Verwaltung ohne VER.
+
+**US-55 Export Excel zum Stichtag (R-25, F-66, F-68, Must, I4c)** – Als SIF will ich den Prüfstand aller Geräte als Excel-Datei herunterladen, damit ich ihn der BG oder der Behörde vorlegen kann.
+- G: SIF, Stichtag heute, alle Bereiche. W: „Excel herunterladen“. T: Datei `readyloop-pruefstand_Elbtal-Foerdertechnik_{heute}.xlsx` mit Blättern Info, Prüfungen, Offene Mängel, Nachweise; je Prüfart Frist mit Quelle, Stufe, Fundstelle, Freigebendem; letzte Prüfung mit Herkunft; Status-Text; Zähler im Blatt „Info“ = Zähler der Geräteliste.
+- G: Prüfart ohne freigegebene Frist. T: Spalte Frist „Frist über GBU festlegen“, Quelle und Stufe leer; nie eine Monatszahl ohne Quelle und Stufe.
+- G: Prüfart mit Katalogschlüssel ohne freigegebenen Eintrag. T: „Katalog-Entwurf: ja“ und Entwurfshinweis im Blatt „Info“.
+- G: Gerät mit offenem Mangel, von Jonas gemeldet; Gerät mit Halter. T: Datei enthält weder „Jonas Richter“ noch „Aylin Demir“ noch Halter- oder Übernahmeangaben; Prüfername der Nachweise ist enthalten.
+- G: Bezeichnung `=HYPERLINK("x")`. T: Zelle ist Text, keine Formel.
+- G: die erzeugte Datei. W: mit `read-excel-file` einlesen (Test). T: Kopfzeilen und Werte wie F-68, Datumszellen als Datum.
+
+**US-56 Stichtag in der Vergangenheit (R-25, F-67, Must, I4c)** – Als SIF will ich nach einem Unfall den Stand eines vergangenen Tages exportieren, damit ich belegen kann, ob das Gerät an diesem Tag geprüft war.
+- G: Frist 12 Monate freigegeben vor 200 Tagen, Neufestlegung auf 6 Monate vor 50 Tagen. W: Stichtag vor 100 Tagen. T: Frist 12 Monate mit dem damaligen Freigebenden; Stichtag heute: 6 Monate.
+- G: Nachweis mit Prüfdatum vor 40 Tagen, erfasst vor 35 Tagen. W: Stichtag vor 38 Tagen. T: letzte Prüfung = Prüfdatum des Nachweises, Spalte „erfasst am“ zeigt das spätere Datum.
+- G: Gerät vor 30 Tagen außer Betrieb gesetzt; Gerät vor 60 Tagen von Lager nach Produktion verschoben; Mangel vor 20 Tagen behoben. W: Stichtag vor 90 Tagen. T: Betriebsstatus „in Betrieb“; Bereich am Stichtag „Lager“; Mangel steht unter „Offene Mängel“.
+- G: Gerät nach dem Stichtag angelegt. T: nicht im Export.
+- G: Stichtag morgen oder vor 11 Jahren. T: Feldfehler, kein Export, kein Ereignis.
+- G: Stichtag heute. T: Status je Gerät identisch mit der Geräteliste (Regression F-67 Nr. 7).
+- G: Stichtag vor heute. T: Hinweis zur Rekonstruktion (F-67 Nr. 8) im Blatt „Info“.
+
+**US-57 Prüfbericht als PDF (R-25, F-69, Must, I4c)** – Als VER will ich für die BG-Besichtigung einen gedruckten Prüfbericht meines Bereichs, damit der Besichtiger ihn ohne Computer lesen kann.
+- G: VER Lager. W: `/export` → Bereich Lager → „Bericht öffnen“. T: Druckseite mit Kopf, Zusammenfassung, Tabelle je Bereich mit Prüfplakette, Frist „{n} Monate · {Quelle} · Stufe {X} · {Fundstelle}“, letzte Prüfung mit Herkunft, Status mit Text; Abschnitt „Offene Mängel am Stichtag“.
+- G: Druckvorschau Chrome und Firefox, A4. T: keine Bedienelemente im Druck, Tabellenkopf wiederholt sich je Seite, keine abgeschnittenen Zeilen; schwarz-weiß lesbar.
+- G: VER Lager ruft die Bericht-URL mit `bereich={Produktion}` auf. T: 404 bzw. Feldfehler, kein Ereignis.
+- G: Auswahl mit mehr als 1 000 Prüfart-Zeilen. T: Meldung „Bitte nach Bereichen aufteilen …“ statt Bericht.
+
+**US-58 ZIP mit Nachweisen (R-25, F-70, Must, I4c)** – Als SIF will ich ein ZIP mit der Übersicht und den Nachweis-PDFs, damit ich alles auf einmal weitergeben kann.
+- G: SIF, Demo, Umfang „letzte“. W: „ZIP erstellen“. T: Fortschritt „{n} von {m} Nachweisen“; ZIP mit `pruefstand_{S}.xlsx`, Ordner `nachweise/{Bereich}/…`, `LIESMICH.txt`, `pruefsummen.txt`; jede PDF-Prüfsumme stimmt mit `pruefsummen.txt` überein.
+- G: Umfang „Zeitraum“ ab 01.01.2025. T: alle Nachweise mit Prüfdatum im Zeitraum, auch ältere eines Geräts.
+- G: ein PDF liefert 404 (Test) oder abweichende Prüfsumme. T: ZIP entsteht, `LIESMICH.txt` nennt die Datei unter „Nicht enthalten / Abweichung“.
+- G: Manifest mit 501 Nachweisen. T: Meldung „Bitte Zeitraum oder Bereiche verkleinern.“, kein Download.
+- G: JavaScript aus. T: ZIP-Knopf nicht verfügbar mit Hinweis; Excel und Bericht funktionieren.
+- G: Netzwerk-Mitschnitt. T: keine Exportdatei wird hochgeladen oder serverseitig gespeichert.
+
+**US-59 Export-Rechte und Protokoll (F-66, F-71, R-23, R-24, Must, I4c)** – Als ADM will ich, dass nur Berechtigte exportieren und jeder Export nachvollziehbar ist.
+- G: PRF oder MA. W: `/export`, `/export/bericht`, `/api/export/xlsx`, `/api/export/manifest`. T: jeweils 404, kein Ereignis.
+- G: VER Lager ohne Bereichsauswahl. T: nur Geräte aus Lager. Mit `bereich={Produktion}` → Feldfehler bzw. 404.
+- G: ein Excel-Export und ein ZIP. T: genau zwei Ereignisse `export_erstellt` (Format `xlsx` bzw. `zip`) mit Stichtag, Bereichen, Anzahlen; die Excel-Abfrage innerhalb des ZIP-Ablaufs erzeugt kein weiteres.
+
+**US-60 Sofortmeldung bei gefährlichem Mangel (R-12, F-74–F-77, P-14, Must, I4d)** – Als VER will ich sofort eine Mail bekommen, wenn jemand an einem Gerät meines Bereichs einen gefährlichen Mangel meldet, damit niemand das Gerät weiter benutzt.
+- G: Demo, Jonas meldet an L-002 (Lager) einen Mangel „gefährlich“. W: ADM öffnet `/admin/mails`. T: je eine Mail an Marco Lindner („Sie sind zuständig“) und Dr. Jens Hartmann („Zur Kenntnis“); Betreff „Readyloop · Elbtal Fördertechnik GmbH: Gefährlicher Mangel – {Bezeichnung} nicht verwenden“; Link `/maengel/{id}`; Versandprotokoll zeigt zwei Versände der Art „Sofortmeldung gefährlicher Mangel“.
+- G: Meldung an einem Gerät in Produktion (Sifa in Kopie aus). T: nur Sabine Krüger.
+- G: Meldung an einem Gerät im Bereich Verwaltung (kein VER). T: Sifa zuständig mit Hinweis „Bereich ohne Verantwortlichen“.
+- G: Marco Lindner erfasst selbst einen gefährlichen Mangel in Lager. T: nur die Sifa erhält eine Mail; Marco nicht.
+- G: Mangel „erheblich“ oder „gering“. T: keine Sofortmail.
+- G: Adapter liefert zweimal `anbieter_fehler`. T: Versand `fehler`; Meldung trotzdem gespeichert und bestätigt; nächster Erinnerungslauf sendet erneut, danach keine weitere Mail zu diesem Mangel und Empfänger.
+- G: dieselbe Sofortmeldung wird zweimal ausgelöst (Doppelklick, Wiederholung). T: je Empfänger genau ein erfolgreicher Versand.
+- G: Mail-Modus `aus`. T: Meldung funktioniert, keine Mail, kein Protokolleintrag, Bestätigungstext ohne Mail-Hinweis.
+- G: `/einstellungen/benachrichtigungen` als VER. T: Pflicht-Karte „Sofortmeldung gefährlicher Mangel“ ohne Abbestell-Schalter.
+
+**US-61 Sofortmeldung datensparsam (F-76, R-45, F-43, Must, I4d)** – Als Betriebsrat will ich, dass die Sofortmail niemanden namentlich nennt, damit sie nicht zur Kontrolle der Meldenden wird.
+- G: gerenderte Sofortmail. T: Betreff, Text und HTML enthalten keinen Demo-Namen (Katrin Vogel, Dr. Jens Hartmann, Marco Lindner, Sabine Krüger, Tobias Berger, Jonas Richter, Aylin Demir) und nicht die Mängelbeschreibung; „gemeldet von: Mitarbeiter/in“.
+- G: Kopfzeilen. T: kein `List-Unsubscribe`, `X-Readyloop-Art: mangel_sofort`.
+- G: Auslöser mit einer Mangel-ID einer anderen Organisation oder eines fremden Erfassers. T: kein Versand.
+- G: 31. Sofortmeldung derselben Organisation innerhalb einer Stunde. T: nicht sofort versendet; Nachholung im nächsten Lauf.
+
+**US-62 Gerät ausmustern (R-02, R-08, F-79, Q-46, Must, I4e)** – Als VER will ich ein Gerät ausmustern, damit es aus Listen, Erinnerungen und Etiketten verschwindet, ohne dass Nachweise verloren gehen.
+- G: VER Lager, Gerät mit Übernahme durch Jonas und zwei offenen Mängeln. W: „Ausmustern“. T: Folgen-Hinweis ohne Namen („2 offene Mängel bleiben offen“, „Übernahme durch eine Person wird beendet“); ohne Checkbox oder mit Begründung < 10 Zeichen → Feldfehler.
+- W: mit Checkbox und Begründung „Leiter irreparabel beschädigt“. T: Status „Ausgemustert“; Übernahme beendet (`beendet_verwaltung`); Ereignis `betriebsstatus_geaendert` mit `neu: 'ausgemustert'`, `uebernahmeBeendet: true`; Nachweise, Mängel, Verlauf unverändert sichtbar.
+- G: personenbezogenes Gerät P-008 (zugeordnet). W: ADM mustert aus. T: Zuordnung gelöst, Ereignis `zuordnung_geaendert` mit `zugeordnet: false`; Jonas sieht P-008 nicht mehr in „Meine Geräte“.
+- G: VER Lager, Gerät in Produktion. T: Aktion nicht angeboten; Action abgelehnt.
+- G: ADM. W: „Ausmusterung zurücknehmen“ mit Begründung. T: Status „Außer Betrieb“; VER sieht diese Aktion nicht.
+
+**US-63 Ausgemustertes Gerät überall richtig (F-80, R-09, Must, I4e)** – Als SIF will ich, dass ein ausgemustertes Gerät nirgends mehr als Aufgabe erscheint, aber vollständig nachweisbar bleibt.
+- G: ausgemustertes Gerät L-008. T: `/geraete` ohne Filter ohne L-008, Zähler ohne L-008; mit „Ausgemusterte anzeigen“ mit Kennzeichen „Ausgemustert“; Prüfer-Ansicht ohne L-008; Erinnerungslauf ohne Posten zu L-008; `/etiketten` ohne L-008; MA-Suche ohne L-008.
+- G: QR-Aufkleber von L-008, anonym und als MA. T: „Nicht verwenden – Ausgemustert“, kein Übernehmen, kein Mangel melden.
+- G: Server Actions `nachweisErfassen`, `anlassErfassen`, `fristFreigeben`, `prueferZuweisen`, `geraetVerschieben`, `mangelErfassen`, `mangelMelden`, `etikettErneuern`, `stammdatenSpeichern`, `dokumentHochladen` für L-008. T: jeweils „Das Gerät ist ausgemustert.“; offener Mangel lässt sich zur Kenntnis nehmen und beheben.
+- G: Export mit Option „Ausgemusterte einschließen“. T: L-008 mit „Ausgemustert am“ und „Nachweise aufzubewahren bis“.
+
+**US-64 Kategorie und Stammdaten ändern (Q-45, F-83, Must für Kategorie, Should für übrige Felder, I4e)** – Als VER will ich Bezeichnung, Nummern, Hersteller und Kategorie eines Geräts korrigieren, ohne es neu anzulegen.
+- G: P-005 (`wechselnd`) von Jonas übernommen. W: Kategorie → `ortsgebunden` ohne „Folgen bestätigt“. T: Feldfehler mit Satz „Die Übernahme durch eine Person wird beendet.“ Mit Bestätigung: Übernahme `beendet_verwaltung`, Ereignis `stammdaten_geaendert` mit `aenderungen = [{ feld: 'kategorie', alt: 'wechselnd', neu: 'ortsgebunden' }]`, `uebernahmeBeendet: true`.
+- G: Inventarnummer auf „l 003“ (L-003 existiert). T: Feldfehler „Diese Inventarnummer gibt es schon.“
+- G: Einsatzort-Override auf einen Einsatzort mit kürzerer Katalogfrist. T: Prüfart zeigt „Kürzere Frist für neuen Einsatzort vorgeschlagen – Frist prüfen“; Frist unverändert.
+- G: Bezeichnung geändert. T: Hinweis „Aufkleber zeigen die alten Angaben …“ mit Link; alte QR-URL funktioniert weiter.
+- G: Formular ohne Änderung abgeschickt. T: „Keine Änderung.“, kein Ereignis.
+- G: SIF, PRF, MA. T: kein Bearbeiten-Link; Action abgelehnt.
+
+**US-65 Aufbewahrungs-Nachfrist (R-02, F-82, Must, I4e)** – Als ADM will ich festlegen, wie lange Nachweise ausgemusterter Geräte mindestens aufbewahrt werden, damit unser Löschkonzept dokumentiert ist.
+- G: ADM, Default. T: „Unbegrenzt aufbewahren“ ausgewählt; Text aus F-82.
+- W: 10 Jahre speichern. T: Ereignis `aufbewahrung_eingestellt` (`alt: null`, `neu: 10`); ausgemustertes Gerät (ausgemustert am 01.12.2026) zeigt „Nachweise aufzubewahren bis 01.12.2036“; Export-Spalte ebenso.
+- G: Wert 0 oder 31. T: Feldfehler. G: SIF, VER. T: keine Einstellungsseite (404).
+- G: Nachfrist abgelaufen (Test mit injiziertem „heute“). T: Hinweis „Nachfrist abgelaufen – …“; Nachweise weiter lesbar, keine Löschfunktion.
+
+**US-66 Betriebsanleitung (R-18, F-84, Must, I4e)** – Als VER will ich die Betriebsanleitung als PDF an das Gerät hängen, damit Prüfer und Sifa die Herstellerangaben finden.
+- G: VER Lager, Gerät L-003. W: PDF (2 MB) mit Titel hochladen. T: Abschnitt „Betriebsanleitung“ zeigt Titel, Dateiname, Größe, hochgeladen am/von, Link; Ereignis `dokument_hochgeladen`; Hinweis zur Herstellerfrist.
+- G: Datei `.docx` oder > 10 MB oder elftes Dokument. T: Feldfehler, nichts gespeichert.
+- G: PRF Tobias Berger mit zugewiesener Prüfart an L-003. T: kann das PDF öffnen. G: PRF ohne Zuweisung, MA, anonym. T: `/api/dokumente/{id}` → 404.
+- G: Demo-Modus. T: Upload und Öffnen funktionieren ohne Supabase.
+
+**US-67 Einfarbige Prüfplakette auf dem Etikett (R-20, FE-15a, Designsystem §9.7, Should, I4)** – Als VER will ich Etiketten mit einer einfarbigen Plakette, damit sie auf jedem Drucker gleich aussehen und nicht einen veralteten Farbstatus zeigen.
+- G: `/etiketten` Lager. T: Plakette schwarz auf weiß, Fälligkeitsmonat gefüllt, Jahr in der Mitte, GBU gestrichelt „GBU“, unbekannt „?“; `aria-label` ohne Statuswort („Nächste Prüfung 03/2027“).
+- G: Druck als PDF, 13-mm-Plakette, 100 %. T: Ring, Monat und Jahr klar erkennbar, keine Graustufenflächen.
+- G: alle übrigen Ansichten mit Prüfplakette. T: unverändert (bestehende Tests grün).
+
+**US-68 Kennzeichen „in Summe genannt“ im Versandprotokoll (F-33, F-41, Rest R-I3-1, Should, I4d)** – Als SIF will ich erkennen, welche Posten einer Sammelmail nur in Summe genannt wurden.
+- G: Demo-Versand mit 51 Posten. W: Protokoll aufklappen. T: der 51. Posten trägt „in Summe genannt“, die übrigen nicht; Tabelle und Kartenansicht.
+
+**Pilot-Gates (kein Code):** G-1 Katalogeinträge der Pilotgeräte vom Sicherheitsingenieur freigegeben (R-40). G-2 AVV, TOM, Unterauftragsverarbeiter-Liste unterschrieben (R-42). G-3 Supabase-Projekt in EU-Region (R-43). G-4 Betriebsrat informiert, Betriebsvereinbarung oder schriftlicher Verzicht, bevor im Pilot der erste Mitarbeiter eingeladen wird (R-44; Grundlage: F-27 und Datenkatalog §6a). Ohne Betriebsrat: schriftliche Bestätigung der Geschäftsführung, dass keiner besteht. G-5 Migrationen I1+I2+I3M (inkl. `20261129000000_review_i3m.sql`) gegen echte Supabase eingespielt (I3M inkl. `pg_cron`-Job für F-27; keine WARNING „READYLOOP F-27“ beim Einspielen, `cron_pseudonymisierung.test.sql` grün), pgTAP-RLS-Tests (`supabase test db`) grün, E-Mail-Vorlagen (Einladung, Passwort) und SMTP-Absender mit EU-Anbieter eingerichtet – vor dem ersten echten Datensatz. **G-6 (vor der ersten echten Erinnerungs-Mail, I3):** Resend-Konto mit Senderegion EU, Absenderdomain mit SPF, DKIM und DMARC verifiziert, Öffnungs-/Klick-Tracking aus; Resend mit AVV in der Unterauftragsverarbeiter-Liste (G-2, Q-55); `CRON_SECRET` (≥ 32 Zeichen), `RESEND_API_KEY`, `MAIL_ABSENDER`, `MAIL_ABMELDE_SECRET` (≥ 32 Zeichen), `RESEND_WEBHOOK_SECRET` und `NEXT_PUBLIC_SITE_URL` (Produktions-URL, Pflicht) gesetzt, Webhook eingerichtet; Vercel Cron mit beiden Einträgen (05:00 und 05:20 UTC) aktiv; Migration I3 eingespielt mit `pg_cron` **und** `pg_net`, Vault-Secrets `readyloop_cron_url` und `readyloop_cron_secret` angelegt, keine WARNING „READYLOOP F-36“, `cron_erinnerungen.test.sql` grün (Jobs `readyloop_erinnerungen`, `readyloop_erinnerungen_fortsetzung`, `readyloop_mail_pseudonymisieren`); Probeaufruf der Cron-Route mit gültigem Bearer antwortet nicht 503; ein Probelauf mit Pilotdaten im Modus `vorschau` von Sifa gegengelesen; Betriebsrat über MA-Hinweis und Protokoll informiert (Datenkatalog §6a, G-4). **G-5a (vor dem ersten echten Import, I4a):** Migration `…_import.sql` eingespielt, pgTAP `rls_import.test.sql` grün, `IMPORT_SIGNATUR_SECRET` (≥ 32 Zeichen) gesetzt; ein Probeimport mit einer echten Liste des Pilotkunden im Demo-Modus durchgespielt. **G-7 (bevor `ANTHROPIC_API_KEY` in einer Umgebung mit echten Daten gesetzt wird, I4b):** AVV/DPA mit Anthropic abgeschlossen und Anthropic in der Unterauftragsverarbeiter-Liste (G-2); Datenregion und Drittlandübermittlung geklärt und dokumentiert (Verarbeitungsort, Rechtsgrundlage SCC bzw. Angemessenheitsbeschluss, Zero-Data-Retention angefragt); schriftliche Zustimmung des Pilotkunden (Geschäftsführung, DSB) zum KI-Import mit dem Zustimmungstext aus F-58 inkl. Restrisiko Fotos (Q-78); Ausgabenlimit im Anthropic-Konto gesetzt; `KI_MODELL` festgelegt; Namensentfernung mit drei echten (geschwärzten) Pilotdateien geprüft; Betriebsrat informiert, dass keine Mitarbeiterdaten an die KI gehen (G-4). **G-5b (vor der Pilotnutzung von I4c–I4e):** Migrationen `…_export.sql`, `…_mangel_sofort.sql`, `…_lebenszyklus.sql`, `…_dokumente.sql` eingespielt, pgTAP `rls_export`, `rls_mangel_sofort`, `rls_lebenszyklus`, `rls_dokumente` grün; Storage-Bucket `dokumente` privat mit Policies; Hosting-Grenze für Uploads und Downloads geprüft (Nachweis- und Dokument-PDF mit 9 MB hochladen und öffnen; bei Vercel siehe Q-104); ein Export (Excel, Bericht, ZIP) mit Pilotdaten von der Sifa gegengelesen (Frist mit Quelle und Stufe, Herkunft, offene Mängel, keine MA-Namen); eine Sofortmeldung im Modus `vorschau` von der Sifa gegengelesen; Betriebsrat über die Sofortmeldung (ohne Namen, §6a) informiert (G-4); Aufbewahrungs-Nachfrist mit dem DSB des Pilotkunden festgelegt (Q-100).
 
 ## 5. Datenmodell
 
@@ -881,11 +1108,18 @@ Entitäten (I1 fett; übrige ab I2+):
 | pruefer_qualifikation (später) | mitgliedschaft_id, typ, nachweis, gueltig_bis | I2 vereinfacht: `mitgliedschaft.pruefer_typen` (Q-22) |
 | geraet_import (I4a) | quelle (`datei`; I4b `ki_tabelle`, `ki_dokument`), dateiname, datei_typ, datei_groesse, datei_sha256, zeilen_gesamt, angelegt, erstellt_von/_name/_am; I4b: ki_modell? | n:1 organisation; 1:n geraet (`geraet.import_id`); nur INSERT (über RPC `geraete_importieren`); **keine Datei, kein Inhalt** (F-50, F-64) |
 | geraet (Ergänzung I4a) | import_id? | n:1 geraet_import; gesetzt nur beim Import |
+| geraet (Ergänzung I4e) | ausgemustert_am?, ausgemustert_grund? | Check: `betriebsstatus = 'ausgemustert'` ⇔ `ausgemustert_am is not null` ⇔ `ausgemustert_grund is not null`; gesetzt nur über RPC `geraet_ausmustern`, geleert nur über `geraet_reaktivieren` (F-79, F-81) |
+| aufbewahrung_einstellung (I4e) | organisation_id (PK), nachweis_aufbewahrung_jahre? (null = unbegrenzt, 1–30), geaendert_von/_name/_am | 1:1 organisation; fehlt → unbegrenzt; INSERT/UPDATE nur ADM; kein DELETE; Trigger schreibt `aufbewahrung_eingestellt` (F-82) |
+| geraet_dokument (I4e) | geraet_id, art (`betriebsanleitung`), titel, dateiname, groesse, sha256, pfad, hochgeladen_von/_name/_am | n:1 geraet; nur INSERT, kein UPDATE/DELETE; ≤ 10 je Gerät (Trigger); Datei im privaten Bucket `dokumente` (F-84) |
+| mail_versand (Änderung I4d) | lauf_id? (null nur bei art `mangel_sofort`), art + `mangel_sofort` | Unique `(organisation, empfaenger, lauf_datum)` nur noch für Lauf-Arten (partieller Index `where art <> 'mangel_sofort'`); Statusregeln F-41 unverändert (F-77) |
+| erinnerung_posten (Änderung I4d) | art + `mangel_sofort`, stufe `gefaehrlich`, schluessel `mangel:{mangelId}:{empfaengerId}` | Reservierung nur über `mangel_sofort_reservieren` (Sperre je Schlüssel, F-77) |
 | geraet_pruefart (Ergänzung I4a/I4b) | letzte_pruefung_herkunft zusätzlich `import` (I4a), `ki_vorschlag` (I4b) | Check `letzte_pruefung is null ⇔ herkunft = 'unbekannt'` bleibt |
 | ki_einstellung (I4b) | organisation_id (PK), aktiv, zustimmung_version?, modell?, geaendert_von/_name/_am | 1:1 organisation; fehlt → aus; INSERT/UPDATE nur ADM; kein DELETE |
 | ki_aufruf (I4b) | organisation_id, zeitpunkt, datum (Europe/Berlin), quelle (`tabelle` \| `pdf` \| `bild`), modell, status (`reserviert` \| `ok` \| `fehler` \| `abgelehnt`), token_ein?, token_aus? | n:1 organisation; **ohne Benutzer** (R-45); nur über RPCs `ki_aufruf_reservieren`/`ki_aufruf_abschliessen`; Tageslimit F-63 |
 
-Ereignisse I1: `geraet_angelegt`, `frist_freigegeben` (alte und neue Frist in `daten`), `nachweis_erfasst`. I2: siehe F-19. I3M: siehe F-28 (Übernahmen bewusst ohne Ereignis). I3: `erinnerung_einstellung_gespeichert` (F-42; Versand bewusst ohne Ereignis). I4a: `geraete_importiert`, `geraet_angelegt` + `importId` (F-56). I4b: `ki_import_eingestellt`, `geraete_importiert` mit KI-Quelle (F-65; KI-Aufrufe ohne Ereignis). Später: `export_erstellt` (I4).
+Ereignisse I1: `geraet_angelegt`, `frist_freigegeben` (alte und neue Frist in `daten`), `nachweis_erfasst`. I2: siehe F-19. I3M: siehe F-28 (Übernahmen bewusst ohne Ereignis). I3: `erinnerung_einstellung_gespeichert` (F-42; Versand bewusst ohne Ereignis). I4a: `geraete_importiert`, `geraet_angelegt` + `importId` (F-56). I4b: `ki_import_eingestellt`, `geraete_importiert` mit KI-Quelle (F-65; KI-Aufrufe ohne Ereignis). I4c–I4e: `export_erstellt`, `stammdaten_geaendert`, `aufbewahrung_eingestellt`, `dokument_hochgeladen`, `betriebsstatus_geaendert` erweitert (F-85; Sofortmeldungen ohne Ereignis).
+
+RPCs I4 (Details Backlog BE-46, BE-50, BE-56, BE-58): `export_protokollieren(p_org uuid, p_daten jsonb)` – `security definer`, nur ADM/SIF oder VER mit `bereichIds` ⊆ eigene Bereiche (leer bei VER = eigene), schreibt nur `export_erstellt`; `mangel_sofort_reservieren(p_versand jsonb, p_posten jsonb) returns text` (`ok` | `bereits` | `limit`) – nur `service_role`, `pg_advisory_xact_lock` je Schlüssel und je Organisation/Stunde; `geraet_ausmustern(p_geraet uuid, p_grund text)`, `geraet_reaktivieren(p_geraet uuid, p_grund text)` (nur ADM), `geraet_stammdaten_speichern(p_geraet uuid, p_daten jsonb, p_folgen_bestaetigt boolean)` – `security invoker`, eine Transaktion inkl. Zuordnung/Übernahme; Trigger `app.ausgemustert_sperre` auf den betroffenen Tabellen (F-80).
 
 RPCs I4a (Details Backlog BE-34): `geraete_importieren(p_import jsonb, p_geraete jsonb) returns uuid` – `security invoker` (RLS auf `geraet`/`geraet_pruefart` greift je Zeile), eine Transaktion, alles oder nichts; `import_dubletten(p_org uuid, p_inventarnummern text[], p_seriennummern text[]) returns jsonb` – `security definer`, nur ADM/VER der Organisation, je Array ≤ 500, liefert nur vorhandene Werte und die Geräte-ID nur im Geltungsbereich (`app.sieht_geraet`). RPCs I4b (BE-40): `ki_aufruf_reservieren(p_org uuid, p_quelle text, p_modell text) returns uuid` (null bei erreichtem Limit, atomar), `ki_aufruf_abschliessen(p_id uuid, p_status text, p_token_ein int, p_token_aus int)`, `ki_bekannte_namen(p_org uuid) returns text[]` (security definer, nur ADM/VER; Anzeigenamen aller Mitgliedschaften und Prüfernamen aus Nachweisen – nur für die Namensentfernung, F-61).
 
@@ -901,11 +1135,11 @@ RPCs I3M mit `security definer` (bewusste Ausnahme, weil MA und anonyme Aufrufer
 - Hilfsfunktion `app.geraet_status_json(p_geraet)` (nicht ausführbar für `anon`/`public`) erzeugt das gemeinsame Status-JSON; gespiegelt in `StatusRohdaten` (Backlog §7.7).
 - Job `app.uebernahmen_pseudonymisieren()` täglich per `pg_cron` (F-27).
 
-Speicherung PDF: Supabase Storage, privater Bucket `nachweise`, Pfad `{organisation_id}/{geraet_id}/{geraet_pruefart_id}/{nachweis_id}.pdf` (Prüfart im Pfad, damit Storage-Rechte pro Prüfart greifen).
+Speicherung PDF: Supabase Storage, privater Bucket `nachweise`, Pfad `{organisation_id}/{geraet_id}/{geraet_pruefart_id}/{nachweis_id}.pdf` (Prüfart im Pfad, damit Storage-Rechte pro Prüfart greifen). I4e: privater Bucket `dokumente`, Pfad `{organisation_id}/{geraet_id}/{dokument_id}.pdf`; Lesen nach `geraet.lesen` im Geltungsbereich (PRF über zugewiesene Prüfart am Gerät), Schreiben ADM/VER (Bereich), kein Löschen. Exporte werden nicht gespeichert (P-13).
 
 ## 6. Rechte-Matrix
 
-Rollenebene = `can(rolle, aktion)`. Geltungsbereich zusätzlich: ADM/SIF ganze Organisation · VER eigene Bereiche · PRF nur Prüfarten mit `zugewiesener_pruefer_id` = eigene Benutzer-ID · MA: keine Geräteakte; „Meine Geräte“ (zugeordnet oder offene eigene Übernahme) und Kurzansicht aller Geräte der Organisation mit den Feldern der öffentlichen Ansicht (I3M). `imGeltungsbereich` bleibt für MA `false`. Nur aktive Mitgliedschaften zählen (I2). Stand I4b (geplant); I3K ändert keine Rechte (nur Darstellung, F-44). Code: `src/domain/rechte.ts`, Vertrag `docs/backlog.md` §5.3, §7.3, §9.3, §13.3 und §15.3.
+Rollenebene = `can(rolle, aktion)`. Geltungsbereich zusätzlich: ADM/SIF ganze Organisation · VER eigene Bereiche · PRF nur Prüfarten mit `zugewiesener_pruefer_id` = eigene Benutzer-ID · MA: keine Geräteakte; „Meine Geräte“ (zugeordnet oder offene eigene Übernahme) und Kurzansicht aller Geräte der Organisation mit den Feldern der öffentlichen Ansicht (I3M). `imGeltungsbereich` bleibt für MA `false`. Nur aktive Mitgliedschaften zählen (I2). Stand I4c–I4e (geplant); I3K ändert keine Rechte (nur Darstellung, F-44). Code: `src/domain/rechte.ts`, Vertrag `docs/backlog.md` §5.3, §7.3, §9.3, §13.3, §15.3 und §17.3. Ausgemusterte Geräte: alle schreibenden Aktionen außer `mangel.bearbeiten` und `geraet.reaktivieren` abgelehnt (F-80).
 
 | Aktion | ADM | SIF | VER | PRF | MA |
 |---|---|---|---|---|---|
@@ -927,7 +1161,12 @@ Rollenebene = `can(rolle, aktion)`. Geltungsbereich zusätzlich: ADM/SIF ganze O
 | bereich.verwalten (I2) | ✓ | – | – | – | – |
 | mitglied.verwalten (I2, inkl. Prüfer einladen) | ✓ | – | – | – | – |
 | organisation.wechseln (implizit) | eigene Mitgliedschaften | ← | ← | ← | ← |
-| export (I4) | ✓ | ✓ | ✓ Bereich | – | – |
+| export.erstellen (I4c: Excel, Bericht, ZIP-Manifest; Nachweis-PDFs im ZIP zusätzlich nach `nachweis.lesen`) | ✓ | ✓ | ✓ nur eigene Bereiche | – | – |
+| geraet.bearbeiten – I4e: ausmustern, Stammdaten/Kategorie, Betriebsanleitung hochladen | ✓ | – | ✓ Bereich | – | – |
+| geraet.reaktivieren (I4e: Ausmusterung zurücknehmen → außer Betrieb) | ✓ | – | – | – | – |
+| aufbewahrung.einstellen (I4e: Nachfrist, F-82) | ✓ | – | – | – | – |
+| Betriebsanleitung lesen (I4e, Teil von geraet.lesen) | ✓ | ✓ | ✓ Bereich | ✓ Gerät mit zugewiesener Prüfart | – |
+| Empfang `mangel_sofort` (I4d, Pflicht, F-75) | Ersatz, wenn Bereich ohne VER und ohne SIF | Kopie (wenn `sifaInKopie`), zuständig bei Bereich ohne VER | ✓ Bereich, zuständig | – | – |
 | meine_geraete.lesen (I3M) | – | – | – | – | ✓ eigene (zugeordnet, offene eigene Übernahme) |
 | geraet.suchen (I3M, Kurzansicht) | – | – | – | – | ✓ ganze Organisation, nur Felder der öffentlichen Ansicht + Anzahl offener Mängel |
 | geraet.uebernehmen (I3M, inkl. zurückgeben) | – | – | – | – | ✓ nur `wechselnd`, `in_betrieb`, nicht „nicht verwenden“; zurückgeben nur eigene |
@@ -981,6 +1220,13 @@ RLS I4b (Kurzfassung, Details Backlog BE-40):
 - `ki_bekannte_namen`: security definer, nur ADM/VER; Ergebnis verlässt den Server nie (nur Namensentfernung).
 - Alle neuen Funktionen `revoke execute … from public, anon`.
 
+RLS I4 (Kurzfassung, Details Backlog BE-46, BE-50, BE-56, BE-58):
+- Export: keine neue Tabelle; Lesen über bestehende Policies (VER sieht nur eigene Bereiche). `export_protokollieren` prüft Rolle und Bereiche selbst.
+- Sofortmeldung: `mail_versand`/`erinnerung_posten` unverändert ohne Policies für `authenticated`; `mangel_sofort_reservieren` nur `service_role`; `mail_protokoll` liefert die neue Art und `in_summe`.
+- `aufbewahrung_einstellung`: SELECT alle aktiven Mitglieder der Organisation außer MA; INSERT/UPDATE nur ADM; kein DELETE.
+- `geraet_dokument`: SELECT nach `app.sieht_geraet(geraet_id)`; INSERT ADM/VER (Bereich) mit `hochgeladen_von = auth.uid()`, Gerät nicht ausgemustert; kein UPDATE/DELETE (Trigger auch für `service_role`). Storage `dokumente`: SELECT/INSERT spiegeln die Tabelle über den Pfad, kein UPDATE/DELETE.
+- `geraet`: UPDATE von `betriebsstatus` auf/von `ausgemustert` und von `ausgemustert_*` nur über die RPCs (Trigger prüft `readyloop.kontext`); Sperr-Trigger nach F-80 auf `geraet`, `geraet_pruefart`, `nachweis`, `anlass`, `mangel` (INSERT), `uebernahme` (INSERT), `geraet_token`, `geraet_dokument`.
+
 ## 6a. Datenkatalog Mitarbeiter (Baustein Betriebsrats-Paket R-44, G-4)
 
 | Datum | Zweck | Wer sieht es | Speicherdauer |
@@ -996,8 +1242,10 @@ RLS I4b (Kurzfassung, Details Backlog BE-40):
 | Abmeldung von Hinweis-Mails (Art, Status, Zeitpunkt) | Wunsch der Person umsetzen | nur die Person selbst | bis Widerruf; Austritt beendet den Empfang ohnehin |
 | E-Mail-Adresse und Mailinhalt beim Versanddienst (Resend) | Zustellung | Versanddienst als Unterauftragsverarbeiter (AVV, G-2/G-6); nicht in der Readyloop-Datenbank | nach AVV des Versanddienstes; in G-6 festhalten |
 | Import-Protokoll (I4a/I4b: wer hat wann welche Datei importiert) | Nachvollziehbarkeit der Ersterfassung (R-24) | ADM; VER nur eigene Importe | unbefristet wie Ereignisse |
+| Sofortmeldung gefährlicher Mangel (I4d: Empfänger VER/SIF/ADM, Gerät, Zeitpunkt; **Rolle** des Meldenden nur im Mailtext, nicht gespeichert) | Gefahr sofort beim Verantwortlichen (§ 16 ArbSchG) | Versandprotokoll ADM/SIF; der Name des Meldenden steht nicht in der Mail und nicht im Protokoll, nur wie bisher am Mangel (Q-37) | Versandprotokoll unbefristet (Empfänger sind keine MA) |
+| Export-Protokoll (I4c: wer hat wann welchen Export erstellt) | Nachvollziehbarkeit des Datenabflusses (R-24) | in `ereignis` gespeichert; Anzeige später (Q-91) | unbefristet wie Ereignisse. Exporte selbst enthalten keine MA-Daten (F-68) |
 
-Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Aktion, Zahl der Meldungen oder Übernahmen je Person; in I3 zusätzlich keine Öffnungs- oder Klickverfolgung von Mails. I3K ändert am Datenkatalog nichts. I4b: An die KI gehen keine Mitarbeiterdaten (Namensentfernung F-61); KI-Aufrufe werden ohne Person gezählt (F-63).
+Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Aktion, Zahl der Meldungen oder Übernahmen je Person; in I3 zusätzlich keine Öffnungs- oder Klickverfolgung von Mails. I3K ändert am Datenkatalog nichts. I4b: An die KI gehen keine Mitarbeiterdaten (Namensentfernung F-61); KI-Aufrufe werden ohne Person gezählt (F-63). I4c–I4e: Exporte ohne Melder, Halter, Zuordnung und Übernahmen; Sofortmails ohne Namen und ohne Mängelbeschreibung; Ausmustern und Kategoriewechsel lösen Zuordnung und Übernahme ohne Personenbezug im Ereignis.
 
 ## 7. Offene Fragen (mit Default)
 
@@ -1014,7 +1262,7 @@ Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Akti
 | Q-9 | Demo-Modus in Produktion verhindern? | Entschieden (F-8): Demo nur ohne Supabase-Variablen und in Produktion zusätzlich nur mit `READYLOOP_DEMO=1`; teilweise Konfiguration = „unkonfiguriert“ |
 | Q-10 | Webfonts (Space Grotesk, IBM Plex) beim Build ohne Netz? | CSS-Font-Stack ohne Laden bleibt. `next/font/local` entfällt in I2, weil keine Fontdateien im Repo liegen; erst wieder, wenn Dateien (mit Lizenz) eingecheckt werden |
 | Q-11 | Intervalle in Tagen/Wochen (Kontrollen)? | I1 nur Monate; Kontrollen (R-14) bekommen eigenes Modell |
-| Q-12 | Nachfrist nach Ausmusterung (R-02) | Standard: unbegrenzt aufbewahren; Kunde stellt ab I4 ein. Jurist klären |
+| Q-12 | Nachfrist nach Ausmusterung (R-02) | Standard: unbegrenzt aufbewahren; Kunde stellt ab I4 ein. Jurist klären. **I4e:** Einstellung umgesetzt nach F-82, ohne Löschfunktion (Q-100) |
 | Q-13 | Elektro-Verlängerung bei Fehlerquote < 2 % (bis 12/24 Monate) | Nur per GBU-Frist mit Begründung; keine Automatik |
 | Q-14 | Schreibt eine bestandene Anlassprüfung die letzte Prüfung fort (Frist startet neu)? | Ja, wie jeder bestandene Nachweis (F-7); der Prüfumfang im Nachweis dokumentiert, was geprüft wurde. Mit Sicherheitsingenieur klären, ob Anlassprüfungen mit reduziertem Umfang die wiederkehrende Prüfung ersetzen dürfen |
 | Q-15 | Wer darf Mängel bearbeiten (Kenntnis, Behebung)? | ADM, SIF, VER (Bereich). Prüfer nur erfassen |
@@ -1022,7 +1270,7 @@ Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Akti
 | Q-17 | Macht ein offener gefährlicher Mangel das ganze Gerät „vor Nutzung prüfen“? | Ja (F-9), auch wenn der Mangel an einer Prüfart hängt; Technische Sperre bleibt MVP-Ausschluss |
 | Q-18 | Dürfen VER Prüfer einladen? | Nein, nur ADM (`mitglied.verwalten`); VER weisen vorhandene Prüfer zu |
 | Q-19 | DELETE auf `bereich_verantwortung` trotz „keine DELETE-Policy“? | Ja, einzige Ausnahme, nur ADM, protokolliert über `mitglied_gespeichert`. Alternative (Historisierung mit gültig_bis) erst bei Bedarf |
-| Q-20 | Ausmustern in I2? | Nein; `ausgemustert` kommt mit der Aufbewahrungs-Nachfrist in I4 |
+| Q-20 | Ausmustern in I2? | Nein; `ausgemustert` kommt mit der Aufbewahrungs-Nachfrist in I4. **I4e:** F-79–F-81 |
 | Q-21 | GBU-Dokument je Prüfart oder je Gerätegruppe (US-22 alt)? Upload? | Je Prüfart, nur Titel + https-Link, kein Upload. Upload ggf. mit Betriebsanleitung in I4 |
 | Q-22 | Prüferqualifikation mit Gültigkeit und Nachweisdokument? | I2 nur Typen an der Prüfer-Mitgliedschaft, Warnung ohne Block. Gültigkeit/Dokument nach Pilotfeedback |
 | Q-23 | Einladung eines Benutzers, der schon ein Konto hat (Prüfer mehrerer Betriebe) | Mitgliedschaft anlegen, keine Mail; UI-Hinweis. Benachrichtigungs-Mail nicht in I3 (Q-56); kann später über den I3-`MailAdapter` laufen |
@@ -1047,12 +1295,12 @@ Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Akti
 | Q-42 | Zuordnung an andere Rollen als MA? | Nein; nur MA haben „Meine Geräte“ |
 | Q-43 | Mehrere Personen je personenbezogenem Gerät (Pool-PSA)? | Nein, höchstens eine. Pool-Geräte werden als `wechselnd` angelegt und übernommen |
 | Q-44 | Benachrichtigung des vorherigen Halters bei Übergabe? | Keine (Push ausgeschlossen, E-Mail dafür nicht nötig). Er sieht das Gerät nicht mehr in „Meine Geräte“ |
-| Q-45 | Kategorie eines Geräts nachträglich ändern (z. B. personenbezogen → wechselnd)? | Nicht in I3M; kommt mit der Stammdatenbearbeitung (I4). Bis dahin neu anlegen |
-| Q-46 | Ende von Zuordnung und Übernahme beim Ausmustern (I4)? | Ausmustern löst Zuordnung und beendet Übernahme (`beendet_verwaltung`); Regel wird in I4 umgesetzt |
+| Q-45 | Kategorie eines Geräts nachträglich ändern (z. B. personenbezogen → wechselnd)? | Nicht in I3M; kommt mit der Stammdatenbearbeitung (I4). Bis dahin neu anlegen. **I4e:** F-83 (Folgen: Zuordnung lösen bzw. Übernahme beenden, mit Bestätigung) |
+| Q-46 | Ende von Zuordnung und Übernahme beim Ausmustern (I4)? | Ausmustern löst Zuordnung und beendet Übernahme (`beendet_verwaltung`); **I4e:** F-79 |
 | Q-47 | „Eine Mail je Empfänger und Tag“ – je Betrieb oder über alle Betriebe einer Person (externe Sifa, Prüfer)? | Je Betrieb. Mandantentrennung (RLS, Betrieb im Betreff, Links in die richtige Organisation); externe Personen ordnen Mails so ihrem Kunden zu. Im Pilot nachfragen, ob Prüfdienstleister eine betriebsübergreifende Übersicht wollen (dann I6 mit Aufträgen) |
 | Q-48 | Nach `e_admin` weitere Erinnerungen (z. B. wöchentlich), solange überfällig? | Nein. Die Geräteliste zeigt „Überfällig – nicht verwenden“ dauerhaft; Prüfer-Wochenübersicht läuft weiter. Wiederholungsmails erzeugen Gewöhnung. Im Pilot mit Sifa prüfen, ggf. Option „alle n Tage wiederholen“ je Bereich |
 | Q-49 | Geschäftsführung ohne Readyloop-Konto als Eskalationsempfänger (freie E-Mail-Adresse)? | Nein. Geschäftsführung wird als ADM eingeladen und in der ADM-Auswahl gewählt. Grund: keine Adressen ohne Konto und Abmeldeweg, keine Fehlleitung, Links funktionieren nur mit Konto |
-| Q-50 | Mail an den VER bei neu gemeldetem gefährlichem Mangel, neuem Anlass oder Status „Prüfdatum unbekannt“? | Nicht in I3 (Umfang Max 23.11.). Empfehlung: als nächstes kleines Paket einen Abschnitt „Neu: nicht verwenden“ in der Tagesmail des VER (gefährliche Mängel, Anlässe), weil der Lauf diese Zustände für F-35 ohnehin berechnet. Entscheidung Max |
+| Q-50 | Mail an den VER bei neu gemeldetem gefährlichem Mangel, neuem Anlass oder Status „Prüfdatum unbekannt“? | Nicht in I3 (Umfang Max 23.11.). Empfehlung: als nächstes kleines Paket einen Abschnitt „Neu: nicht verwenden“ in der Tagesmail des VER (gefährliche Mängel, Anlässe), weil der Lauf diese Zustände für F-35 ohnehin berechnet. Entscheidung Max. **Teilweise entschieden (Max 01.12.2026):** gefährlicher Mangel → Sofortmail (I4d, F-74–F-78). Für neue Anlässe und „Prüfdatum unbekannt“ bleibt der Vorschlag offen (Q-95) |
 | Q-51 | Laufzeit und Feiertage | Mo–Fr 05:00 UTC (06:00 MEZ / 07:00 MESZ), keine Feiertagslogik; was an Feiertagen fällig wird, kommt am Feiertag selbst. Bundeslandkalender erst bei Bedarf |
 | Q-52 | Wochentag der Prüfer-Übersicht einstellbar? | Nein, Montag (Nachholung im Laufe der Woche). Einstellbar erst nach Pilotfeedback |
 | Q-53 | Aufbewahrung des Versandprotokolls (`frist_digest`, `pruefer_woche`) | Unbefristet wie Ereignisse: Nachweis, dass die Fristenüberwachung organisiert war (Organisationspflicht). MA-Hinweise nach 90 Tagen ohne Empfänger (F-41). Datenschutzbeauftragter des Pilotkunden bestätigt |
@@ -1087,3 +1335,25 @@ Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Akti
 | Q-82 | I4b: Herstellerfrist aus Typenschild/Betriebsanleitung per KI? | Nein in I4b (KI liefert keine Fristen, auch keine Herstellerfrist). Herstellerfrist von Hand oder per Excel-Spalte nach F-55 |
 | Q-83 | I4b: Modell | `KI_MODELL`, Default `claude-sonnet-5-5`; Wechsel ohne Code-Änderung |
 | Q-84 | I4b: Wer darf KI nutzen? | ADM und VER (wie Import), einschalten nur ADM. KI-Zeilen standardmäßig abgewählt |
+| Q-85 | I4c: `write-excel-file` von devDependency zur Laufzeit-Abhängigkeit machen? | **Ja**, exakt gepinnt (gleicher Autor wie `read-excel-file`, MIT, liegt schon im Lockfile, Rundlauf-Test mit `read-excel-file` möglich). Bedingung in BE-42: `npm audit --omit=dev` ohne hohe/kritische Befunde und keine native Abhängigkeit; sonst Fallback eigener Minimal-Writer (SpreadsheetML + `fflate`, schon Abhängigkeit). Freigabe Max vor BE-42 |
+| Q-86 | I4c: PDF serverseitig erzeugen oder druckoptimierte Seite? | **Druckseite** `/export/bericht` + „Als PDF speichern“: keine neue Abhängigkeit, gleiches Muster wie Etiketten (F-25), Prüfplakette als SVG, Seitenumbruch und Schrift aus dem Designsystem, barrierearm; serverseitige PDF-Bibliotheken bräuchten eigene Schriften mit Umlauten und Tabellenlayout. Nachteil: kein PDF im ZIP. Serverseitig (`pdf-lib`, MIT, ohne native Teile) erst, wenn der Pilot ein PDF im ZIP verlangt |
+| Q-87 | I4c: ZIP im Browser oder auf dem Server? | **Browser** (`fflate`): Vercel begrenzt Antworten auf 4,5 MB und die Laufzeit auf 60 s; ein Server-ZIP müsste zwischengespeichert werden (personenbezogene Kopie). Nachteil: braucht JavaScript und einen aktuellen Browser; Excel und Bericht gehen ohne |
+| Q-88 | I4c: Wie genau wird ein vergangener Stichtag rekonstruiert? | Fristen, Prüfdaten, Anlässe, Mängel, Bereich und Betriebsstatus nach F-67; Stammdaten in aktueller Fassung; Bereichsfilter nach aktuellem Bereich; bis 10 Jahre zurück; Grenzen im Export benannt. Sifa des Pilotkunden prüft an einem echten Fall |
+| Q-89 | I4c: Welche Nachweise kommen ins ZIP? | Default „letzte“ (neuester je Prüfart bis Stichtag + Nachweis der letzten bestandenen Prüfung); wählbar „Zeitraum ab …“. Höchstens 500 PDFs / 300 MB |
+| Q-90 | I4c: Personendaten im Export? | Prüfername (Pflichtinhalt), Freigebender (R-04) und verantwortliche Person eines Mangels ja; Melder, Halter, Zuordnung, Übernahmen, MA-Namen nie (R-45, F-27). Betriebsrat informieren (G-4) |
+| Q-91 | I4c: Exporte in der App auflisten? | Nein in I4c; Ereignis `export_erstellt` wird gespeichert. Liste „Exporte“ für ADM nach Pilotfeedback |
+| Q-92 | I4d: Name des Meldenden in der Sofortmail? | **Nein.** F-38 verbietet Personennamen in Mails; der Name steht wie bisher (Q-37) nur in der App am Mangel. Die Mail nennt die **Rolle**. Grund: Mails verlassen das System (Versanddienst, Postfächer, Weiterleitungen); Meldungen sollen ohne Scheu möglich sein (Betriebsrat, G-4). Max kann das ändern, dann nur nach G-4 |
+| Q-93 | I4d: Mängelbeschreibung in der Sofortmail? | **Nein**, Link zum Mangel. Freitext kann Namen oder Gesundheitsangaben enthalten. Alternative: Beschreibung gekürzt auf 200 Zeichen mit Hinweis im Meldeformular „Keine Namen eintragen“ |
+| Q-94 | I4d: Bekommt die meldende Person selbst eine Mail (z. B. VER meldet in eigenem Bereich)? | Nein; bleibt kein anderer Empfänger, keine Mail |
+| Q-95 | I4d: Sofortmail auch bei erheblichen Mängeln, neuen Anlässen, „Prüfdatum unbekannt“? | Nein (Umfang Max: nur gefährlich). Vorschlag aus Q-50 (Abschnitt „Neu: nicht verwenden“ in der Tagesmail) bleibt offen |
+| Q-96 | I4d: Was passiert, wenn der Sofortversand scheitert? | Bis 2 Versuche direkt nach der Meldung, dann Nachholung im nächsten Erinnerungslauf (Werktag), solange der Mangel offen und ≤ 7 Tage alt ist. Fehler sichtbar im Versandprotokoll unter „Probleme“ |
+| Q-97 | I4d: Schutz vor Mailflut (viele Meldungen kurz hintereinander)? | 30 Sofort-Versände je Organisation und Stunde; darüber Nachholung im nächsten Lauf. Keine Zählung je Person (R-45) |
+| Q-98 | I4e: Ist Ausmustern endgültig? | Rücknahme nur durch ADM mit Begründung, Ergebnis immer „außer Betrieb“ (Gerät muss vor Nutzung regulär zurückgesetzt bzw. geprüft werden). Zuordnung/Übernahme werden nicht wiederhergestellt |
+| Q-99 | I4e: Offene Mängel und Anlässe beim Ausmustern | Bleiben stehen; Mängel bleiben bearbeitbar, damit sie dokumentiert abgeschlossen werden können. Kein automatisches Schließen (wäre eine Aussage über die Behebung) |
+| Q-100 | I4e: Aufbewahrungs-Nachfrist: Wert und Löschung | Default unbegrenzt; 1–30 Jahre wählbar; **keine Löschung in I4**. Löschfunktion erst nach Juristen-Klärung (Q-12), dann eigenes Paket mit Vier-Augen-Prinzip |
+| Q-101 | I4e: Gerätegruppe und Prüfarten nachträglich ändern? | Nicht in I4 (Fristen, Nachweise, Zuweisungen hängen an der Prüfart). Prüfart hinzufügen als Kandidat nach Pilotfeedback |
+| Q-102 | I4e: Betriebsanleitung löschen oder ersetzen? | Nein in I4; neue Fassung als neues Dokument. Kennzeichen „ersetzt“ oder Archiv nach Pilotfeedback. Weitere Arten (Konformitätserklärung, Prüfbuch) später |
+| Q-103 | I4e: Betriebsanleitung für MA oder auf der QR-Seite? | Nein (Urheberrecht des Herstellers bei öffentlicher Seite, F-44 „mehr nicht“). Betriebsanweisungen (§ 12 BetrSichV) sind ein anderes Thema |
+| Q-104 | I4e: Hosting-Grenze für Uploads/Downloads (Vercel 4,5 MB je Anfrage und Antwort) – betrifft schon heute Nachweis-PDFs bis 10 MB | Befund aus dieser Runde. Default: in G-5b mit einer 9-MB-Datei prüfen. Läuft Readyloop auf Vercel, vor dem Pilot ein eigenes Paket: Upload per signierter Upload-URL direkt in Supabase Storage und Download per Weiterleitung auf eine signierte URL (60 s) für Nachweise und Dokumente. Demo-Modus unverändert |
+| Q-105 | I4c/I4e: Betriebsanleitungen im Export-ZIP? | Nein (Umfang, Urheberrecht); nur Nachweise. Option nach Pilotfeedback |
+| Q-106 | FE-15a: Druckvariante der Plakette auch im Prüfbericht? | Ja (Bericht soll schwarz-weiß druckbar sein); am Bildschirm zeigen Listen weiter die farbige Plakette |
