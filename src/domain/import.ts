@@ -244,6 +244,22 @@ export function datumAusZelle(wert: string, heute: IsoDate): { datum: IsoDate | 
   return { datum: kandidat, meldung: warnung };
 }
 
+/** Datumsangaben in einem Fließtext (dd.mm.yyyy, dd.mm.yy, yyyy-mm-dd) – für KI-Zitate (F-62). */
+export const DATUM_IM_TEXT = /\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.\d{2,4}/g;
+
+/** Q-74 für KI-Vorschläge: Ergibt sich `datum` im Zitat nur aus einer zweistelligen Jahreszahl, dieselbe Warnung wie
+ *  beim Datei-Import (datumAusZelle). Steht das Datum auch vierstellig im Zitat, keine Warnung. */
+export function zweistelligesJahrImZitat(zitat: string, datum: IsoDate, heute: IsoDate): ImportMeldung | null {
+  let warnung: ImportMeldung | null = null;
+  for (const t of zitat.match(DATUM_IM_TEXT) ?? []) {
+    const r = datumAusZelle(t, heute);
+    if (r.datum !== datum) continue;
+    if (r.meldung === null) return null;
+    warnung ??= r.meldung;
+  }
+  return warnung;
+}
+
 // ---------------------------------------------------------------- Werte abgleichen (F-52)
 
 export function kategorieAus(wert: string): GeraeteKategorie | null {
@@ -497,6 +513,11 @@ function pruefeZeile(zeile: ImportZeile, zk: ZeilenKontext): ImportZeilenErgebni
   const datumRoh = wert('letztePruefung');
   const { datum, meldung: datumMeldung } = datumAusZelle(datumRoh, kontext.heute);
   if (datumMeldung) meldungen.push(datumMeldung);
+  else if (ki?.datumZitat && datum !== null) {
+    // KI-Zelle ist ISO; die zweistellige Jahreszahl steht nur im Zitat (Q-74).
+    const zitatWarnung = zweistelligesJahrImZitat(ki.datumZitat, datum, kontext.heute);
+    if (zitatWarnung) meldungen.push(zitatWarnung);
+  }
 
   // Herstellerfrist (F-55) – nur ausdrücklich zugeordnet, bestätigt und mit Quelle
   let herstellerfristMonate: number | null = null;

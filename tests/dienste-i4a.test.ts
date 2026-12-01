@@ -61,7 +61,7 @@ describe('Beispieldatei (F-57, US-47, US-48)', () => {
     expect(d.status).toBe('ok');
     expect(d.tabelle).toMatchObject({ quelle: 'datei', dateiname: BEISPIEL_DATEINAME, dateiTyp: 'csv', kopfzeile: 1, blatt: null, ki: null });
     expect(d.tabelle!.zeilen).toHaveLength(14);
-    expect(d.tabelle!.signatur).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(d.tabelle!.signatur).toMatch(/^\d+\.[A-Za-z0-9_-]{43}$/);
     expect(d.zuordnung).toEqual({
       inventarnummer: 0, bezeichnung: 1, hersteller: 2, seriennummer: 3, bereich: 4, kategorie: 5, geraetegruppe: 6, letztePruefung: 7,
     });
@@ -321,6 +321,10 @@ describe('Demo-Repository I4a', () => {
       dateiGroesse: 10, dateiSha256: 'a'.repeat(64), zeilenGesamt: 2, angelegt: 2, erstelltVon: DEMO_BENUTZER_IDS.marco, kiModell: null,
     };
     await expect(repo.geraeteImportieren(imp, [anlage(2, 'N-1'), anlage(3, 'L-001')])).rejects.toThrow(/^Zeile 3: /);
+    expect(anzahlGeraete()).toBe(vorher);
+    // normalisiert wie normalisiereNummer (Bestand und Liste), wie RPC app.import_dubletten_pruefen
+    await expect(repo.geraeteImportieren(imp, [anlage(2, ' l 001 ')])).rejects.toThrow(/^Zeile 2: Inventarnummer/);
+    await expect(repo.geraeteImportieren(imp, [anlage(2, 'N-7'), anlage(3, 'n 7')])).rejects.toThrow(/^Zeile 3: /);
     expect(anzahlGeraete()).toBe(vorher);
     expect(demoStandVon(repo).importe).toHaveLength(0);
     const herkunft = anlage(2, 'N-2');

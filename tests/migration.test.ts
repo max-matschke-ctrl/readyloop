@@ -806,6 +806,24 @@ describe('Migration Inkrement I4a', () => {
     expect(rumpf.match(/jsonb_build_object\('wert', t\.wert, 'geraet_id', t\.geraet_id\)/g)).toHaveLength(2);
   });
 
+  it('Dubletten vor dem Insert (Review I4b): normalisiert wie normalisiereNummer, Liste und Betrieb, Zeilennummer, 23505', () => {
+    expect(kopf7('app.import_dubletten_pruefen')).toContain('security definer');
+    const pruefen = block7('app.import_dubletten_pruefen');
+    expect(pruefen).toContain("lower(regexp_replace(trim(t.e -> 'geraet' ->> 'inventarnummer'), '[\\s-]+', '', 'g'))");
+    expect(pruefen).toContain("lower(regexp_replace(trim(g.inventarnummer), '[\\s-]+', '', 'g')) = w.n");
+    expect(pruefen).toContain("'zeile %: inventarnummer % steht schon in zeile %'");
+    expect(pruefen).toContain("'zeile %: inventarnummer % ist bereits vergeben'");
+    expect(pruefen.match(/errcode = '23505'/g)).toHaveLength(2);
+    expect(pruefen).not.toContain('seriennummer');
+    for (const rpc of [block7('public.geraete_importieren'), block8('public.geraete_importieren')]) {
+      const i = rpc.indexOf('perform app.import_dubletten_pruefen(v_org, p_geraete);');
+      expect(i).toBeGreaterThan(0);
+      expect(i).toBeLessThan(rpc.indexOf('insert into public.geraet_import'));
+    }
+    expect(klein7).toContain('revoke execute on function app.import_dubletten_pruefen(uuid, jsonb) from public, anon;');
+    expect(klein7).toContain('grant execute on function app.import_dubletten_pruefen(uuid, jsonb) to authenticated;');
+  });
+
   it('Rechte: revoke von public, anon für beide RPCs und alle Trigger-Funktionen; grant nur an authenticated', () => {
     for (const f of [
       'public.geraete_importieren(jsonb, jsonb)',

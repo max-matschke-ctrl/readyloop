@@ -2,7 +2,7 @@
 // US-51–US-54, F-58–F-65: Einstellung, Spaltenvorschlag, PDF, Foto, Limit, Namensentfernung, Herkunft, keine Fristen.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   KI_MAX_AUFRUFE_TAG,
   KI_ZUSTIMMUNG_VERSION,
@@ -147,6 +147,29 @@ describe('KI-Spaltenvorschlag (F-60 1, F-61, US-52)', () => {
     const muell: KiAdapter = { name: 'fake', modell: 'x', analysiere: async () => ({ ok: true, roh: { frist: 12 }, tokenEin: 5, tokenAus: 1 }) };
     expect(await kiSpaltenVorschlagen(s, repo, muell, await beispiel(s), HEUTE)).toEqual({ status: 'fehler', meldung: KI_MELDUNG.nichtVerfuegbar });
     expect(aufrufe().map((a) => [a.status, a.tokenEin])).toEqual([['fehler', null], ['fehler', 5]]);
+  });
+
+  it('Abschluss wirft → fachliches Ergebnis bleibt, Log nur Fehlercode', async () => {
+    await einschalten();
+    const s = await sitzung('verantwortlicher');
+    const e = await beispiel(s);
+    const geheim = 'Erika Musterfrau Zeile 3';
+    repo.kiAufrufAbschliessen = async () => {
+      throw Object.assign(new Error(geheim), { code: '40001' });
+    };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const r = await kiSpaltenVorschlagen(s, repo, ki, e, HEUTE);
+      expect(r.status, r.meldung).toBe('ok');
+      expect(r.tabelle!.quelle).toBe('ki_tabelle');
+      expect(log).toHaveBeenCalledWith('kiAufrufAbschliessen', '40001');
+      expect(JSON.stringify(log.mock.calls)).not.toContain(geheim);
+
+      const fehler: KiAdapter = { name: 'fake', modell: 'x', analysiere: async () => ({ ok: false, fehler: 'rate_limit' }) };
+      expect(await kiSpaltenVorschlagen(s, repo, fehler, e, HEUTE)).toEqual({ status: 'fehler', meldung: KI_MELDUNG.nichtVerfuegbar });
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 

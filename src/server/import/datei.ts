@@ -13,7 +13,7 @@ import {
   type ImportTabelle,
   type ImportZeile,
 } from '@/domain/types';
-import { zipEntpacktGroesse } from './zip';
+import { entpackeZip, packeOhneKompression } from './zip';
 
 export interface HochgeladeneDatei {
   name: string;
@@ -146,14 +146,17 @@ async function leseXlsx(
   inhalt: Uint8Array,
   blattWahl: string | null,
 ): Promise<{ ok: true; roh: string[][]; blatt: string; blaetter: string[] } | { ok: false; fehler: string }> {
-  const entpackt = zipEntpacktGroesse(inhalt);
-  if (entpackt === null) return { ok: false, fehler: `Die Datei ist keine gültige .xlsx-Datei. ${FEHLER_FORMAT}` };
-  if (entpackt > IMPORT_MAX_ENTPACKT_BYTES) {
-    return { ok: false, fehler: 'Die Datei ist entpackt größer als 50 MB. Bitte aufteilen oder als .csv speichern.' };
+  // Selbst entpacken mit hartem Limit (ZIP-Bomben, Q-70); read-excel-file bekommt nur das neu gepackte Ergebnis.
+  const entpackt = entpackeZip(inhalt, { maxGesamt: IMPORT_MAX_ENTPACKT_BYTES, filter: (n) => n.endsWith('.xml') || n.endsWith('.xml.rels') });
+  if (!entpackt.ok) {
+    return entpackt.fehler === 'zu_gross'
+      ? { ok: false, fehler: 'Die Datei ist entpackt größer als 50 MB. Bitte aufteilen oder als .csv speichern.' }
+      : { ok: false, fehler: `Die Datei ist keine gültige .xlsx-Datei. ${FEHLER_FORMAT}` };
   }
   let blaetter: { sheet: string; data: unknown[][] }[];
   try {
-    blaetter = await readExcelFile(Buffer.from(inhalt.buffer, inhalt.byteOffset, inhalt.byteLength));
+    const harmlos = packeOhneKompression(entpackt.dateien);
+    blaetter = await readExcelFile(Buffer.from(harmlos.buffer, harmlos.byteOffset, harmlos.byteLength));
   } catch {
     return { ok: false, fehler: `Die Datei konnte nicht gelesen werden. ${FEHLER_FORMAT}` };
   }

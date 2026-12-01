@@ -1,11 +1,12 @@
 // BE-32 (I4a): Datei lesen und Signatur – Abnahme docs/backlog.md §12 BE-32 (F-50, Q-75).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import writeExcelFile from 'write-excel-file/node';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { spaltenVorschlag } from '@/domain/import';
-import type { ImportTabelle } from '@/domain/types';
+import { IMPORT_MAX_BYTES, IMPORT_MAX_ENTPACKT_BYTES, type ImportTabelle } from '@/domain/types';
 import {
   bereinigeDateiname,
   dateiTypErkennen,
@@ -14,8 +15,11 @@ import {
   type DateiLeseErgebnis,
   type HochgeladeneDatei,
 } from '@/server/import/datei';
-import { importSchluessel, signiereTabelle, tabelleGueltig } from '@/server/import/signatur';
-import { zipEntpacktGroesse } from '@/server/import/zip';
+import { IMPORT_SIGNATUR_GUELTIG_MS, importSchluessel, signiereTabelle, tabelleGueltig } from '@/server/import/signatur';
+import { entpackeZip, zipEntpacktGroesse } from '@/server/import/zip';
+
+const ORG = '10000000-0000-4000-8000-000000000001';
+const ANDERE_ORG = '10000000-0000-4000-8000-000000000002';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'import');
 const OHNE = { blatt: null, kopfzeile: null };
@@ -125,6 +129,132 @@ describe('zipEntpacktGroesse', () => {
   it('kein ZIP → null', () => {
     expect(zipEntpacktGroesse(new TextEncoder().encode('kein zip, nur text '.repeat(5)))).toBeNull();
     expect(zipEntpacktGroesse(new Uint8Array(0))).toBeNull();
+  });
+});
+
+/** Eintrag für {@link baueZip}: `lokal`/`cd` überschreiben die echten Angaben (für präparierte Archive). */
+interface ZipTestEintrag {
+  name: string;
+  daten: Uint8Array; // unkomprimiert (für CRC/Größe)
+  roh?: Uint8Array; // komprimierte Daten; sonst deflateRaw(daten)
+  bit3?: boolean; // lokaler Kopf mit Größe 0 + Datendeskriptor
+  cdUnkomprimiert?: number;
+  lokalUnkomprimiert?: number;
+}
+
+/** ZIP mit Deflate; lokale Köpfe/Zentralverzeichnis wahlweise präpariert. */
+function baueZip(eintraege: ZipTestEintrag[]): Uint8Array {
+  const lokal: Buffer[] = [];
+  const cd: Buffer[] = [];
+  let offset = 0;
+  for (const e of eintraege) {
+    const name = Buffer.from(e.name);
+    const roh = Buffer.from(e.roh ?? deflateRawSync(e.daten));
+    const crc = crc32(e.daten);
+    const kopf = Buffer.alloc(30 + name.length);
+    kopf.writeUInt32LE(0x04034b50, 0);
+    kopf.writeUInt16LE(20, 4);
+    kopf.writeUInt16LE(e.bit3 ? 0x0008 : 0, 6);
+    kopf.writeUInt16LE(8, 8);
+    if (!e.bit3) {
+      kopf.writeUInt32LE(crc, 14);
+      kopf.writeUInt32LE(roh.length, 18);
+      kopf.writeUInt32LE(e.lokalUnkomprimiert ?? e.daten.length, 22);
+    }
+    kopf.writeUInt16LE(name.length, 26);
+    name.copy(kopf, 30);
+    const deskriptor = Buffer.alloc(e.bit3 ? 16 : 0);
+    if (e.bit3) {
+      deskriptor.writeUInt32LE(0x08074b50, 0);
+      deskriptor.writeUInt32LE(crc, 4);
+      deskriptor.writeUInt32LE(roh.length, 8);
+      deskriptor.writeUInt32LE(e.cdUnkomprimiert ?? e.daten.length, 12); // lügt wie das Zentralverzeichnis
+    }
+    const z = Buffer.alloc(46 + name.length);
+    z.writeUInt32LE(0x02014b50, 0);
+    z.writeUInt16LE(20, 4);
+    z.writeUInt16LE(20, 6);
+    z.writeUInt16LE(e.bit3 ? 0x0008 : 0, 8);
+    z.writeUInt16LE(8, 10);
+    z.writeUInt32LE(crc, 16);
+    z.writeUInt32LE(roh.length, 20);
+    z.writeUInt32LE(e.cdUnkomprimiert ?? e.daten.length, 24);
+    z.writeUInt16LE(name.length, 28);
+    z.writeUInt32LE(offset, 42);
+    name.copy(z, 46);
+    lokal.push(kopf, roh, deskriptor);
+    cd.push(z);
+    offset += kopf.length + roh.length + deskriptor.length;
+  }
+  const cdBuf = Buffer.concat(cd);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(eintraege.length, 8);
+  eocd.writeUInt16LE(eintraege.length, 10);
+  eocd.writeUInt32LE(cdBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...lokal, cdBuf, eocd]));
+}
+
+describe('entpackeZip (ZIP-Bomben, Q-70)', () => {
+  const MB = 1024 * 1024;
+  const alleXml = (n: string) => n.endsWith('.xml') || n.endsWith('.xml.rels');
+  function echteEintraege(): ZipTestEintrag[] {
+    const r = entpackeZip(inventarXlsx.inhalt, { maxGesamt: IMPORT_MAX_ENTPACKT_BYTES });
+    if (!r.ok) throw new Error(r.fehler);
+    return Object.entries(r.dateien).map(([name, daten]) => ({ name, daten }));
+  }
+  /** 120 MB Nullen als Deflate (≈ 1:1000), nur der komprimierte Strom wird behalten. */
+  let bombeRoh: Uint8Array;
+  beforeAll(() => {
+    bombeRoh = new Uint8Array(deflateRawSync(Buffer.alloc(120 * MB), { level: 9 }));
+  });
+
+  it('echte .xlsx: alle Einträge, Größe und CRC wie im Zentralverzeichnis', () => {
+    const r = entpackeZip(inventarXlsx.inhalt, { maxGesamt: IMPORT_MAX_ENTPACKT_BYTES, filter: alleXml });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(Object.keys(r.dateien)).toContain('xl/workbook.xml');
+    expect(r.groesse).toBeLessThanOrEqual(zipEntpacktGroesse(inventarXlsx.inhalt)!);
+  });
+
+  it('Bit 3 + Zentralverzeichnis lügt (Deflate 1:1000, < 5 MB) → zu_gross, ohne mehr als das Limit zu erzeugen', async () => {
+    expect(bombeRoh.length).toBeLessThan(IMPORT_MAX_BYTES);
+    const eintraege = echteEintraege().map((e) =>
+      e.name === 'xl/worksheets/sheet1.xml' ? { ...e, roh: bombeRoh, bit3: true, cdUnkomprimiert: 2000 } : e,
+    );
+    const bombe = baueZip(eintraege);
+    expect(bombe.length).toBeLessThan(IMPORT_MAX_BYTES);
+    expect(zipEntpacktGroesse(bombe)!).toBeLessThan(IMPORT_MAX_ENTPACKT_BYTES); // Vorprüfung allein ließe sie durch
+    const vorher = process.memoryUsage().arrayBuffers;
+    expect(entpackeZip(bombe, { maxGesamt: IMPORT_MAX_ENTPACKT_BYTES, filter: alleXml })).toEqual({ ok: false, fehler: 'zu_gross' });
+    expect(process.memoryUsage().arrayBuffers - vorher).toBeLessThan(40 * MB);
+    expect(fehler(await leseImportDatei(datei('bombe.xlsx', bombe), OHNE))).toContain('50 MB');
+  });
+
+  it('Zentralverzeichnis ehrlich, aber > 50 MB → zu_gross vor dem Entpacken; Gesamtbudget greift auch über mehrere Einträge', () => {
+    const ehrlich = baueZip([{ name: 'xl/a.xml', daten: new Uint8Array(0), roh: bombeRoh, cdUnkomprimiert: 120 * MB, lokalUnkomprimiert: 120 * MB }]);
+    expect(entpackeZip(ehrlich, { maxGesamt: IMPORT_MAX_ENTPACKT_BYTES })).toEqual({ ok: false, fehler: 'zu_gross' });
+    const klein = new Uint8Array(30 * MB);
+    const zwei = baueZip([
+      { name: 'xl/a.xml', daten: klein },
+      { name: 'xl/b.xml', daten: klein },
+    ]);
+    expect(entpackeZip(zwei, { maxGesamt: IMPORT_MAX_ENTPACKT_BYTES })).toEqual({ ok: false, fehler: 'zu_gross' });
+  });
+
+  it('lokaler Kopf ohne Bit 3 weicht vom Zentralverzeichnis ab → ungueltig; doppelte Namen → ungueltig', () => {
+    const daten = new TextEncoder().encode('<x/>'.repeat(100));
+    expect(entpackeZip(baueZip([{ name: 'xl/a.xml', daten, lokalUnkomprimiert: 10 }]), { maxGesamt: MB })).toEqual({ ok: false, fehler: 'ungueltig' });
+    expect(entpackeZip(baueZip([{ name: 'xl/a.xml', daten, cdUnkomprimiert: 10, lokalUnkomprimiert: 10 }]), { maxGesamt: MB }).ok).toBe(false);
+    expect(entpackeZip(baueZip([{ name: 'xl/a.xml', daten }, { name: 'xl/a.xml', daten }]), { maxGesamt: MB })).toEqual({ ok: false, fehler: 'ungueltig' });
+  });
+
+  it('ehrliche .xlsx mit Bit 3 (Datendeskriptor) wird gelesen', async () => {
+    const mitBit3 = baueZip(echteEintraege().map((e) => ({ ...e, bit3: true })));
+    const t = ok(await leseImportDatei(datei('bit3.xlsx', mitBit3), OHNE));
+    expect(t.blaetter).toEqual(['Inventar', 'Zweites Blatt']);
+    expect(t.zeilen[0]!.zellen[0]).toBe('L-100');
   });
 });
 
@@ -240,43 +370,56 @@ describe('Signatur (F-50, Q-75)', () => {
   }
 
   it('Hin- und Rückweg gültig; eine geänderte Zelle → ungültig', async () => {
-    const s = signiereTabelle(await tabelle());
-    expect(s.signatur).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(tabelleGueltig(s)).toBe(true);
-    expect(tabelleGueltig(JSON.parse(JSON.stringify(s)) as ImportTabelle)).toBe(true);
+    const s = signiereTabelle(await tabelle(), ORG);
+    expect(s.signatur).toMatch(/^\d+\.[A-Za-z0-9_-]{43}$/);
+    expect(tabelleGueltig(s, ORG)).toBe(true);
+    expect(tabelleGueltig(JSON.parse(JSON.stringify(s)) as ImportTabelle, ORG)).toBe(true);
     const geaendert = structuredClone(s);
     geaendert.zeilen[0]!.zellen[1] = 'Stehleiter Größe 4';
-    expect(tabelleGueltig(geaendert)).toBe(false);
-    expect(tabelleGueltig({ ...s, dateiname: 'anders.csv' })).toBe(false);
-    expect(tabelleGueltig({ ...s, signatur: 'kaputt' })).toBe(false);
+    expect(tabelleGueltig(geaendert, ORG)).toBe(false);
+    expect(tabelleGueltig({ ...s, dateiname: 'anders.csv' }, ORG)).toBe(false);
+    expect(tabelleGueltig({ ...s, signatur: 'kaputt' }, ORG)).toBe(false);
+  });
+
+  it('Organisation und Ablauf (2 h) sind mitsigniert', async () => {
+    const jetzt = Date.UTC(2026, 11, 1, 8, 0, 0);
+    const s = signiereTabelle(await tabelle(), ORG, jetzt);
+    expect(s.signatur.split('.')[0]).toBe(String((jetzt + IMPORT_SIGNATUR_GUELTIG_MS) / 1000));
+    expect(tabelleGueltig(s, ORG, jetzt)).toBe(true);
+    expect(tabelleGueltig(s, ORG, jetzt + IMPORT_SIGNATUR_GUELTIG_MS - 1000)).toBe(true);
+    expect(tabelleGueltig(s, ORG, jetzt + IMPORT_SIGNATUR_GUELTIG_MS)).toBe(false); // abgelaufen
+    expect(tabelleGueltig(s, ANDERE_ORG, jetzt)).toBe(false); // anderer Betrieb
+    const [ablauf, mac] = s.signatur.split('.');
+    expect(tabelleGueltig({ ...s, signatur: `${Number(ablauf) + 3600}.${mac}` }, ORG, jetzt)).toBe(false); // Ablauf verlängert
+    expect(tabelleGueltig({ ...s, signatur: mac! }, ORG, jetzt)).toBe(false); // altes Format
   });
 
   it('Schlüsselreihenfolge im Objekt spielt keine Rolle', async () => {
-    const s = signiereTabelle(await tabelle());
+    const s = signiereTabelle(await tabelle(), ORG);
     const umgedreht = Object.fromEntries(Object.entries(s).reverse()) as unknown as ImportTabelle;
-    expect(tabelleGueltig(umgedreht)).toBe(true);
+    expect(tabelleGueltig(umgedreht, ORG)).toBe(true);
   });
 
   it('Secret ≥ 32 Zeichen wird genutzt; andere Signatur als mit Entwicklungsschlüssel', async () => {
     const t = await tabelle();
-    const dev = signiereTabelle(t);
+    const dev = signiereTabelle(t, ORG);
     vi.stubEnv('IMPORT_SIGNATUR_SECRET', 'x'.repeat(32));
-    const mitSecret = signiereTabelle(t);
+    const mitSecret = signiereTabelle(t, ORG);
     expect(mitSecret.signatur).not.toBe(dev.signatur);
-    expect(tabelleGueltig(dev)).toBe(false);
-    expect(tabelleGueltig(mitSecret)).toBe(true);
+    expect(tabelleGueltig(dev, ORG)).toBe(false);
+    expect(tabelleGueltig(mitSecret, ORG)).toBe(true);
   });
 
   it('ohne Secret, NODE_ENV=production und Supabase-Modus → null; signieren wirft, Prüfung false', async () => {
     const t = await tabelle();
-    const s = signiereTabelle(t);
+    const s = signiereTabelle(t, ORG);
     vi.stubEnv('IMPORT_SIGNATUR_SECRET', '');
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
     expect(importSchluessel()).toBeNull();
-    expect(() => signiereTabelle(t)).toThrow();
-    expect(tabelleGueltig(s)).toBe(false);
+    expect(() => signiereTabelle(t, ORG)).toThrow();
+    expect(tabelleGueltig(s, ORG)).toBe(false);
     vi.stubEnv('IMPORT_SIGNATUR_SECRET', 'zu-kurz');
     expect(importSchluessel()).toBeNull();
   });

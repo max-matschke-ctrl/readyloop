@@ -115,6 +115,11 @@ begin
     raise exception 'Import: Organisation fehlt' using errcode = '22023';
   end if;
 
+  -- Dubletten der Inventarnummer (normalisiert) vor jedem Insert abweisen, mit Zeilennummer (I4a)
+  -- gleichzeitige Importe desselben Betriebs nacheinander (Dubletten-Rennen)
+  perform pg_advisory_xact_lock(hashtextextended('readyloop_import:' || v_org::text, 0));
+  perform app.import_dubletten_pruefen(v_org, p_geraete);
+
   select coalesce(jsonb_agg(distinct e -> 'geraet' ->> 'bereich_id'), '[]'::jsonb) into v_bereiche
   from jsonb_array_elements(p_geraete) e;
 

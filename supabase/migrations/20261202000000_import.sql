@@ -173,6 +173,68 @@ create trigger geraet_pruefart_herkunft_import before insert or update of letzte
   for each row execute function app.pruefart_herkunft_import_pruefen();
 
 -- =====================================================================
+-- Dubletten vor dem Insert (F-53, Review I4b): Inventarnummer normalisiert wie normalisiereNummer
+-- (src/domain/import.ts: trim, Leerraum und Bindestriche entfernt, klein) – innerhalb der Liste und im ganzen Betrieb
+-- (security definer, damit auch Geräte außerhalb des eigenen Sichtbereichs zählen). Der eindeutige Index
+-- geraet_inventarnummer greift nur exakt; „L 003“ neben „L-003“ fängt erst diese Prüfung. Seriennummern sind nur
+-- eine Warnung (Q-72) und werden nicht abgewiesen.
+-- =====================================================================
+
+create or replace function app.import_dubletten_pruefen(p_org uuid, p_geraete jsonb)
+returns void language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_zeile text;
+  v_wert text;
+  v_erste text;
+begin
+  -- ohne auth.uid() (Service-Role) wie geraete_importieren selbst ohne Rollenprüfung
+  if auth.uid() is not null and not app.hat_rolle(p_org, array['admin', 'verantwortlicher']) then
+    raise exception 'Keine Berechtigung' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_geraete) is distinct from 'array' then
+    raise exception 'Import: Geräteliste fehlt' using errcode = '22023';
+  end if;
+
+  -- in der Liste: zweites Vorkommen mit Zeile des ersten
+  select d.zeile, d.wert, d.erste into v_zeile, v_wert, v_erste
+  from (
+    select w.ord, w.zeile, w.wert, first_value(w.zeile) over (partition by w.n order by w.ord) as erste,
+           row_number() over (partition by w.n order by w.ord) as rn
+    from (
+      select t.ord, coalesce(t.e ->> 'zeile_nr', '?') as zeile, t.e -> 'geraet' ->> 'inventarnummer' as wert,
+             lower(regexp_replace(trim(t.e -> 'geraet' ->> 'inventarnummer'), '[\s-]+', '', 'g')) as n
+      from jsonb_array_elements(p_geraete) with ordinality as t(e, ord)
+    ) w
+    where w.n <> ''
+  ) d
+  where d.rn > 1
+  order by d.ord
+  limit 1;
+  if found then
+    raise exception 'Zeile %: Inventarnummer % steht schon in Zeile %', v_zeile, v_wert, v_erste using errcode = '23505';
+  end if;
+
+  -- im Betrieb (alle Bereiche)
+  select w.zeile, w.wert into v_zeile, v_wert
+  from (
+    select t.ord, coalesce(t.e ->> 'zeile_nr', '?') as zeile, t.e -> 'geraet' ->> 'inventarnummer' as wert,
+           lower(regexp_replace(trim(t.e -> 'geraet' ->> 'inventarnummer'), '[\s-]+', '', 'g')) as n
+    from jsonb_array_elements(p_geraete) with ordinality as t(e, ord)
+  ) w
+  where w.n <> '' and exists (
+    select 1 from public.geraet g
+    where g.organisation_id = p_org and g.inventarnummer is not null
+      and lower(regexp_replace(trim(g.inventarnummer), '[\s-]+', '', 'g')) = w.n
+  )
+  order by w.ord
+  limit 1;
+  if found then
+    raise exception 'Zeile %: Inventarnummer % ist bereits vergeben', v_zeile, v_wert using errcode = '23505';
+  end if;
+end;
+$$;
+
+-- =====================================================================
 -- RPC geraete_importieren (F-54): atomar, security invoker (RLS des Aufrufenden greift)
 -- p_import: organisation_id, quelle, dateiname, datei_typ, datei_groesse, datei_sha256, zeilen_gesamt (id optional).
 -- p_geraete: [{ zeile_nr, geraet: { bereich_id, bezeichnung, inventarnummer, seriennummer, hersteller, typ, baujahr,
@@ -205,6 +267,11 @@ begin
   if v_org is null then
     raise exception 'Import: Organisation fehlt' using errcode = '22023';
   end if;
+
+  -- Dubletten der Inventarnummer (normalisiert) vor jedem Insert abweisen, mit Zeilennummer
+  -- gleichzeitige Importe desselben Betriebs nacheinander (Dubletten-Rennen)
+  perform pg_advisory_xact_lock(hashtextextended('readyloop_import:' || v_org::text, 0));
+  perform app.import_dubletten_pruefen(v_org, p_geraete);
 
   select coalesce(jsonb_agg(distinct e -> 'geraet' ->> 'bereich_id'), '[]'::jsonb) into v_bereiche
   from jsonb_array_elements(p_geraete) e;
@@ -312,3 +379,5 @@ revoke execute on function public.geraete_importieren(jsonb, jsonb) from public,
 revoke execute on function public.import_dubletten(uuid, text[], text[]) from public, anon;
 grant execute on function public.geraete_importieren(jsonb, jsonb), public.import_dubletten(uuid, text[], text[])
   to authenticated;
+revoke execute on function app.import_dubletten_pruefen(uuid, jsonb) from public, anon;
+grant execute on function app.import_dubletten_pruefen(uuid, jsonb) to authenticated; -- für geraete_importieren (invoker)

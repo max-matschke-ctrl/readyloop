@@ -492,16 +492,18 @@ export class DemoRepository implements Repository {
     if (this.stand.importe.some((i) => i.id === imp.id)) throw new Error('Import existiert bereits');
     if ((imp.quelle === 'datei') !== (imp.kiModell === null)) throw new Error('Import: Modell nur und immer bei KI-Quelle');
     const bereichIds = new Set(this.stand.bereiche.filter((b) => b.organisationId === org).map((b) => b.id));
+    // Normalisiert wie normalisiereNummer und RPC app.import_dubletten_pruefen (Liste und ganzer Betrieb)
     const vergeben = new Set(
-      this.stand.geraete.filter((g) => g.organisationId === org && g.inventarnummer !== null).map((g) => g.inventarnummer!),
+      this.stand.geraete.filter((g) => g.organisationId === org && g.inventarnummer !== null).map((g) => normalisiereNummer(g.inventarnummer!)),
     );
     for (const a of anlagen) {
       const fehler = (text: string) => new Error(`Zeile ${a.zeileNr}: ${text}`);
       if (!bereichIds.has(a.geraet.bereichId)) throw fehler('Bereich gehört nicht zur Organisation');
       if (a.pruefarten.length === 0) throw fehler('Mindestens eine Prüfart');
-      if (a.geraet.inventarnummer !== null) {
-        if (vergeben.has(a.geraet.inventarnummer)) throw fehler(`Inventarnummer ${a.geraet.inventarnummer} ist bereits vergeben`);
-        vergeben.add(a.geraet.inventarnummer);
+      const nummer = a.geraet.inventarnummer === null ? '' : normalisiereNummer(a.geraet.inventarnummer);
+      if (nummer !== '') {
+        if (vergeben.has(nummer)) throw fehler(`Inventarnummer ${a.geraet.inventarnummer} ist bereits vergeben`);
+        vergeben.add(nummer);
       }
       for (const p of a.pruefarten) {
         // I4b: 'ki_vorschlag' nur bei Quelle 'ki_dokument' (wie RPC geraete_importieren)

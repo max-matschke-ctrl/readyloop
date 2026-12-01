@@ -4,7 +4,7 @@
 // Die KI erzeugt nie Fristen: Ausgabeschema ohne Frist-, Intervall- oder Vorschriftsfelder; zusätzliche Felder werden verworfen.
 import { z } from 'zod';
 import { istIsoDate } from './datum';
-import { datumAusZelle, normalisiereText } from './import';
+import { DATUM_IM_TEXT, datumAusZelle, normalisiereText } from './import';
 import {
   IMPORT_MAX_KOPFZEILE,
   IMPORT_MAX_ZELLE,
@@ -273,7 +273,7 @@ const konfidenzOk = (k: unknown): k is number => typeof k === 'number' && Number
 
 /** Alle Datumsangaben eines Zitats nach F-52 (dd.mm.yyyy, dd.mm.yy, yyyy-mm-dd). */
 function datenAusZitat(zitat: string, heute: IsoDate): IsoDate[] {
-  const treffer = zitat.match(/\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\.\d{1,2}\.\d{2,4}/g) ?? [];
+  const treffer = zitat.match(DATUM_IM_TEXT) ?? [];
   const daten: IsoDate[] = [];
   for (const t of treffer) {
     const { datum } = datumAusZelle(t, heute);

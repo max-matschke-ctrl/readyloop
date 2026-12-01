@@ -1,6 +1,6 @@
 // BE-37 (I4b, F-60–F-62): Namensentfernung, Prüfung der KI-Ausgabe, Umwandlung in die Import-Tabelle, pruefeImport mit KI.
 import { describe, expect, it } from 'vitest';
-import { importAnlagen, pruefeImport, type ImportPruefKontext } from '@/domain/import';
+import { datumAusZelle, importAnlagen, pruefeImport, type ImportPruefKontext } from '@/domain/import';
 import {
   entferneNamenTabelle,
   entferneNamenText,
@@ -275,6 +275,21 @@ describe('pruefeImport mit KI (BE-37)', () => {
     const v = pruefeImport({ tabelle: t, zuordnung: {}, vorgaben, ueberschreibungen: [] }, pk);
     expect(v.zeilen[0]!.status).toBe('warnung');
     expect(v.zeilen[0]!.meldungen).toContainEqual({ art: 'warnung', feld: 'hersteller', text: 'Angabe entfernt (Personenbezug)' });
+  });
+
+  it('zweistellige Jahreszahl im Zitat → dieselbe Warnung wie beim Datei-Import (Q-74); vierstellig → keine', () => {
+    const zweistellig = [{ ...VORSCHLAEGE[0]!, letztePruefung: { datum: '2026-03-12', zitat: 'geprüft 12.03.26' } }];
+    const t = { ...kiGeraeteZuTabelle(zweistellig, DATEI, META), signatur: 'x' } as ImportTabelle;
+    const v = pruefeImport({ tabelle: t, zuordnung: {}, vorgaben, ueberschreibungen: [] }, pk);
+    const erwartet = datumAusZelle('12.03.26', HEUTE).meldung!;
+    expect(erwartet.text).toBe('Letzte Prüfung „12.03.26“: Jahr zweistellig – gelesen als 12.03.2026.');
+    expect(v.zeilen[0]!.meldungen).toContainEqual(erwartet);
+    expect(v.zeilen[0]!.pruefarten[0]!.letztePruefung).toBe('2026-03-12');
+
+    const beides = [{ ...VORSCHLAEGE[0]!, letztePruefung: { datum: '2026-03-12', zitat: '12.03.26 (12.03.2026)' } }];
+    const t2 = { ...kiGeraeteZuTabelle(beides, DATEI, META), signatur: 'x' } as ImportTabelle;
+    const v2 = pruefeImport({ tabelle: t2, zuordnung: {}, vorgaben, ueberschreibungen: [] }, pk);
+    expect(v2.zeilen[0]!.meldungen.filter((m) => m.feld === 'letztePruefung' && m.art === 'warnung')).toEqual([]);
   });
 
   it('ki_tabelle: Herkunft import, KI-Meta je Zeile null, Vorauswahl wie Datei', () => {

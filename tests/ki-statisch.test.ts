@@ -38,7 +38,10 @@ describe('KI nur serverseitig hinter dem Adapter (F-59)', () => {
 
   it('KI-Adapter und KI-Dienste loggen nichts und halten keine Datei in globalThis (F-61, F-64)', () => {
     for (const d of alle.filter((x) => x.datei.startsWith('server/ki/') || x.datei === 'server/dienste-ki.ts' || x.datei === 'server/import/pdf.ts')) {
-      expect(d.text, d.datei).not.toMatch(/console\.(log|info|warn|error|debug)/);
+      // Einzige Ausnahme (Review I4b): Abschluss des Aufrufs scheitert → nur Fehlercode, keine Ein-/Ausgabe.
+      const erlaubt = "console.error('kiAufrufAbschliessen', fehlerCode(e));";
+      if (d.datei === 'server/dienste-ki.ts') expect(d.text.split(erlaubt)).toHaveLength(2);
+      expect(d.text.split(erlaubt).join(''), d.datei).not.toMatch(/console\.(log|info|warn|error|debug)/);
       expect(d.text, d.datei).not.toContain('globalThis');
       expect(d.text, d.datei).not.toMatch(/writeFile|createWriteStream|tmpdir/);
     }

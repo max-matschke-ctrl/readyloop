@@ -9,7 +9,7 @@ import { KI_MELDUNG } from '@/server/dienste-ki';
 
 export const metadata: Metadata = { title: 'Geräte importieren' };
 
-/** I4b: KI-Aufrufe dürfen bis zu 60 s dauern (KI_ZEITLIMIT_MS). */
+/** I4b: KI-Aufrufe brechen nach KI_ZEITLIMIT_MS (45 s) ab; 60 s lassen Puffer für Lesen, Prüfen und Signieren. */
 export const maxDuration = 60;
 
 /** Server-Texte, die im Assistenten als Warnung erscheinen: Es gibt einen Weg ohne KI (§6.39). */

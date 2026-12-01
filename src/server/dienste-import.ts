@@ -74,7 +74,7 @@ export async function liesImportDatei(
   if (importSchluessel() === null) return { status: 'fehler', meldung: IMPORT_MELDUNG.nichtEingerichtet };
   const ergebnis = await leseImportDatei(datei, opt);
   if (!ergebnis.ok) return { status: 'fehler', meldung: ergebnis.fehler, feldfehler: { datei: [ergebnis.fehler] } };
-  const tabelle = signiereTabelle(ergebnis.tabelle);
+  const tabelle = signiereTabelle(ergebnis.tabelle, sitzung.organisation.id);
   return { status: 'ok', tabelle, zuordnung: spaltenVorschlag(tabelle.spalten) };
 }
 
@@ -111,7 +111,7 @@ type Vorpruefung = { ok: true; vorschau: ImportVorschau } | { ok: false; state: 
 async function erstelleVorschau(sitzung: Sitzung, repo: Repository, entwurf: ImportEntwurf, heute: IsoDate): Promise<Vorpruefung> {
   if (!can(sitzung.rolle, 'geraet.importieren')) return { ok: false, state: { status: 'fehler', meldung: IMPORT_MELDUNG.keinRecht } };
   if (importSchluessel() === null) return { ok: false, state: { status: 'fehler', meldung: IMPORT_MELDUNG.nichtEingerichtet } };
-  if (!tabelleGueltig(entwurf.tabelle)) return { ok: false, state: { status: 'fehler', meldung: IMPORT_MELDUNG.veraendert } };
+  if (!tabelleGueltig(entwurf.tabelle, sitzung.organisation.id)) return { ok: false, state: { status: 'fehler', meldung: IMPORT_MELDUNG.veraendert } };
   if (entwurf.zuordnung.bezeichnung === undefined) {
     return { ok: false, state: { status: 'fehler', meldung: IMPORT_MELDUNG.ohneBezeichnung, feldfehler: { bezeichnung: [IMPORT_MELDUNG.ohneBezeichnung] } } };
   }

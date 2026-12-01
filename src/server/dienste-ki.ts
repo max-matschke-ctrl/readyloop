@@ -139,8 +139,19 @@ async function rufeKi<T>(
     // Keine Ein- oder Ausgaben ins Log (F-61).
     return { ok: false, state: { status: 'fehler', meldung: KI_MELDUNG.nichtVerfuegbar } };
   } finally {
-    await repo.kiAufrufAbschliessen(id, status, tokenEin, tokenAus);
+    // Abschluss darf das fachliche Ergebnis nicht überschreiben; nur ein Fehlercode ins Log (F-61).
+    try {
+      await repo.kiAufrufAbschliessen(id, status, tokenEin, tokenAus);
+    } catch (e) {
+      console.error('kiAufrufAbschliessen', fehlerCode(e));
+    }
   }
+}
+
+/** Nur Name/Code eines Fehlers, nie die Meldung (könnte Daten enthalten). */
+function fehlerCode(e: unknown): string {
+  if (e && typeof e === 'object' && 'code' in e && typeof (e as { code: unknown }).code === 'string') return (e as { code: string }).code;
+  return e instanceof Error ? e.name : 'Fehler';
 }
 
 function bereinigungsText(b: Bereinigung): string {
@@ -161,7 +172,7 @@ export async function kiSpaltenVorschlagen(
   const zugang = await kiZugang(sitzung, repo);
   if (zugang) return zugang;
   const t = entwurf.tabelle;
-  if (!tabelleGueltig(t)) return { status: 'fehler', meldung: KI_MELDUNG.veraendert };
+  if (!tabelleGueltig(t, sitzung.organisation.id)) return { status: 'fehler', meldung: KI_MELDUNG.veraendert };
   if (t.quelle === 'ki_dokument' || (t.dateiTyp !== 'xlsx' && t.dateiTyp !== 'csv')) return { status: 'fehler', meldung: KI_MELDUNG.nurDatei };
 
   const org = sitzung.organisation.id;
@@ -206,7 +217,7 @@ export async function kiSpaltenVorschlagen(
     ...ohneSignatur,
     quelle: 'ki_tabelle',
     ki: { modell: adapter.modell, quelle: 'tabelle', bereinigung: bereinigt.bereinigung, zeilen: [] },
-  });
+  }, org);
   const kopf = ergebnis.wert.kopfzeile;
   const kopfHinweis = kopf !== null && kopf !== t.kopfzeile ? ` Die KI vermutet die Kopfzeile in Zeile ${kopf}; dafür die Datei mit dieser Kopfzeile neu lesen.` : '';
   return {
@@ -271,6 +282,8 @@ export async function kiDokumentLesen(
           return feldfehler('datei', KI_MELDUNG.pdfZuGross);
         case 'zu_viele_seiten':
           return feldfehler('datei', KI_MELDUNG.pdfZuVieleSeiten);
+        case 'zu_viel_text':
+          return feldfehler('datei', KI_MELDUNG.textZuLang);
         case 'ohne_text':
           return { status: 'fehler', meldung: KI_MELDUNG.pdfOhneText }; // kein Aufruf, kein Zähler
         default:
@@ -298,6 +311,7 @@ export async function kiDokumentLesen(
       { name: bereinigeDateiname(datei.name), groesse: inhalt.byteLength, sha256: createHash('sha256').update(inhalt).digest('hex'), typ: quelle },
       { modell: adapter.modell, quelle, bereinigung, gruppen, entfernt, schwelle: KI_GRUPPE_SCHWELLE },
     ),
+    org,
   );
   const n = geraete.length;
   const gelesen = n === 1 ? '1 Vorschlag gelesen.' : `${n} Vorschläge gelesen.`;

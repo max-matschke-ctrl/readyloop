@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KI_MAX_AUSGABE_TOKEN, KI_MODELL_STANDARD, KI_PDF_MAX_BYTES, KI_ZEITLIMIT_MS, type KiEingabe } from '@/domain/types';
+import { KI_MAX_AUSGABE_TOKEN, KI_MODELL_STANDARD, KI_PDF_MAX_BYTES, KI_TEXT_MAX_ZEICHEN, KI_ZEITLIMIT_MS, type KiEingabe } from '@/domain/types';
 
 const sdk = vi.hoisted(() => ({ create: vi.fn(), optionen: [] as unknown[] }));
 
@@ -75,7 +75,7 @@ describe('kiModus und kiModell (F-58, Q-83)', () => {
 describe('Claude-Adapter (SDK gemockt)', () => {
   const adapter = () => claudeAdapter({ apiKey: 'sk-test', modell: 'modell-aus-env' });
 
-  it('Client: timeout 60 s, keine Wiederholung', () => {
+  it('Client: timeout 45 s, keine Wiederholung', () => {
     adapter();
     expect(sdk.optionen[0]).toEqual({ apiKey: 'sk-test', timeout: KI_ZEITLIMIT_MS, maxRetries: 0 });
   });
@@ -219,5 +219,34 @@ describe('pdfText (unpdf, F-60)', () => {
     pdf += `xref\n0 ${objekte.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
     pdf += `trailer\n<< /Size ${objekte.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
     expect(await pdfText(new TextEncoder().encode(pdf))).toEqual({ ok: false, fehler: 'zu_viele_seiten' });
+  });
+
+  it('Text über KI_TEXT_MAX_ZEICHEN → zu_viel_text (Abbruch beim Seitenlesen); knapp darunter ok', async () => {
+    const baue = (seitenTexte: string[]) => {
+      const n = seitenTexte.length;
+      const objekte: string[] = ['<< /Type /Catalog /Pages 2 0 R >>'];
+      const kids = Array.from({ length: n }, (_, i) => `${4 + 2 * i} 0 R`).join(' ');
+      objekte.push(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+      seitenTexte.forEach((t, i) => {
+        const strom = `BT /F1 0.001 Tf 0 50 Td (${t}) Tj ET`; // winzige Schrift: pdf.js verwirft Text außerhalb der Seite
+        objekte.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`);
+        objekte.push(`<< /Length ${strom.length} >>\nstream\n${strom}\nendstream`);
+      });
+      let pdf = '%PDF-1.4\n';
+      const offs: number[] = [];
+      objekte.forEach((o, i) => {
+        offs.push(pdf.length);
+        pdf += `${i + 1} 0 obj\n${o}\nendobj\n`;
+      });
+      const xref = pdf.length;
+      pdf += `xref\n0 ${objekte.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+      pdf += `trailer\n<< /Size ${objekte.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+      return new TextEncoder().encode(pdf);
+    };
+    const knapp = await pdfText(baue(['A'.repeat(29_000), 'B'.repeat(29_000)]));
+    expect(knapp).toMatchObject({ ok: true, seiten: 2 });
+    if (!knapp.ok) throw new Error('erwartet Text');
+    expect(knapp.text.length).toBeLessThanOrEqual(KI_TEXT_MAX_ZEICHEN);
+    expect(await pdfText(baue(['A'.repeat(29_000), 'B'.repeat(29_000), 'C'.repeat(29_000), 'D'.repeat(100)]))).toEqual({ ok: false, fehler: 'zu_viel_text' });
   });
 });
