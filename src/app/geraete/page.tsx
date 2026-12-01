@@ -60,6 +60,7 @@ export default async function GeraeteSeite({ searchParams }: { searchParams: Suc
   for (const g of ohneStatus) zaehler[g.gesamtStatus] += 1;
 
   const darfAnlegen = can(sitzung.rolle, 'geraet.anlegen');
+  const darfImportieren = can(sitzung.rolle, 'geraet.importieren');
   const filterAktiv = Boolean(bereich || status || q);
 
   const chips: FilterChip[] = [];
@@ -80,10 +81,19 @@ export default async function GeraeteSeite({ searchParams }: { searchParams: Suc
           pfad={[]}
           titel="Geräte"
           aktion={
-            darfAnlegen && (
-              <Link href="/geraete/neu" className="btn btn-primaer">
-                Gerät anlegen
-              </Link>
+            (darfImportieren || darfAnlegen) && (
+              <>
+                {darfImportieren && (
+                  <Link href="/import" className="btn btn-sekundaer">
+                    Importieren
+                  </Link>
+                )}
+                {darfAnlegen && (
+                  <Link href="/geraete/neu" className="btn btn-primaer">
+                    Gerät anlegen
+                  </Link>
+                )}
+              </>
             )
           }
         />

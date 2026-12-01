@@ -8,6 +8,20 @@ import {
   RepositoryFehler,
   SPALTEN,
   SPALTEN_I3,
+  SPALTEN_I4A,
+  importFehlerText,
+  kiEinstellungStandard,
+  SPALTEN_I4B,
+  zuBekannteNamen,
+  zuKiAufrufId,
+  zuKiEinstellung,
+  type KiEinstellungZeile,
+  vonImportAnlage,
+  vonImportKopf,
+  zuGeraetImport,
+  zuImportBestand,
+  type GeraetImportZeile,
+  type ImportDublettenJson,
   vonErinnerungEinstellung,
   zuErinnerungEinstellung,
   zuProtokollRohdaten,
@@ -471,6 +485,82 @@ export function supabaseRepository(
         'mail_protokoll',
       );
       return zuProtokollRohdaten((daten ?? { gesamt: 0, versand: [], posten: [], letzter_lauf: null }) as ProtokollJson);
+    },
+
+    // ---------- I4a (§13.6, BE-35) ----------
+    /** RPC import_dubletten (security definer): existiert über alle Geräte, geraet_id nur im Sichtbereich; 42501 sonst. */
+    async importDubletten(org, inventarnummern, seriennummern) {
+      const daten = pruefe(
+        await client.rpc('import_dubletten', { p_org: org, p_inventarnummern: inventarnummern, p_seriennummern: seriennummern }),
+        'import_dubletten',
+      );
+      return zuImportBestand((daten ?? null) as ImportDublettenJson | null);
+    },
+    /** RPC geraete_importieren (security invoker): atomar; Tokens und Ereignisse per Trigger; nie frist_*.
+     *  Fehler nennen die Zeilennummer der Datei. */
+    async geraeteImportieren(imp, anlagen) {
+      const antwort = await client.rpc('geraete_importieren', { p_import: vonImportKopf(imp), p_geraete: anlagen.map(vonImportAnlage) });
+      if (antwort.error) {
+        console.error('supabase geraete_importieren', antwort.error.code);
+        throw new RepositoryFehler(importFehlerText(antwort.error.code, antwort.error.message), antwort.error.code);
+      }
+      return typeof antwort.data === 'string' && antwort.data !== '' ? antwort.data : imp.id;
+    },
+    /** RLS: ADM alle der Organisation, VER nur eigene; zusätzlich Filter Organisation (und Person). Neueste zuerst. */
+    async listeImporte(org, nurVon) {
+      let q = client.from('geraet_import').select(SPALTEN_I4A.geraetImport).eq('organisation_id', org);
+      if (nurVon !== null) q = q.eq('erstellt_von', nurVon);
+      const zeilen = (pruefe(await q.order('erstellt_am', { ascending: false }), 'geraet_import lesen') ?? []) as GeraetImportZeile[];
+      return zeilen.map(zuGeraetImport).sort((a, b) => b.erstelltAm.localeCompare(a.erstelltAm) || b.id.localeCompare(a.id));
+    },
+    async holeImport(id) {
+      const z = await eine<GeraetImportZeile>('geraet_import', SPALTEN_I4A.geraetImport, id);
+      return z ? zuGeraetImport(z) : null;
+    },
+    async listeGeraeteVonImport(importId) {
+      const filter: [string, unknown][] = [['import_id', importId]];
+      if (organisationId) filter.push(['organisation_id', organisationId]);
+      return (await liste<GeraetZeile>('geraet', SPALTEN.geraet, filter)).map(zuGeraet);
+    },
+
+    // ---------- I4b (§15.6, BE-41) ----------
+    /** RLS: ADM und VER lesen; fehlt die Zeile → aus (F-58). */
+    async holeKiEinstellung(org) {
+      const z = (pruefe(
+        await client.from('ki_einstellung').select(SPALTEN_I4B.kiEinstellung).eq('organisation_id', org).maybeSingle(),
+        'ki_einstellung lesen',
+      ) ?? null) as KiEinstellungZeile | null;
+      return z ? zuKiEinstellung(z) : kiEinstellungStandard(org);
+    },
+    /** Upsert (RLS: nur ADM); geaendert_* stempelt und ki_import_eingestellt schreibt der Trigger (akteur wird ignoriert). */
+    async speichereKiEinstellung(org, aktiv, zustimmungVersion, modell) {
+      const z = (pruefe(
+        await client
+          .from('ki_einstellung')
+          .upsert({ organisation_id: org, aktiv, zustimmung_version: zustimmungVersion, modell }, { onConflict: 'organisation_id' })
+          .select(SPALTEN_I4B.kiEinstellung)
+          .maybeSingle(),
+        'ki_einstellung speichern',
+      ) ?? null) as KiEinstellungZeile | null;
+      return z ? zuKiEinstellung(z) : { ...kiEinstellungStandard(org), aktiv, zustimmungVersion, modell };
+    },
+    /** RPC ki_aufruf_reservieren: atomar; null = Tageslimit erreicht (heute bestimmt die Datenbank, app.heute()). */
+    async kiAufrufReservieren(org, quelle, modell) {
+      return zuKiAufrufId(pruefe(await client.rpc('ki_aufruf_reservieren', { p_org: org, p_quelle: quelle, p_modell: modell }), 'ki_aufruf_reservieren'));
+    },
+    async kiAufrufAbschliessen(id, status, tokenEin, tokenAus) {
+      pruefe(
+        await client.rpc('ki_aufruf_abschliessen', { p_id: id, p_status: status, p_token_ein: tokenEin, p_token_aus: tokenAus }),
+        'ki_aufruf_abschliessen',
+      );
+    },
+    async kiAufrufeHeute(org) {
+      const n = pruefe(await client.rpc('ki_aufrufe_heute', { p_org: org }), 'ki_aufrufe_heute');
+      return typeof n === 'number' ? n : Number(n ?? 0) || 0;
+    },
+    /** RPC ki_bekannte_namen (nur ADM/VER); die Namen verlassen den Server nie (F-61). */
+    async bekannteNamen(org) {
+      return zuBekannteNamen(pruefe(await client.rpc('ki_bekannte_namen', { p_org: org }), 'ki_bekannte_namen'));
     },
   };
 }

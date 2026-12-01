@@ -139,7 +139,11 @@ describe('Lesen nach Rolle und Geltungsbereich', () => {
     expect(elektro.pruefarten).toEqual([
       { schluessel: 'elektro_ortsveraenderlich.wiederholung', bezeichnung: 'Wiederholungsprüfung', stufe: 'B', intervallMonate: 6, freigabestatus: 'entwurf' },
     ]);
-    expect(gruppen.find((g) => g.schluessel === 'lastaufnahmemittel')!.pruefarten).toHaveLength(2);
+    // Katalogreihenfolge, nicht alphabetisch (US-48: „Datum gilt für: Wiederkehrende Prüfung“)
+    expect(gruppen.find((g) => g.schluessel === 'lastaufnahmemittel')!.pruefarten.map((p) => p.schluessel)).toEqual([
+      'lastaufnahmemittel.wiederkehrend',
+      'lastaufnahmemittel.risspruefung',
+    ]);
   });
 
   it('PDF nur im Geltungsbereich', async () => {

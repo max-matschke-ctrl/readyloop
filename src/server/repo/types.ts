@@ -3,6 +3,7 @@
 // Supabase: Ereignisse entstehen per Trigger; der Parameter `ereignis` wird dort ignoriert und dient der Demo.
 // Gleiche Ereignisdaten in beiden Implementierungen (F-19).
 import type { BisherigerPosten } from '@/domain/erinnerungen';
+import type { ImportBestand, ImportGeraetAnlage } from '@/domain/import';
 import type {
   AbbestellbareMailArt,
   Anlass,
@@ -15,12 +16,15 @@ import type {
   FestgelegteFrist,
   GbuDokument,
   Geraet,
+  GeraetImport,
   GeraetPruefart,
   GeraetToken,
   Id,
   IsoDate,
   IsoDateTime,
   KatalogEintrag,
+  KiEinstellung,
+  KiQuelle,
   LaufAusloeser,
   LaufStatus,
   MailFehlerCode,
@@ -241,4 +245,39 @@ export interface Repository {
   setzeEigeneAbmeldung(daten: { organisationId: Id; benutzerId: Id; art: AbbestellbareMailArt; abgemeldet: boolean; jetzt: IsoDateTime }): Promise<void>;
   /** Supabase: RPC mail_protokoll; 42501 für Nicht-ADM/SIF → RepositoryFehler. */
   listeMailProtokoll(organisationId: Id, filter: WirksamerProtokollFilter): Promise<ProtokollRohdaten>;
+
+  // I4a (§13.6)
+  /** Normalisierte Werte; existiert über alle Geräte der Organisation, geraetId nur im Geltungsbereich.
+   *  Supabase: RPC import_dubletten (security definer); 42501 für Nicht-ADM/VER → RepositoryFehler. */
+  importDubletten(organisationId: Id, inventarnummern: string[], seriennummern: string[]): Promise<ImportBestand>;
+  /** Atomar: Import-Zeile + alle Geräte mit Prüfarten (+ Token, Ereignisse). Wirft mit Zeilennummer bei Verletzung.
+   *  Supabase: RPC geraete_importieren; Ereignisse per Trigger. Setzt nie frist_*. */
+  geraeteImportieren(imp: Omit<GeraetImport, 'erstelltVonName' | 'erstelltAm'>, anlagen: ImportGeraetAnlage[]): Promise<Id>;
+  /** Neueste zuerst; nurVon = nur Importe dieser Person (VER). RLS: ADM alle, VER eigene. */
+  listeImporte(organisationId: Id, nurVon: Id | null): Promise<GeraetImport[]>;
+  holeImport(id: Id): Promise<GeraetImport | null>;
+  listeGeraeteVonImport(importId: Id): Promise<Geraet[]>;
+
+  // I4b (§15.6, F-58, F-61, F-63)
+  /** Fehlt die Zeile → aktiv false, alles andere null. Supabase: Tabelle ki_einstellung (SELECT ADM/VER). */
+  holeKiEinstellung(organisationId: Id): Promise<KiEinstellung>;
+  /** Upsert; stempelt geaendert_* und schreibt ki_import_eingestellt (Supabase: Trigger mit auth.uid(), `akteur` ignoriert;
+   *  Demo: aus `akteur`). Nur ADM (RLS). */
+  speichereKiEinstellung(
+    organisationId: Id,
+    aktiv: boolean,
+    zustimmungVersion: number | null,
+    modell: string | null,
+    akteur?: { id: Id; name: string },
+  ): Promise<KiEinstellung>;
+  /** Atomar (Limit KI_MAX_AUFRUFE_TAG je Organisation und Tag Europe/Berlin); null = Limit erreicht oder KI nicht aktiv.
+   *  Supabase: RPC ki_aufruf_reservieren (heute = app.heute() in der Datenbank; der Parameter dient der Demo). */
+  kiAufrufReservieren(organisationId: Id, quelle: KiQuelle, modell: string, heute: IsoDate): Promise<Id | null>;
+  /** Nur Zeilen im Status 'reserviert' der eigenen Organisation. Supabase: RPC ki_aufruf_abschliessen. */
+  kiAufrufAbschliessen(id: Id, status: 'ok' | 'fehler', tokenEin: number | null, tokenAus: number | null): Promise<void>;
+  /** Supabase: RPC ki_aufrufe_heute. */
+  kiAufrufeHeute(organisationId: Id, heute: IsoDate): Promise<number>;
+  /** F-61 (b): Anzeigenamen aller Mitgliedschaften (auch inaktive) + Prüfernamen aus Nachweisen. Verlässt den Server nie.
+   *  Supabase: RPC ki_bekannte_namen (nur ADM/VER). */
+  bekannteNamen(organisationId: Id): Promise<string[]>;
 }

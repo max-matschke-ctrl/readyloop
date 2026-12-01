@@ -1,4 +1,4 @@
-// Vertrag Inkrement 1 + 2 + I3M + I3 – siehe docs/backlog.md §3.3, §5.3, §7.3 und §9.3
+// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a – siehe docs/backlog.md §3.3, §5.3, §7.3, §9.3 und §13.3
 import {
   ABBESTELLBARE_MAIL_ARTEN,
   EINLADBARE_ROLLEN,
@@ -6,6 +6,7 @@ import {
   type Aktion,
   type MailArt,
   type Geraet,
+  type GeraetImport,
   type Id,
   type Rolle,
   type Sitzung,
@@ -41,6 +42,8 @@ export const RECHTE: Record<Aktion, readonly Rolle[]> = {
   'erinnerung.protokoll': ['admin', 'sifa'],
   'mail.vorschau': ['admin'],
   'benachrichtigung.eigene': ['admin', 'sifa', 'verantwortlicher', 'pruefer', 'mitarbeiter'],
+  'geraet.importieren': ['admin', 'verantwortlicher'],
+  'ki.einstellen': ['admin'], // I4b (F-58); KI nutzen = geraet.importieren + KiStatus.verfuegbar
 };
 
 export function can(rolle: Rolle, aktion: Aktion): boolean {
@@ -101,4 +104,20 @@ export function istMeinGeraet(
 /** F-40: nur die eigene, abbestellbare Mailart der Rolle. */
 export function darfAbbestellen(rolle: Rolle, art: MailArt): boolean {
   return MAIL_ART_FUER_ROLLE[rolle] === art && (ABBESTELLBARE_MAIL_ARTEN as readonly MailArt[]).includes(art);
+}
+
+/** F-56: Import-Protokoll sehen – admin alle der Organisation (prüft der Aufrufer); verantwortlicher nur eigene
+ *  Importe; sonst false. */
+export function darfImportSehen(
+  sitzung: Pick<Sitzung, 'rolle' | 'benutzer'>,
+  imp: Pick<GeraetImport, 'erstelltVon'>,
+): boolean {
+  switch (sitzung.rolle) {
+    case 'admin':
+      return true;
+    case 'verantwortlicher':
+      return imp.erstelltVon === sitzung.benutzer.id;
+    default:
+      return false;
+  }
 }

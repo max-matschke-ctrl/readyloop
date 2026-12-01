@@ -1,5 +1,7 @@
 # Umsetzung des Designsystems – Pakete für frontend-dev (Stand 25.11.2026, ergänzt um I3M, I3 und BE-24b)
 
+> **Ergänzt am 01.12.2026:** Pakete FE-22 bis FE-31 stehen in `umsetzung-i3k-i4.md`.
+
 Grundlage: `designsystem.md` (Paragrafen in Klammern), `skills-empfehlung.md`.
 Jedes Paket ist für **einen** Lauf geschnitten. Reihenfolge: P1 → P2 → P3a → (P3b) → P4a → P4b → P4c → P5a → P5b → P5c → P6 → P7a/P7b/P7c.
 P7a, P7b und P7c haben keine gemeinsamen Dateien und dürfen parallel laufen. Alle anderen Pakete laufen nacheinander.

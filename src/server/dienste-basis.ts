@@ -341,9 +341,10 @@ export function statusKernAus(roh: StatusRohdaten, heute: IsoDate): GeraetStatus
     };
     return ansicht;
   });
+  const gefaehrlicherMangelOffen = roh.offeneMaengel.some((m) => m.schwere === 'gefaehrlich');
   const gesamt = gesamtMitGrund(
     pruefarten.map((p) => p.status),
-    roh.offeneMaengel.some((m) => m.schwere === 'gefaehrlich'),
+    gefaehrlicherMangelOffen,
   );
   return {
     bezeichnung: roh.geraet.bezeichnung,
@@ -359,10 +360,13 @@ export function statusKernAus(roh: StatusRohdaten, heute: IsoDate): GeraetStatus
     pruefarten: pruefarten.sort(
       (a, b) => statusRang(a.status.status) - statusRang(b.status.status) || a.bezeichnung.localeCompare(b.bezeichnung, 'de'),
     ),
+    // I3K (F-45, Q-61): nur Anzahl und „gefährlich“, keine Beschreibung, kein Melder; Rohdaten enthalten nur offene Mängel.
+    offeneMaengel: roh.offeneMaengel.length,
+    gefaehrlicherMangelOffen,
   };
 }
 
-/** Kurzansicht für Mitarbeiter (F-21, F-23): öffentliche Felder + Anzahl offener Mängel + eigener Bezug. */
+/** Kurzansicht für Mitarbeiter (F-21, F-23): Status-Kern (inkl. offener Mängel, I3K) + eigener Bezug. */
 export function kurzansichtAus(roh: KurzRohdaten, heute: IsoDate): GeraetKurzansicht {
   const kern = statusKernAus(roh, heute);
   const u = roh.offeneUebernahme;
@@ -370,7 +374,6 @@ export function kurzansichtAus(roh: KurzRohdaten, heute: IsoDate): GeraetKurzans
     ...kern,
     geraetId: roh.geraetId,
     bereichName: roh.bereichName,
-    offeneMaengel: roh.offeneMaengel.length,
     zugeordnetMir: roh.zugeordnetMir,
     uebernahme: roh.geraet.kategorie !== 'wechselnd' ? null : u === null ? 'frei' : u.vonMir ? 'von_mir' : 'von_anderen',
     uebernahmeHinweis: uebernahmeHinweis(roh.geraet, kern.nutzung),

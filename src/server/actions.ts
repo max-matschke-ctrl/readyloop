@@ -26,6 +26,11 @@ import {
   geraetAnlegenSchema,
   geraetVerschiebenSchema,
   geraetZuordnenSchema,
+  importDateiSchema,
+  importPruefenSchema,
+  importUebernehmenSchema,
+  kiDokumentSchema,
+  kiEinstellungSchema,
   mangelBehebenSchema,
   mangelErfassenSchema,
   mangelKenntnisSchema,
@@ -37,17 +42,20 @@ import {
   organisationWaehlenSchema,
   prueferZuweisenSchema,
 } from '@/domain/schemas';
-import type { Aktion, ActionState, Sitzung } from '@/domain/types';
+import { IMPORT_MAX_BYTES, KI_BILD_MAX_BYTES, KI_PDF_MAX_BYTES, type Aktion, type ActionState, type ImportDateiState, type ImportVorschauState, type Sitzung } from '@/domain/types';
 import * as auth from './auth';
 import * as dienste from './dienste';
 import * as erinnerungen from './dienste-erinnerungen';
 import type { DienstErgebnis } from './dienste-basis';
 import * as etiketten from './dienste-etiketten';
+import * as importDienste from './dienste-import';
+import * as kiDienste from './dienste-ki';
 import * as maengel from './dienste-maengel';
 import * as mitarbeiter from './dienste-mitarbeiter';
 import * as verwaltung from './dienste-verwaltung';
 import { fuehreErinnerungslaufAus } from './erinnerungen/lauf';
 import { holeSystemRepository, istTrockenlauf } from './erinnerungen/system';
+import { holeKiAdapter } from './ki/index';
 import { holeMailAdapter, mailModus } from './mail/index';
 import { sichererRuecksprung } from './pfade';
 import { RepositoryFehler } from './repo/supabase/mapping';
@@ -723,4 +731,162 @@ export async function erinnerungslaufStarten(prev: ActionState, formData: FormDa
     revalidatePath('/erinnerungen/protokoll');
   }
   return ergebnis;
+}
+
+// ---------------------------------------------------------------------------
+// Import (I4a, §13.8, BE-33)
+// ---------------------------------------------------------------------------
+
+const DATEI_FEHLT = 'Bitte eine .xlsx- oder .csv-Datei auswählen.';
+const DATEI_ZU_GROSS = `Die Datei ist größer als ${IMPORT_MAX_BYTES / 1024 / 1024} MB. Bitte aufteilen.`;
+
+/** Gemeinsamer Fehlerabfang der Import-Actions (Originaldatei und Inhalte werden nie geloggt, F-50). */
+async function importSicher<T extends ActionState>(name: string, f: () => Promise<T>): Promise<T | ActionState> {
+  try {
+    return await f();
+  } catch (e) {
+    if (e instanceof RepositoryFehler) return { status: 'fehler', meldung: e.meldung };
+    console.error(name, e instanceof Error ? e.name : 'Fehler');
+    return UNERWARTET;
+  }
+}
+
+/** Strukturfehler im versteckten Feld entwurfJson als Hauptmeldung (das Feld sieht niemand). */
+function importValidierungsfehler(fehler: z.ZodError): ActionState {
+  const state = validierungsfehler(fehler);
+  const entwurf = state.feldfehler?.entwurfJson?.[0];
+  return entwurf ? { ...state, meldung: entwurf } : state;
+}
+
+/** Felder: datei (File, ≤ IMPORT_MAX_BYTES, .xlsx/.csv), blatt?, kopfzeile?. Erfolg: { status: 'ok', tabelle, zuordnung }.
+ *  Ohne Signatur-Schlüssel: { status: 'fehler', meldung: 'Import ist nicht eingerichtet.' }. */
+export async function importDateiLesen(prev: ImportDateiState, formData: FormData): Promise<ImportDateiState> {
+  void prev;
+  const sitzung = await sitzungMitRecht('geraet.importieren');
+  if (!sitzung) return KEIN_RECHT;
+  const optionen = importDateiSchema.safeParse(felder(formData, ['blatt', 'kopfzeile']));
+  if (!optionen.success) return validierungsfehler(optionen.error);
+  const datei = formData.get('datei');
+  if (!(datei instanceof File) || datei.size === 0) return { status: 'fehler', meldung: DATEI_FEHLT, feldfehler: { datei: [DATEI_FEHLT] } };
+  if (datei.size > IMPORT_MAX_BYTES) return { status: 'fehler', meldung: DATEI_ZU_GROSS, feldfehler: { datei: [DATEI_ZU_GROSS] } };
+  return importSicher('importDateiLesen', async () =>
+    importDienste.liesImportDatei(
+      sitzung,
+      { name: datei.name, groesse: datei.size, inhalt: new Uint8Array(await datei.arrayBuffer()) },
+      { blatt: optionen.data.blatt, kopfzeile: optionen.data.kopfzeile },
+    ),
+  );
+}
+
+/** Nur Demo-Modus (sonst fehler). Liest BEISPIEL_CSV wie eine hochgeladene Datei. */
+export async function importBeispielLaden(prev: ImportDateiState, formData: FormData): Promise<ImportDateiState> {
+  void prev;
+  const sitzung = await sitzungMitRecht('geraet.importieren');
+  if (!sitzung) return KEIN_RECHT;
+  if (!istDemoModus()) return { status: 'fehler', meldung: 'Die Beispieldatei gibt es nur im Demo-Modus.' };
+  const optionen = importDateiSchema.safeParse(felder(formData, ['blatt', 'kopfzeile']));
+  if (!optionen.success) return validierungsfehler(optionen.error);
+  return importSicher('importBeispielLaden', () =>
+    importDienste.liesBeispielDatei(sitzung, true, { blatt: optionen.data.blatt, kopfzeile: optionen.data.kopfzeile }),
+  );
+}
+
+/** Feld entwurfJson. Signatur ungültig → { status: 'fehler', meldung: 'Die Importdaten wurden verändert. Bitte Datei neu hochladen.' }.
+ *  Erfolg: { status: 'ok', vorschau }. */
+export async function importPruefen(prev: ImportVorschauState, formData: FormData): Promise<ImportVorschauState> {
+  void prev;
+  const sitzung = await sitzungMitRecht('geraet.importieren');
+  if (!sitzung) return KEIN_RECHT;
+  const geprueft = importPruefenSchema.safeParse(felder(formData, ['entwurfJson']));
+  if (!geprueft.success) return importValidierungsfehler(geprueft.error);
+  return importSicher('importPruefen', async () =>
+    importDienste.pruefeImportEntwurf(sitzung, await holeRepository(sitzung), geprueft.data.entwurfJson, heute()),
+  );
+}
+
+/** Felder entwurfJson, zeilen (mehrfach). Prüft neu; Fehler → { status: 'fehler', meldung, vorschau } ohne Speichern.
+ *  Erfolg: revalidatePath('/geraete', '/import/verlauf'), redirect(`/import/${id}`). */
+export async function importUebernehmen(prev: ImportVorschauState, formData: FormData): Promise<ImportVorschauState> {
+  void prev;
+  const sitzung = await sitzungMitRecht('geraet.importieren');
+  if (!sitzung) return KEIN_RECHT;
+  const geprueft = importUebernehmenSchema.safeParse(felder(formData, ['entwurfJson'], ['zeilen']));
+  if (!geprueft.success) return importValidierungsfehler(geprueft.error);
+  const ergebnis = await importSicher('importUebernehmen', async () =>
+    importDienste.uebernimmImport(sitzung, await holeRepository(sitzung), geprueft.data.entwurfJson, geprueft.data.zeilen, heute()),
+  );
+  if (ergebnis.status !== 'ok' || !('importId' in ergebnis) || !ergebnis.importId) return ergebnis;
+  revalidatePath('/geraete');
+  revalidatePath('/import/verlauf');
+  redirect(`/import/${ergebnis.importId}`);
+}
+
+// ---------------------------------------------------------------------------
+// KI-Import (I4b, §15.8, BE-39) – KI nur serverseitig hinter dem Adapter; Ein- und Ausgaben werden nie geloggt.
+// ---------------------------------------------------------------------------
+
+/** ki.einstellen; kiModus() !== null. Felder aktiv ('ja' | 'nein'), zustimmung (checkbox, Pflicht bei 'ja').
+ *  Erfolg: revalidatePath('/admin/ki', '/import'), { status: 'ok', meldung: 'KI-Import eingeschaltet' | 'KI-Import ausgeschaltet' }. */
+export async function kiImportEinstellen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const sitzung = await sitzungMitRecht('ki.einstellen');
+  if (!sitzung) return KEIN_RECHT;
+  const geprueft = kiEinstellungSchema.safeParse(felder(formData, ['aktiv', 'zustimmung']));
+  if (!geprueft.success) return validierungsfehler(geprueft.error);
+  const ergebnis = await importSicher('kiImportEinstellen', async () =>
+    kiDienste.setzeKiEinstellung(sitzung, await holeRepository(sitzung), geprueft.data.aktiv === 'ja', geprueft.data.zustimmung),
+  );
+  if (ergebnis.status === 'ok') {
+    revalidatePath('/admin/ki');
+    revalidatePath('/import');
+  }
+  return ergebnis;
+}
+
+const KI_NICHT_EINGERICHTET: ActionState = { status: 'fehler', meldung: 'KI-Import ist nicht eingerichtet.' };
+
+/** geraet.importieren + KI verfügbar. Feld entwurfJson. Erfolg: { status: 'ok', tabelle (quelle 'ki_tabelle', neu signiert),
+ *  zuordnung, zuordnungKonfidenz }. Limit → { status: 'fehler', meldung: 'Das Tageslimit für KI-Vorschläge ist erreicht. …' }. */
+export async function kiSpaltenVorschlagen(prev: ImportDateiState, formData: FormData): Promise<ImportDateiState> {
+  void prev;
+  const sitzung = await sitzungMitRecht('geraet.importieren');
+  if (!sitzung) return KEIN_RECHT;
+  const adapter = holeKiAdapter();
+  if (!adapter) return KI_NICHT_EINGERICHTET;
+  const geprueft = importPruefenSchema.safeParse(felder(formData, ['entwurfJson']));
+  if (!geprueft.success) return importValidierungsfehler(geprueft.error);
+  return importSicher('kiSpaltenVorschlagen', async () =>
+    kiDienste.kiSpaltenVorschlagen(sitzung, await holeRepository(sitzung), adapter, geprueft.data.entwurfJson, heute()),
+  );
+}
+
+const KI_DATEI_FEHLT = 'Bitte ein PDF oder ein Foto (JPEG, PNG, WebP) wählen.';
+const KI_DATEI_ZU_GROSS = 'Die Datei ist zu groß (PDF höchstens 10 MB, Foto höchstens 5 MB).';
+
+/** geraet.importieren + KI verfügbar. Felder datei (PDF ≤ KI_PDF_MAX_BYTES oder Bild ≤ KI_BILD_MAX_BYTES), keineNamenBestaetigt
+ *  (Pflicht bei Bild). Erfolg: { status: 'ok', tabelle (quelle 'ki_dokument'), zuordnung (1:1) }. */
+export async function kiDokumentLesen(prev: ImportDateiState, formData: FormData): Promise<ImportDateiState> {
+  void prev;
+  const sitzung = await sitzungMitRecht('geraet.importieren');
+  if (!sitzung) return KEIN_RECHT;
+  const adapter = holeKiAdapter();
+  if (!adapter) return KI_NICHT_EINGERICHTET;
+  const optionen = kiDokumentSchema.safeParse(felder(formData, ['keineNamenBestaetigt']));
+  if (!optionen.success) return validierungsfehler(optionen.error);
+  const datei = formData.get('datei');
+  if (!(datei instanceof File) || datei.size === 0) return { status: 'fehler', meldung: KI_DATEI_FEHLT, feldfehler: { datei: [KI_DATEI_FEHLT] } };
+  // Grobe Grenze vor dem Lesen; die genaue Grenze je Typ prüft der Dienst nach den Magic Bytes.
+  if (datei.size > Math.max(KI_PDF_MAX_BYTES, KI_BILD_MAX_BYTES)) {
+    return { status: 'fehler', meldung: KI_DATEI_ZU_GROSS, feldfehler: { datei: [KI_DATEI_ZU_GROSS] } };
+  }
+  return importSicher('kiDokumentLesen', async () =>
+    kiDienste.kiDokumentLesen(
+      sitzung,
+      await holeRepository(sitzung),
+      adapter,
+      { name: datei.name, groesse: datei.size, inhalt: new Uint8Array(await datei.arrayBuffer()) },
+      optionen.data.keineNamenBestaetigt,
+      heute(),
+    ),
+  );
 }

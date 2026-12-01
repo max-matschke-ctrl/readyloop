@@ -1,5 +1,7 @@
 # Readyloop – Designsystem (Stand 23.11.2026, ergänzt um I3M Mitarbeiter und I3 E-Mail-Erinnerungen)
 
+> **Ergänzt am 01.12.2026:** I3K, I4a und I4b stehen in `designsystem-i3k-i4.md`. Dort ersetzte Abschnitte (u. a. §6.19 und §8.12) gelten hier nicht mehr.
+
 Erweitert `corporate-design.md` und ersetzt es nicht. Grundwerte (Farben, Schriften, Plakette) bleiben, hier kommen Abstufungen, Skalen und Regeln dazu. Änderungen an Grundwerten stehen nur in §9 „Vorschlag an Max“. Entscheidungen zu Rückfragen aus der Umsetzung stehen in §10.
 Recherche dazu: `recherche-business-apps.md`, für I3M §11, für I3 §13. Mail-Vorlagen im Detail: `mail-vorlagen.md`. Umsetzung: `umsetzung.md`.
 

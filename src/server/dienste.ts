@@ -62,6 +62,7 @@ import {
   type Zeit,
 } from './dienste-basis';
 import { sha256Hex } from './pdf';
+import { PRUEFKATALOG_ENTWURF } from './katalog/pruefkatalog.entwurf';
 import { neuerToken, tokenUrl } from './token';
 import { DEMO_ROLLE_BENUTZER } from './repo/demo/daten';
 import type { Repository } from './repo/types';
@@ -292,7 +293,15 @@ async function geraetNutzung(
   };
 }
 
-/** Aus dem Katalog (freigegeben und Entwurf), alphabetisch nach Label; je Prüfart-Schlüssel ein Eintrag. */
+/** Reihenfolge der Prüfarten = Reihenfolge im Prüfkatalog (Entwurfsdatei, Quelle auch für die DB-Einträge);
+ *  unbekannte Schlüssel danach alphabetisch. F-52/US-48: „Datum gilt für“ die erste Prüfart in Katalogreihenfolge. */
+const KATALOG_RANG = new Map(PRUEFKATALOG_ENTWURF.map((k, i) => [k.schluessel, i] as const));
+function katalogRang(schluessel: string): number {
+  return KATALOG_RANG.get(schluessel) ?? Number.MAX_SAFE_INTEGER;
+}
+
+/** Aus dem Katalog (freigegeben und Entwurf), alphabetisch nach Label; je Prüfart-Schlüssel ein Eintrag,
+ *  Prüfarten je Gruppe in Katalogreihenfolge. */
 export async function listeGeraetegruppen(repo: Repository): Promise<GeraetegruppeOption[]> {
   const katalog = (await repo.listeKatalog()).filter((k) => k.freigabestatus !== 'zurueckgezogen');
   const rang = (k: KatalogEintrag) => [k.einsatzort === null ? 0 : 1, k.freigabestatus === 'freigegeben' ? 0 : 1, -k.version];
@@ -320,7 +329,10 @@ export async function listeGeraetegruppen(repo: Repository): Promise<Geraetegrup
     gruppen.set(k.geraetegruppe, g);
   }
   return [...gruppen.values()]
-    .map((g) => ({ ...g, pruefarten: g.pruefarten.sort((a, b) => a.schluessel.localeCompare(b.schluessel)) }))
+    .map((g) => ({
+      ...g,
+      pruefarten: g.pruefarten.sort((a, b) => katalogRang(a.schluessel) - katalogRang(b.schluessel) || a.schluessel.localeCompare(b.schluessel)),
+    }))
     .sort((a, b) => a.label.localeCompare(b.label, 'de'));
 }
 
@@ -457,6 +469,7 @@ export async function geraetAnlegen(
     betriebsstatus: 'in_betrieb',
     angelegtAm: jetzt,
     zugeordnetAn: null,
+    importId: null,
   };
   const pruefarten: GeraetPruefart[] = eingabe.pruefartenJson.map((p) => ({
     id: randomUUID(),

@@ -15,6 +15,7 @@ import type {
   ErinnerungPosten,
   FestgelegteFrist,
   Geraet,
+  GeraetImport,
   GeraeteKategorie,
   GeraetPruefart,
   GeraetToken,
@@ -22,6 +23,8 @@ import type {
   IsoDate,
   IsoDateTime,
   KatalogEintrag,
+  KiEinstellung,
+  KiQuelle,
   AbbestellbareMailArt,
   MailVersand,
   Mangel,
@@ -57,6 +60,24 @@ export interface DemoStand {
   erinnerungLaeufe: ErinnerungLauf[];
   mailVersand: MailVersand[];
   erinnerungPosten: ErinnerungPosten[];
+  // I4a (F-56): Import-Protokolle (append-only)
+  importe: GeraetImport[];
+  // I4b (F-58, F-63): Einstellung je Organisation (fehlt = aus), Zähler ohne Personenbezug
+  kiEinstellungen: KiEinstellung[];
+  kiAufrufe: DemoKiAufruf[];
+}
+
+/** I4b (F-63): wie Tabelle ki_aufruf – ohne Benutzer. */
+export interface DemoKiAufruf {
+  id: Id;
+  organisationId: Id;
+  zeitpunkt: IsoDateTime;
+  datum: IsoDate;
+  quelle: KiQuelle;
+  modell: string;
+  status: 'reserviert' | 'ok' | 'fehler' | 'abgelehnt';
+  tokenEin: number | null;
+  tokenAus: number | null;
 }
 
 const uuid = (praefix: string, n: number): Id => `${praefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -307,6 +328,7 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
       betriebsstatus: 'in_betrieb',
       angelegtAm: zeit(angelegtDatum, `${String(8 + (gi % 8)).padStart(2, '0')}:${String((gi * 2) % 60).padStart(2, '0')}`),
       zugeordnetAn: null,
+      importId: null,
     };
     geraete.push(geraet);
     geraetVon.set(g.inv, geraet);
@@ -688,5 +710,8 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
     erinnerungLaeufe,
     mailVersand,
     erinnerungPosten,
+    importe: [],
+    kiEinstellungen: [],
+    kiAufrufe: [],
   };
 }

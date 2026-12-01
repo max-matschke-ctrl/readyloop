@@ -1,9 +1,30 @@
 // BE-13: Mapping snake_case ↔ Vertrag (hin und zurück) und Postgres-Fehlertexte.
 import { describe, expect, it } from 'vitest';
-import type { Anlass, Bereich, FestgelegteFrist, GeraetPruefart, Mangel, Nachweis } from '@/domain/types';
+import type { Anlass, Bereich, FestgelegteFrist, GeraetPruefart, ImportEntwurf, Mangel, Nachweis } from '@/domain/types';
+import { sitzungFuerDemoRolle } from '@/server/dienste';
+import { liesBeispielDatei } from '@/server/dienste-import';
+import { KI_MELDUNG, kiSpaltenVorschlagen } from '@/server/dienste-ki';
+import { fakeKiAdapter } from '@/server/ki/fake';
+import { supabaseRepository } from '@/server/repo/supabase/repository';
+import type { Repository } from '@/server/repo/types';
+import { fakeSupabase } from './hilfen/fake-supabase';
 import {
+  importFehlerText,
+  kiEinstellungStandard,
+  SPALTEN_I4B,
+  vonKiEinstellung,
+  zuBekannteNamen,
+  zuKiAufrufId,
+  zuKiEinstellung,
   isoZeit,
   nachweisPfad,
+  SPALTEN,
+  SPALTEN_I4A,
+  vonGeraetImport,
+  vonImportAnlage,
+  vonImportKopf,
+  zuGeraetImport,
+  zuImportBestand,
   pgFehlerText,
   vonAnlass,
   vonBereich,
@@ -35,6 +56,7 @@ import {
   zuKurzRohdaten,
   zuTokenRohdaten,
   zuUebernahme,
+  RepositoryFehler,
 } from '@/server/repo/supabase/mapping';
 import { DEMO_BENUTZER_IDS, DEMO_ORG_ID, erzeugeDemoStand } from '@/server/repo/demo/daten';
 import { erzeugeDemoRepository } from '@/server/repo/demo/repository';
@@ -207,5 +229,164 @@ describe('Mapping I3M hin und zurück', () => {
     expect(zuTokenRohdaten(basis).eigeneOrganisation).toBeNull();
     expect(zuTokenRohdaten({ ...basis, geraet_id: 'g' }).eigeneOrganisation).toBeNull();
     expect(zuTokenRohdaten({ ...basis, geraet_id: 'g', gleiche_organisation: true }).eigeneOrganisation).toEqual({ geraetId: 'g' });
+  });
+});
+
+describe('Mapping I4a hin und zurück (BE-35)', () => {
+  const imp = {
+    id: '11111111-0000-4000-8000-000000000001', organisationId: DEMO_ORG_ID, quelle: 'datei' as const, dateiname: 'inventar.xlsx',
+    dateiTyp: 'xlsx' as const, dateiGroesse: 1234, dateiSha256: 'a'.repeat(64), zeilenGesamt: 12, angelegt: 7,
+    erstelltVon: DEMO_BENUTZER_IDS.marco, erstelltVonName: 'Marco Lindner', erstelltAm: '2026-12-01T09:30:00.000Z', kiModell: null,
+  };
+
+  it('GeraetImport ↔ geraet_import; Zeitstempel normalisiert', () => {
+    expect(zuGeraetImport(vonGeraetImport(imp))).toEqual(imp);
+    expect(zuGeraetImport({ ...vonGeraetImport(imp), erstellt_am: '2026-12-01 09:30:00+00' }).erstelltAm).toBe('2026-12-01T09:30:00.000Z');
+    expect(SPALTEN_I4A.geraetImport.split(', ')).toEqual(Object.keys(vonGeraetImport(imp)));
+  });
+
+  it('Geraet.importId ↔ geraet.import_id; ältere Zeilen ohne Spalte → null', () => {
+    const g = { ...erzeugeDemoStand('2026-12-01').geraete[0]!, importId: imp.id };
+    expect(vonGeraet(g).import_id).toBe(imp.id);
+    expect(zuGeraet(vonGeraet(g))).toEqual(g);
+    const { import_id: _weg, ...ohne } = vonGeraet(g);
+    void _weg;
+    expect(zuGeraet(ohne).importId).toBeNull();
+    expect(SPALTEN.geraet).toContain('import_id');
+  });
+
+  it('Herkunft import in Prüfarten bleibt erhalten', () => {
+    const p = { ...erzeugeDemoStand('2026-12-01').pruefarten[0]!, letztePruefung: '2026-03-12', letztePruefungHerkunft: 'import' as const };
+    expect(zuPruefart(vonPruefart(p))).toEqual(p);
+  });
+
+  it('Import-Kopf und Anlage für geraete_importieren: snake_case, zeile_nr, keine Frist-Felder, kein erstellt_*', () => {
+    expect(vonImportKopf(imp)).toEqual({
+      id: imp.id, organisation_id: DEMO_ORG_ID, quelle: 'datei', dateiname: 'inventar.xlsx', datei_typ: 'xlsx',
+      datei_groesse: 1234, datei_sha256: 'a'.repeat(64), zeilen_gesamt: 12,
+    });
+    const anlage = vonImportAnlage({
+      zeileNr: 4,
+      geraet: { bezeichnung: 'Leiter', inventarnummer: 'L-1', seriennummer: null, hersteller: 'Zarges', typ: null, baujahr: 2020, bereichId: 'b1', kategorie: 'wechselnd', geraetegruppe: 'leiter' },
+      pruefarten: [{ katalogSchluessel: 'leiter.wiederkehrend', bezeichnung: 'Wiederkehrende Prüfung', herstellerfristMonate: 12, herstellerfristQuelle: 'BA (Import x.csv)', letztePruefung: '2026-03-12', letztePruefungHerkunft: 'import' }],
+    });
+    expect(anlage).toEqual({
+      zeile_nr: 4,
+      geraet: { bereich_id: 'b1', bezeichnung: 'Leiter', inventarnummer: 'L-1', seriennummer: null, hersteller: 'Zarges', typ: null, baujahr: 2020, kategorie: 'wechselnd', geraetegruppe: 'leiter' },
+      pruefarten: [{ katalog_schluessel: 'leiter.wiederkehrend', bezeichnung: 'Wiederkehrende Prüfung', herstellerfrist_monate: 12, herstellerfrist_quelle: 'BA (Import x.csv)', letzte_pruefung: '2026-03-12', letzte_pruefung_herkunft: 'import' }],
+    });
+    expect(JSON.stringify(anlage)).not.toMatch(/"frist_/);
+  });
+
+  it('import_dubletten-JSON → ImportBestand; null/leer → leere Listen', () => {
+    expect(zuImportBestand({ inventarnummern: [{ wert: 'l003', geraet_id: 'g3' }, { wert: 'p001', geraet_id: null }], seriennummern: [] })).toEqual({
+      inventarnummern: [{ wert: 'l003', geraetId: 'g3' }, { wert: 'p001', geraetId: null }],
+      seriennummern: [],
+    });
+    expect(zuImportBestand(null)).toEqual({ inventarnummern: [], seriennummern: [] });
+  });
+
+  it('importFehlerText: Zeilennummer bleibt, Grund deutsch', () => {
+    expect(importFehlerText('23505', 'Zeile 7: duplicate key value violates unique constraint')).toBe('Zeile 7: Inventarnummer ist bereits vergeben.');
+    expect(importFehlerText('42501', 'Zeile 4: new row violates row-level security policy')).toBe('Zeile 4: Keine Berechtigung für diese Aktion.');
+    expect(importFehlerText('23514', 'Zeile 3: Mindestens eine Prüfart')).toBe('Zeile 3: Mindestens eine Prüfart.');
+    expect(importFehlerText('23514', 'Zeile 5: new row violates check constraint "x"')).toBe('Zeile 5: Die Eingabe verletzt eine fachliche Regel.');
+    expect(importFehlerText('22023', 'Import: 1 bis 500 Geräte je Import')).toContain('Datenbankfehler');
+  });
+});
+
+// ---------------------------------------------------------------- I4b (BE-41)
+
+describe('Mapping und Repository I4b (BE-41)', () => {
+  const ORG = '10000000-0000-4000-8000-000000000001';
+  const einstellung = {
+    organisationId: ORG, aktiv: true, zustimmungVersion: 1, modell: 'claude-sonnet-5-5',
+    geaendertVon: 'u1', geaendertVonName: 'Katrin Vogel', geaendertAm: '2026-12-01T09:30:00.000Z',
+  };
+
+  it('KiEinstellung ↔ ki_einstellung; Spaltenliste = Mapping; fehlende Zeile → aus', () => {
+    expect(zuKiEinstellung(vonKiEinstellung(einstellung))).toEqual(einstellung);
+    expect(zuKiEinstellung({ ...vonKiEinstellung(einstellung), geaendert_am: '2026-12-01 09:30:00+00' }).geaendertAm).toBe('2026-12-01T09:30:00.000Z');
+    expect(SPALTEN_I4B.kiEinstellung.split(', ')).toEqual(Object.keys(vonKiEinstellung(einstellung)));
+    expect(kiEinstellungStandard(ORG)).toEqual({ organisationId: ORG, aktiv: false, zustimmungVersion: null, modell: null, geaendertVon: null, geaendertVonName: null, geaendertAm: null });
+  });
+
+  it('GeraetImport.kiModell ↔ ki_modell; p_import nur mit ki_modell bei KI-Quelle', () => {
+    const imp = {
+      id: 'i1', organisationId: ORG, quelle: 'ki_dokument' as const, dateiname: 'liste.pdf', dateiTyp: 'pdf' as const, dateiGroesse: 9000,
+      dateiSha256: 'a'.repeat(64), zeilenGesamt: 3, angelegt: 2, erstelltVon: 'u1', erstelltVonName: 'Marco', erstelltAm: '2026-12-01T09:30:00.000Z',
+      kiModell: 'claude-sonnet-5-5',
+    };
+    expect(zuGeraetImport(vonGeraetImport(imp))).toEqual(imp);
+    const { ki_modell: _m, ...ohne } = vonGeraetImport(imp);
+    void _m;
+    expect(zuGeraetImport(ohne).kiModell).toBeNull();
+    expect(vonImportKopf(imp)).toMatchObject({ quelle: 'ki_dokument', datei_typ: 'pdf', ki_modell: 'claude-sonnet-5-5' });
+    expect(vonImportKopf({ ...imp, quelle: 'datei', dateiTyp: 'csv', kiModell: null })).not.toHaveProperty('ki_modell');
+  });
+
+  it('RPC-Antworten: Reservierung null = Limit; bekannte Namen ohne Leerwerte', () => {
+    expect(zuKiAufrufId('a-b')).toBe('a-b');
+    expect(zuKiAufrufId(null)).toBeNull();
+    expect(zuKiAufrufId('')).toBeNull();
+    expect(zuBekannteNamen([' Marco Lindner ', '', null, 'Prüfer Paul'])).toEqual(['Marco Lindner', 'Prüfer Paul']);
+    expect(zuBekannteNamen(null)).toEqual([]);
+  });
+
+  it('Repository: Einstellung lesen (fehlt → aus) und speichern (Upsert ohne Stempel), RPCs mit Parametern', async () => {
+    const { client, aufrufe } = fakeSupabase((a) => {
+      if (a.tabelle === 'ki_einstellung' && a.op === 'upsert') return { data: vonKiEinstellung(einstellung) };
+      if (a.name === 'ki_aufruf_reservieren') return { data: null };
+      if (a.name === 'ki_aufrufe_heute') return { data: 20 };
+      if (a.name === 'ki_bekannte_namen') return { data: ['Katrin Vogel'] };
+      return { data: null };
+    });
+    const repo = supabaseRepository(client, ORG);
+    expect(await repo.holeKiEinstellung(ORG)).toEqual(kiEinstellungStandard(ORG));
+    expect(aufrufe[0]).toMatchObject({ tabelle: 'ki_einstellung', einzeln: true, filter: [['eq', 'organisation_id', ORG]] });
+    expect(await repo.speichereKiEinstellung(ORG, true, 1, 'claude-sonnet-5-5', { id: 'x', name: 'ignoriert' })).toEqual(einstellung);
+    expect(aufrufe[1]).toMatchObject({
+      tabelle: 'ki_einstellung',
+      op: 'upsert',
+      werte: { organisation_id: ORG, aktiv: true, zustimmung_version: 1, modell: 'claude-sonnet-5-5' },
+      optionen: { onConflict: 'organisation_id' },
+    });
+    expect(JSON.stringify(aufrufe[1]!.werte)).not.toMatch(/geaendert/);
+    expect(await repo.kiAufrufReservieren(ORG, 'pdf', 'm', '2026-12-01')).toBeNull();
+    expect(aufrufe[2]).toMatchObject({ art: 'rpc', name: 'ki_aufruf_reservieren', args: { p_org: ORG, p_quelle: 'pdf', p_modell: 'm' } });
+    await repo.kiAufrufAbschliessen('k1', 'ok', 10, 2);
+    expect(aufrufe[3]).toMatchObject({ name: 'ki_aufruf_abschliessen', args: { p_id: 'k1', p_status: 'ok', p_token_ein: 10, p_token_aus: 2 } });
+    expect(await repo.kiAufrufeHeute(ORG, '2026-12-01')).toBe(20);
+    expect(await repo.bekannteNamen(ORG)).toEqual(['Katrin Vogel']);
+  });
+
+  it('RPC-Fehler (42501) → RepositoryFehler', async () => {
+    const { client } = fakeSupabase(() => ({ error: { code: '42501', message: 'Keine Berechtigung' } }));
+    await expect(supabaseRepository(client, ORG).bekannteNamen(ORG)).rejects.toBeInstanceOf(RepositoryFehler);
+  });
+
+  it('Dienst über Fake-Supabase: ki_aufruf_reservieren → null wird als Limit-Meldung abgebildet, kein Adapter-Aufruf', async () => {
+    const demo = erzeugeDemoRepository('2026-12-01');
+    const sitzung = (await sitzungFuerDemoRolle(demo, 'verantwortlicher'))!;
+    const { client } = fakeSupabase((a) => {
+      if (a.tabelle === 'ki_einstellung') return { data: { ...vonKiEinstellung(einstellung), organisation_id: sitzung.organisation.id } };
+      if (a.name === 'ki_bekannte_namen') return { data: [] };
+      return { data: null }; // ki_aufruf_reservieren → null (Limit)
+    });
+    const supa = supabaseRepository(client, sitzung.organisation.id);
+    const repo = Object.assign(Object.create(demo) as Repository, {
+      holeKiEinstellung: supa.holeKiEinstellung,
+      kiAufrufReservieren: supa.kiAufrufReservieren,
+      kiAufrufAbschliessen: supa.kiAufrufAbschliessen,
+      bekannteNamen: supa.bekannteNamen,
+    });
+    const ki = fakeKiAdapter();
+    const d = await liesBeispielDatei(sitzung, true);
+    const entwurf: ImportEntwurf = {
+      tabelle: d.tabelle!, zuordnung: d.zuordnung!, ueberschreibungen: [],
+      vorgaben: { bereichId: null, kategorie: null, geraetegruppe: null, pruefartBezeichnung: null, herstellerfristBestaetigt: false, herstellerfristQuelle: null },
+    };
+    expect(await kiSpaltenVorschlagen(sitzung, repo, ki, entwurf, '2026-12-01')).toEqual({ status: 'fehler', meldung: KI_MELDUNG.limit });
+    expect(ki.aufrufe()).toBe(0);
   });
 });

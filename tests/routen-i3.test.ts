@@ -90,18 +90,18 @@ describe('GET/POST /api/cron/erinnerungen', () => {
   });
 
   it('richtiger Bearer → 200 mit LaufErgebnis (nur Zahlen/Status); ?heute= wirkt im Demo-Modus; GET und POST gleich', async () => {
-    const r = await cron.GET(cronAnfrage('GET', { auth: `Bearer ${SECRET}`, query: '?heute=2026-11-30', ua: 'vercel-cron/1.0' }));
+    const r = await cron.GET(cronAnfrage('GET', { auth: `Bearer ${SECRET}`, query: '?heute=2027-03-02', ua: 'vercel-cron/1.0' }));
     expect(r.status).toBe(200);
     const e = await r.json();
     expect(Object.keys(e).sort()).toEqual(['fehler', 'laufId', 'mails', 'organisationen', 'status']);
     expect(e.status).toBe('fertig');
     expect(e.mails).toBeGreaterThan(0);
     expect(JSON.stringify(e)).not.toMatch(/@|Richter|Lindner/);
-    expect(stand().erinnerungLaeufe.at(-1)).toMatchObject({ laufDatum: '2026-11-30', ausloeser: 'vercel_cron', status: 'fertig' });
-    const zweit = await cron.POST(cronAnfrage('POST', { auth: `Bearer ${SECRET}`, query: '?heute=2026-11-30', body: '{"ausloeser":"pg_cron"}' }));
+    expect(stand().erinnerungLaeufe.at(-1)).toMatchObject({ laufDatum: '2027-03-02', ausloeser: 'vercel_cron', status: 'fertig' });
+    const zweit = await cron.POST(cronAnfrage('POST', { auth: `Bearer ${SECRET}`, query: '?heute=2027-03-02', body: '{"ausloeser":"pg_cron"}' }));
     expect(zweit.status).toBe(200);
     expect((await zweit.json()).status).toBe('bereits_gelaufen');
-    const samstag = await cron.POST(cronAnfrage('POST', { auth: `Bearer ${SECRET}`, query: '?heute=2026-12-05', body: '{"ausloeser":"pg_cron"}' }));
+    const samstag = await cron.POST(cronAnfrage('POST', { auth: `Bearer ${SECRET}`, query: '?heute=2027-03-06', body: '{"ausloeser":"pg_cron"}' }));
     expect((await samstag.json()).status).toBe('kein_werktag');
   });
 

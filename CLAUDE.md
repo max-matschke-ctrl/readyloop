@@ -25,7 +25,7 @@ Fachlicher Kontext: `docs/context/projektstand.md`. Anforderungen: `docs/require
 
 ## Nicht verhandelbar
 - Fristen nur aus freigegebenen Katalogeinträgen. Ohne Eintrag: „Frist über GBU festlegen“. Nie raten.
-- Jede Frist zeigt Quelle und Stufe (A–D).
+- Jede Frist zeigt in den Büro-Ansichten Quelle und Stufe (A–D). Mitarbeiter-Ansicht und QR-Seite dürfen ein reines „geprüft bis“ zeigen (Entscheidung Max, 25.11.2026).
 - RLS auf allen Tabellen mit Betriebsbezug.
 - KI nur serverseitig hinter Adapter, ohne Personennamen.
 - Katalogeinträge im Repo sind Entwürfe, bis ein Sicherheitsingenieur sie freigibt.

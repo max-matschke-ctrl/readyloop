@@ -319,7 +319,7 @@ export default async function GeraetDetailSeite({ params }: { params: Promise<{ 
                 <h2 id="verlauf-titel" className={H2}>
                   Verlauf
                 </h2>
-                <VerlaufListe verlauf={detail.verlauf} pruefartNamen={pruefartNamen} />
+                <VerlaufListe verlauf={detail.verlauf} pruefartNamen={pruefartNamen} betrachter={sitzung} />
               </section>
             )}
           </div>

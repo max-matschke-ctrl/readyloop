@@ -1,6 +1,6 @@
 # Anforderungen Readyloop – Pilot Mittelstand
 
-Stand 25.11.2026 (I3M umgesetzt inkl. Review-Fixes. **I3 E-Mail-Erinnerungen umgesetzt** auf Branch `erinnerungen`: §3c F-30–F-43, US-34–US-43, Rechte §6, Datenkatalog §6a, Q-47–Q-60; Regeln auf Code-Stand, u. a. `MAIL_MAX_POSTEN` 50 mit `inSumme`, Laufstatus `teilweise`, Trockenlauf. Offen: FE-15a, Rest R-I3-1 (Backlog §8.0) und Gates G-4/G-5/G-6) · Quellen: `docs/context/projektstand.md`, `docs/research/recherche-anforderungen.md` · Backlog: `docs/backlog.md`
+Stand 01.12.2026 (I3M und I3 umgesetzt. **Neue Reihenfolge, Entscheidung Max 01.12.2026: I3K → I4a → I4b**, danach I4-Rest, I5, I6, I7. Geplant: **I3K** kompakte Mitarbeiter-Ansicht (§3d F-44–F-48, US-44–US-46, Entscheidungen Max 25.11.2026), **I4a** Excel/CSV-Import, aus I4 vorgezogen (§3e F-49–F-57, US-16 → US-47–US-50), **I4b** optionaler KI-Import, aus I6 vorgezogen (§3f F-58–F-65, US-20 → US-51–US-54, Gate G-7); offene Fragen Q-61–Q-84. Offen aus früheren Runden: FE-15a, Rest R-I3-1 (Backlog §8.0), Gates G-4/G-5/G-6) · Quellen: `docs/context/projektstand.md`, `docs/research/recherche-anforderungen.md`, `docs/research/infobedarf-mitarbeiter.md` · Backlog: `docs/backlog.md`
 
 ## 1. Rahmen
 
@@ -9,23 +9,24 @@ Stand 25.11.2026 (I3M umgesetzt inkl. Review-Fixes. **I3 E-Mail-Erinnerungen umg
 - Frist wirkt erst nach Freigabe durch Verantwortlichen oder Sifa. Vorschläge kommen nur aus freigegebenen Katalogeinträgen oder aus der Herstellerangabe. Sonst: „Frist über GBU festlegen“.
 - Katalogeinträge im Repo haben Status `entwurf`, bis ein Sicherheitsingenieur sie freigibt (Name, Datum, Version). Die Regel-Engine ignoriert Entwürfe für Vorschläge; die UI zeigt sie nur als Orientierung, klar als Entwurf gekennzeichnet.
 - Unbekannte Prüfdaten werden nicht geschätzt. Jedes Prüfdatum trägt seine Herkunft.
-- MVP-Ausschlüsse aus dem Projektstand bleiben: Sperren, Prüfdienstleister-Vorschlag/Terminbuchung, mehrere Standorte (Funktion), UHF/Bluetooth, SAP, Steuerberater-Export, Push, KI für Nachweise.
+- MVP-Ausschlüsse aus dem Projektstand bleiben: Sperren, Prüfdienstleister-Vorschlag/Terminbuchung, mehrere Standorte (Funktion), UHF/Bluetooth, SAP, Steuerberater-Export, Push, KI für Nachweise. Der KI-Import (I4b) ist keine „KI für Nachweise“: Die KI erzeugt weder Nachweise noch Fristen, sie schlägt nur Stammdaten vor, die ein Mensch bestätigt (F-62).
+- „Jede Frist zeigt Quelle und Stufe“ (CLAUDE.md) gilt ab I3K so: Ein **Fristwert** (n Monate) erscheint nie ohne Quelle und Stufe. Ein reines Fälligkeitsdatum („geprüft bis …“) ohne Fristwert ist in den Mitarbeiter-Ansichten und auf der QR-Seite zulässig (Entscheidung Max 25.11.2026, F-44). In allen Büro-Ansichten (Geräteliste, Geräteakte, Prüfer-Ansicht, Mails an ADM/SIF/VER/PRF, Export) bleiben Fristwert, Quelle und Stufe Pflicht.
 
 ## 2. Priorisierung (alle Anforderungen der Recherche)
 
-Regel: Must = Gewicht 5, rechtlich zwingend oder Kern des Pilots. Gewichte unverändert übernommen; Abweichungen von „Gewicht → MoSCoW“ in Spalte Begründung. Inkrement (I1, I2, I3M, I3–I7) siehe `docs/backlog.md`. I3M (Mitarbeiter) läuft auf Wunsch von Max vor I3.
+Regel: Must = Gewicht 5, rechtlich zwingend oder Kern des Pilots. Gewichte unverändert übernommen; Abweichungen von „Gewicht → MoSCoW“ in Spalte Begründung. Inkrement (I1, I2, I3M, I3, I3K, I4a, I4b, I4–I7) siehe `docs/backlog.md`. I3M (Mitarbeiter) lief auf Wunsch von Max vor I3. Seit 01.12.2026 (Max): I3K → I4a (Import aus I4 vorgezogen) → I4b (KI-Import aus I6 vorgezogen) → I4-Rest.
 
 | ID | Anforderung (kurz) | Gew. | MoSCoW | Inkr. | Begründung / Abweichung |
 |---|---|---|---|---|---|
 | R-01 | Nachweis mit Pflichtfeldern § 14 Abs. 7 | 5 | Must | I1 | |
 | R-02 | Nachweise nicht löschbar, Nachfrist einstellbar | 5 | Must | I1 / I4 | I1: keine Löschfunktion, keine Delete-Policy. Nachfrist-Einstellung I4 |
-| R-03 | Nachweis am Einsatzort per QR/NFC ohne Login | 5 | Must | I3M / I5 | I3M: QR-Seite ohne Login (F-24); bei schlechtem Netz trägt die gedruckte Prüfplakette auf dem Etikett den Termin (TRBS 1201 lässt Plakette zu). NFC und Offline I5 |
+| R-03 | Nachweis am Einsatzort per QR/NFC ohne Login | 5 | Must | I3M / I3K / I5 | I3M: QR-Seite ohne Login (F-24); bei schlechtem Netz trägt die gedruckte Prüfplakette auf dem Etikett den Termin (TRBS 1201 lässt Plakette zu). I3K: Hauptansicht nur drei Aussagen, Nachweis der letzten Prüfung (§ 14 Abs. 7 S. 4 BetrSichV) bleibt eingeklappt auf der Seite (F-47, Q-62). NFC und Offline I5 |
 | R-04 | Frist mit Fundstelle, Stufe, Freigabe, Katalogversion | 5 | Must | I1 | |
 | R-05 | Mehrere Prüfarten je Gerät | 5 | Must | I1 | |
 | R-06 | Frist nach Prüfergebnis neu festlegen | 4 | Must | I2 | rechtlich zwingend (§ 14 Abs. 2 BetrSichV). I1 erlaubt Neufestlegung jederzeit über „Frist freigeben“. I2: Bezug auf Nachweis, Prüfer-Empfehlung, Richtung (F-13) |
 | R-07 | Anlassbezogene Prüfungen | 4 | Must | I2 | rechtlich zwingend (§ 14 Abs. 1, 3 BetrSichV). F-10 |
 | R-08 | Frist ab tatsächlichem Prüfdatum; außer Betrieb → vor Nutzung prüfen | 4 | Must | I1 / I2 | Kern der Regel-Engine (I1). „Außer Betrieb“-Logik I2 (F-11) |
-| R-09 | „Überfällig, nicht verwenden“ deutlich anzeigen | 4 | Must | I1 / I2 / I3M | Kern des Pilots. I1 Büro-Ampel, I2 Status „vor Nutzung prüfen“, I3M Nutzbarkeit für Mitarbeiter und QR-Seite (F-21) |
+| R-09 | „Überfällig, nicht verwenden“ deutlich anzeigen | 4 | Must | I1 / I2 / I3M / I3K | Kern des Pilots. I1 Büro-Ampel, I2 Status „vor Nutzung prüfen“, I3M Nutzbarkeit für Mitarbeiter und QR-Seite (F-21), I3K drei Aussagen „Mängel? Verwendbar? Geprüft?“ (F-45) |
 | R-10 | Prüferqualifikation + Warnung bei Typ-Konflikt | 4 | Should | I2 | Pflicht ist die Befähigung, nicht ihre Hinterlegung in Software. I2: Typen je Prüfer-Mitgliedschaft, nur Warnung (F-15); Gültigkeit/Nachweisdokument später |
 | R-11 | Verweis auf GBU je Frist | 3 | Should | I1 (Teil) / I2 | I1: GBU-Frist verlangt Fundstelle. I2: Titel + https-Link je Prüfart, kein Upload (F-18, Q-21) |
 | R-12 | Mängel als eigene Objekte | 5 | Must | I2 | F-14 |
@@ -43,7 +44,7 @@ Regel: Must = Gewicht 5, rechtlich zwingend oder Kern des Pilots. Gewichte unver
 | R-24 | Unveränderlicher Audit-Trail | 5 | Must | I1 / I2 | I1: Ereignisse geraet_angelegt, frist_freigegeben, nachweis_erfasst; I2: alle Typen aus F-19 |
 | R-25 | Export BG/Behörde | 5 | Must | I4 | |
 | R-26 | ISO-Audit-Berichte | 4 | Should | I7 | |
-| R-27 | Excel/CSV-Import | 5 | Must | I4 | |
+| R-27 | Excel/CSV-Import | 5 | Must | I4a | Aus I4 vorgezogen (Max 01.12.2026): Pilotkunden starten mit ihrer Excel-Liste; ohne Import ist die Ersterfassung der Engpass. F-49–F-57 |
 | R-28 | Externe Prüfdienstleister: Konto über mehrere Betriebe, Aufträge, Sammelupload | 5 | Must | I1 / I2 / I6 | I1: Prüfer-Ansicht, Mitgliedschaft je Betrieb im Datenmodell. I2: Einladen, Zuweisen, Betriebswechsel (F-8, F-15, F-17). Aufträge/Sammelupload I6 |
 | R-29 | Import aus Prüfgeräte-Software | 4 | Should | I6 | |
 | R-30 | Mehrere Standorte | 4 | Won't (Pilot) | – | MVP-Ausschluss. Datenmodell enthält Standort ab I1 |
@@ -59,7 +60,7 @@ Regel: Must = Gewicht 5, rechtlich zwingend oder Kern des Pilots. Gewichte unver
 | R-40 | Vorbefüllter Katalog, fachlich freigegeben | 5 | Must | I1 + Gate | I1: 17 Einträge als Entwurf. Freigabe = Pilot-Gate |
 | R-41 | Mehrsprachige Mitarbeiter-App | 2 | Could | I7 | |
 | R-42 | AVV, TOM, Unterauftragsverarbeiter | 5 | Must | Gate | organisatorisch, vor erstem echten Datensatz |
-| R-43 | EU-Hosting, KI ohne Personennamen | 4 | Must | I1 / I6 | CLAUDE.md: nicht verhandelbar. I1: Supabase-Region EU. KI-Adapter I6 |
+| R-43 | EU-Hosting, KI ohne Personennamen | 4 | Must | I1 / I4b | CLAUDE.md: nicht verhandelbar. I1: Supabase-Region EU. KI-Adapter aus I6 nach I4b vorgezogen (Max 01.12.2026): nur serverseitig, Namensentfernung vor dem Aufruf, standardmäßig aus, eigenes Gate G-7 (F-58–F-65) |
 | R-44 | Betriebsrats-Paket | 4 | Must | Gate G-4 (vor Pilotnutzung I3M) | Projektstand: Betriebsrat vor Pilot. Datenkatalog Mitarbeiter in §6a als Baustein |
 | R-45 | Keine Leistungsauswertung je Mitarbeiter, Löschkonzept | 4 | Should | ab I1 (Designregel) / I3M / I3 | Designregel gilt ab I1: keine Auswertung je Person. I3M: Sichtbarkeit, 90-Tage-Pseudonymisierung der Übernahmen, Lösen bei Austritt (F-27). I3: Versandprotokoll ohne Filter/Zählung je Person, MA-Hinweise ohne Gerät in der Ansicht und nach 90 Tagen ohne Empfänger (F-41) |
 
@@ -77,6 +78,8 @@ Ergänzende Anforderungen aus Projektstand und Vorgaben dieser Runde:
 | P-08 | Demo-Schutz: Demo in Produktion nur mit `READYLOOP_DEMO=1` (Q-9) | Must | I2 |
 | P-09 | Mitarbeiter-Funktionen gleichwertig am Handy und am Büro-PC: responsive Web-App, gleicher Login, keine Funktion setzt App-Installation, Kamera-Zugriff, Service Worker oder Push voraus (Vorgabe Max 20.11.2026, F-29) | Must | I3M |
 | P-10 | E-Mail nur serverseitig hinter austauschbarem `MailAdapter` (Resend; wie der KI-Adapter); Demo/Dev ohne Versand mit Mail-Vorschau; Auslöser Vercel Cron und `pg_cron` gleichwertig, Lauf mit injizierbarem „heute“ (F-36, F-37; Vorgabe Max 23.11.2026) | Must | I3 |
+| P-11 | Kompakte Mitarbeiter-Ansicht: je Gerät nur drei Aussagen (offene Mängel? verwendbar? aktuell geprüft?) in „Meine Geräte“, Gerätesuche MA und QR-Seite; Büro-Ansichten unverändert mit Quelle und Stufe (Vorgabe Max 25.11.2026, F-44–F-48) | Must | I3K |
+| P-12 | KI-Import optional: standardmäßig aus; aktiv nur mit `ANTHROPIC_API_KEY` **und** bewusster Einschaltung durch den Admin des Betriebs; KI nur hinter `KiAdapter`, Demo mit deterministischem Fake-Adapter; ohne KI funktioniert der Excel-Import unverändert (Vorgabe Max 01.12.2026, F-58) | Must | I4b |
 
 ## 3. Fachregeln Regel-Engine (verbindlich für I1)
 
@@ -203,7 +206,7 @@ Umfang: Rolle Mitarbeiter (MA), „Meine Geräte“, Übernahme/Rückgabe, Zuord
 **F-24 Geräte-Token und öffentliche QR-Seite (R-03, US-18).**
 - Jedes Gerät hat genau einen aktiven Token: 16 Byte aus einem kryptografisch sicheren Zufallsgenerator, base64url ohne Auffüllung, 22 Zeichen (128 Bit). Der Token entsteht beim Anlegen des Geräts; für den Bestand legt die Migration Tokens an. „Aufkleber erneuern“ (`etikett.verwalten`) deaktiviert den alten Token sofort und legt einen neuen an; Ereignis `etikett_erneuert`.
 - URL `{NEXT_PUBLIC_SITE_URL}/g/{token}`. Falsches Format, unbekannter oder deaktivierter Token ergeben dieselbe Seite „Dieser Aufkleber ist nicht gültig.“ mit HTTP 404, ohne Unterscheidung.
-- Inhalt ohne Login: Betrieb (Name), Bezeichnung, Inventarnummer, Hersteller, Typ; Nutzbarkeit (F-21) mit Grund; Gesamtstatus; nächste Fälligkeit; je Prüfart: Bezeichnung, Status, fällig am, Frist (Monate, Quelle, Stufe, Fundstelle) oder „Frist über GBU festlegen“, letzte Prüfung mit Herkunft, letzter Nachweis (Prüfdatum, Ergebnis, Prüfername); Zeitpunkt „Stand“.
+- Inhalt ohne Login (Datenumfang; **Darstellung ab I3K nach F-47**: Hauptansicht nur drei Aussagen, Prüfnachweis eingeklappt ohne Frist, Quelle, Stufe, Herkunft): Betrieb (Name), Bezeichnung, Inventarnummer, Hersteller, Typ; Nutzbarkeit (F-21) mit Grund; Gesamtstatus; nächste Fälligkeit; je Prüfart: Bezeichnung, Status, fällig am, Frist (Monate, Quelle, Stufe, Fundstelle) oder „Frist über GBU festlegen“, letzte Prüfung mit Herkunft, letzter Nachweis (Prüfdatum, Ergebnis, Prüfername); Zeitpunkt „Stand“.
 - Nicht enthalten: Personennamen außer dem Prüfernamen aus dem Nachweis (Pflichtinhalt § 14 Abs. 7 BetrSichV); kein Halter, keine Zuordnung, kein Freigebender, kein Melder; keine Mängelbeschreibungen (nur der Grund „Gefährlicher Mangel offen“); kein Nachweis-PDF (Q-38); keine Bereichsnamen; kein Verlauf (je Prüfart nur der neueste Nachweis, nur offene Anlässe).
 - Keine internen IDs (weder Gerät noch Organisation, Prüfart, Nachweis oder Anlass), damit sich alter und neuer Aufkleber nicht verknüpfen und Geräte keinem Betrieb zuordnen lassen. Prüfarten tragen in den Rohdaten nur eine laufende Nummer je Gerät (`nr`), Nachweise und Anlässe verweisen über `pruefart_nr`. Einzige Ausnahme: Ist der Aufrufer angemeldet, aktives Mitglied der Geräte-Organisation und ist diese seine aktuelle Organisation der Sitzung, erhält der Server zusätzlich die Geräte-ID (für MA-Kurzansicht und Link „Geräteakte öffnen“). Anonyme und fremde Aufrufer erhalten sie nie; ein geratener Organisationsparameter hilft nicht.
 - Antwort mit `Cache-Control: no-store`, `Referrer-Policy: same-origin`, `robots: noindex, nofollow`. `same-origin` statt `no-referrer`, weil Chrome bei `no-referrer` für Formular-POST ohne JavaScript `Origin: null` sendet und Next.js die Server Action dann ablehnt; die Token-URL geht weiterhin an keine fremde Origin (externe Links und Ressourcen erhalten keinen Referrer).
@@ -349,9 +352,157 @@ Rangfolge aller Stufen (dringlicher rechts): `v{größtes s}` < … < `v{kleinst
 |---|---|---|
 | `erinnerung_einstellung_gespeichert` | null | `bereichId`, `bereich`, `alt` (Einstellung oder null = Standard), `neu` |
 
-Versand, Posten, Läufe und Abmeldungen erzeugen kein Ereignis (eigenes Protokoll bzw. persönliche Einstellung).
+Versand, Posten, Läufe und Abmeldungen erzeugen kein Ereignis (eigenes Protokoll bzw. persönliche Einstellung). Ergänzt in I4a (F-56) und I4b (F-65).
 
 **F-43 Service-Zugriff ohne Benutzer (Erweiterung F-8, Q-54).** Lauf, One-Click-Abmeldung und Webhook haben keine Benutzersitzung. Sie verwenden den Service-Role-Schlüssel ausschließlich in `src/server/supabase/system.ts`, importiert nur vom System-Repository; jede Abfrage filtert ausdrücklich nach `organisation_id`; Schreiben nur in die I3-Tabellen (über RPCs, die nur `service_role` ausführen darf). Fachdaten aus Benutzeraktionen laufen weiter nur über den Benutzer-Client (RLS).
+
+## 3d. Fachregeln Inkrement I3K – Kompakte Mitarbeiter-Ansicht
+
+Umfang: Darstellung in „Meine Geräte“, Gerätesuche MA und öffentlicher QR-Seite; eine reine Domänenfunktion für die drei Aussagen; zwei abgeleitete Felder im Status-Kern. **Unverändert:** Rechte-Matrix, RLS, RPCs, Migrationen, Datensparsamkeit (F-27), Nutzbarkeit F-21, Übernahmeregeln F-23, Büro-Ansichten, Mails. Grundlage: Entscheidungen Max 25.11.2026, Recherche `docs/research/infobedarf-mitarbeiter.md`. Alle Regeln aus §3 bis §3c gelten weiter.
+
+**F-44 Grundsatz und Geltung (P-11).**
+- Ein Mitarbeiter braucht je Gerät genau drei Aussagen: **Hat es offene Mängel? Ist es verwendbar? Ist es aktuell geprüft?** Mehr nicht. Keine Prüfartliste, keine Frist in Monaten, keine Quelle, keine Stufe, keine Fundstelle, keine Herkunft des Prüfdatums, kein „bald fällig“ als Warnung, kein Text „Frist über GBU festlegen“.
+- Gilt für: `/meine-geraete` (beide Abschnitte), `/meine-geraete/suchen` (Treffer) und `/g/[token]` (alle Betrachter: anonym, MA, andere Rollen). Zur Identifikation bleiben Bezeichnung, Inventarnummer, Prüfplakette (Erkennungszeichen, zeigt den Termin der Aussage 3), auf der QR-Seite zusätzlich Betrieb und „Stand“. Die Aktionen (Übernehmen, Zurückgeben, Mangel melden, Anmelden …, Geräteakte öffnen) bleiben nach F-23, F-24, F-26 unverändert.
+- „Geprüft bis {Datum}“ ist ein Fälligkeitsdatum ohne Fristwert und braucht in diesen Ansichten keine Quelle und Stufe (§1). In Büro-Ansichten bleiben Fristwert, Quelle und Stufe Pflicht – nicht verhandelbar.
+- Nicht geändert werden: welche Daten der Server liefert (`GeraetStatusKern` behält `pruefarten` mit Frist für die Büro-nahe Nutzung und den eingeklappten Nachweis), wer was sehen darf, RLS und `geraet_oeffentlich`.
+
+**F-45 Die drei Aussagen (Domänenfunktion `kompaktAussagen`, rein und deterministisch).** Eingabe ist der Status-Kern nach F-21 (über **alle** Prüfarten und **alle** offenen Mängel, unabhängig vom Betrachter).
+1. **Mängel** – offen = Status `offen` oder `in_bearbeitung`: keiner → `keine` („Keine offenen Mängel“); mindestens ein gefährlicher → `gefaehrlich` („Gefährlicher Mangel gemeldet“, bei n > 1 „· {n} Mängel offen“); sonst → `offen` („1 Mangel gemeldet“ / „{n} Mängel gemeldet“). Nie eine Beschreibung, nie ein Melder.
+2. **Verwendbar** – genau die Nutzbarkeit nach F-21 (keine neue Regel): `verwendbar` → „Verwendbar“ mit dem Satz „Vor Benutzung auf sichtbare Schäden prüfen.“ (§ 4 Abs. 5 BetrSichV, Q-64); `unklar` → „Vor Nutzung Verantwortlichen fragen“; `nicht_verwenden` → „Nicht verwenden“ mit Kurzgrund (erste zutreffende Regel): Betriebsstatus ≠ `in_betrieb` → „Außer Betrieb“; gefährlicher Mangel → „Gefährlicher Mangel gemeldet“; Prüfaussage `ueberfaellig` → „Prüfung überfällig“; Prüfaussage `vor_nutzung_pruefen` mit Grund `nicht_bestanden` → „Letzte Prüfung nicht bestanden“, mit Grund `anlass` → „Muss vor der Nutzung geprüft werden“. „Nicht verwenden“ steht immer zuerst (F-21).
+3. **Geprüft** – über alle Prüfarten, erste zutreffende Regel:
+   a. Mindestens eine Prüfart mit `faelligAm` < heute (Status `ueberfaellig` oder `vor_nutzung_pruefen` mit Grund `ausser_betrieb`) → `ueberfaellig` mit `seit` = frühestes überschrittenes `faelligAm` („Prüfung überfällig seit {TT.MM.JJJJ}“).
+   b. Mindestens eine Prüfart `vor_nutzung_pruefen` mit Grund `anlass` oder `nicht_bestanden` → `vor_nutzung_pruefen` („Prüfung vor der Nutzung nötig“ bzw. „Letzte Prüfung nicht bestanden“); `nicht_bestanden` hat Vorrang vor `anlass`.
+   c. Mindestens eine Prüfart `unbekannt` → `unbekannt` („Prüfdatum unbekannt“).
+   d. Mindestens eine Prüfart `gbu` oder Gerät ohne Prüfart → `nicht_festgelegt` („Prüftermin noch nicht festgelegt“).
+   e. Sonst (alle `ok` oder `bald_faellig`) → `geprueft_bis` mit `datum` = `naechsteFaelligkeit` („Geprüft bis {TT.MM.JJJJ}“). `bald_faellig` erzeugt keinen Warnhinweis.
+- Die Aussagen sind unabhängig voneinander: Ein gefährlicher Mangel ändert nicht die Prüfaussage; eine überfällige Prüfung nicht die Mängelaussage. Der Kurzgrund bei „Nicht verwenden“ verweist auf die Aussage, die den Ausschlag gibt.
+- Zustand nie nur über Farbe: jede Aussage mit Symbol und Text (F-21, ASR A1.3, WCAG 1.4.1).
+
+**F-46 Meine Geräte und Gerätesuche (MA).** Je Gerät eine Karte: Prüfplakette, Bezeichnung, Inventarnummer (Suche zusätzlich Bereich, wie bisher), Halter-Zeile wie bisher („Ihnen zugeordnet“, „Von Ihnen übernommen seit …“, „Wird von einer anderen Person genutzt“, „Frei“ – F-27 unverändert), die drei Aussagen in der Reihenfolge Verwendbar · Geprüft · Mängel, darunter die Aktionen. Die aufklappbare Liste „Prüfungen (n)“ entfällt. Sortierung und Sammelmeldung „{n} Geräte nicht verwenden“ bleiben.
+
+**F-47 Öffentliche QR-Seite (ersetzt die Darstellung in F-24, Datenumfang und Kopfzeilen von F-24 bleiben).**
+- Reihenfolge: „Verwendbar“-Aussage groß (bei „Nicht verwenden“ als Band vor allem anderen), Kennung (Bezeichnung, Inventarnummer, Betrieb, Prüfplakette), „Geprüft“- und „Mängel“-Aussage, Aktionen, eingeklappter Bereich, Fuß mit „Stand“.
+- Mängelaussage auch für anonyme Betrachter: Anzahl offener Mängel und ob ein gefährlicher dabei ist, ohne Beschreibung (Q-61). Die Daten liefert `geraet_oeffentlich` schon heute (`offene_maengel` mit Schwere); neu ist nur die Anzeige.
+- Eingeklappter Bereich „Nachweis der letzten Prüfung“ (`<details>`, standardmäßig zu; bei Kategorie `wechselnd` mit dieser Beschriftung, sonst „Prüfnachweis“): je Prüfart Bezeichnung, letzte Prüfung (Datum) und Ergebnis des neuesten Nachweises, Prüfername wie bisher (Q-63). **Ohne** Frist, Quelle, Stufe, Fundstelle, Herkunft, Status je Prüfart. Grund: § 14 Abs. 7 S. 4 BetrSichV verlangt bei wechselnden Einsatzorten einen Nachweis über die letzte Prüfung am Einsatzort (R-03, Must, Q-62).
+- Hersteller und Typ stehen nur noch im eingeklappten Bereich.
+- Seitentitel (Metadaten) unverändert „{Bezeichnung} – {Nutzbarkeit kurz}“.
+
+**F-48 Übernahme bei unbekanntem Prüfdatum (bestätigt Q-30; Entscheidung Max 25.11.2026).**
+- Gesamtstatus `unbekannt` oder `gbu` sperrt die Übernahme **nicht** (Nutzbarkeit `unklar`). Vor „Gerät übernehmen“ steht der Hinweis „Prüfdatum unbekannt. Vor der Nutzung beim Verantwortlichen nachfragen.“ (bei `gbu`: „Prüftermin noch nicht festgelegt. Vor der Nutzung beim Verantwortlichen nachfragen.“). Die Empfehlung der Recherche (unbekannt wie „nicht verwenden“) ist damit abgelehnt; die Sifa prüft das im Pilot (O-1, Q-65).
+- „Nicht verwenden“ sperrt weiter (F-23, Q-29), in App und Datenbank.
+- Code-Stand 01.12.2026 (geprüft): Die Übernahme ist bei unbekanntem Prüfdatum **nicht** gesperrt – `uebernahmeHinweis()` in `src/domain/nutzung.ts` blockiert nur `nicht_wechselnd`, `ausser_betrieb`, `nicht_verwenden`; `app.geraet_nicht_verwenden()` (Migration I3M) prüft nur Betriebsstatus, gefährliche Mängel, offene Anlässe, abgelaufene Fristen und `nicht_bestanden`, nicht `letzte_pruefung is null`. Ein Paket zum Lockern entfällt; I3K sichert den Stand mit Regressionstests (Backlog BE-29).
+
+## 3e. Fachregeln Inkrement I4a – Excel/CSV-Import
+
+Umfang: Upload `.xlsx`/`.csv`, Spaltenzuordnung mit Vorschlag, Vorgaben und Werte je Zeile, Vorschau mit Validierung und Dublettenprüfung, Bestätigung mit abwählbaren Zeilen, atomare Übernahme, Protokoll und Ereignisse, Demo-Beispieldatei. **Nicht in I4a:** Export (R-25), Aufbewahrungs-Nachfrist, Ausmustern, Stammdaten bearbeiten (bleiben I4), Import von Nachweisen/PDFs, Mängeln, Anlässen, Prüfer-Zuweisungen, Zuordnungen, Fristen; Import aus Prüfgeräte-Software (I6); Bearbeiten einzelner Zellen in der Vorschau; Rücknahme eines Imports (Q-76). Alle Regeln aus §3 bis §3d gelten weiter.
+
+**F-49 Rechte und Umfang.** Neue Aktion `geraet.importieren`: ADM für alle Bereiche, VER nur für eigene Bereiche (wie `geraet.anlegen`); SIF, PRF, MA nicht (Q-73). Ein Import legt nur Geräte mit Prüfarten an – genau das, was „Gerät anlegen“ (US-03, `geraetAnlegenSchema`) kann, plus die Datumsherkunft `import`. Jede Zeile der Datei ist ein Gerät.
+
+**F-50 Datei lesen.**
+- Formate: `.xlsx` (Office Open XML) und `.csv`. `.xls`, `.ods`, `.numbers` → „Bitte als .xlsx oder .csv speichern.“ Erkennung über Endung **und** Inhalt (xlsx: ZIP-Signatur `PK\x03\x04`; csv: kein Nullbyte in den ersten 8 KB).
+- Grenzen: Datei ≤ 5 MB (`IMPORT_MAX_BYTES`); xlsx entpackt ≤ 50 MB (`IMPORT_MAX_ENTPACKT_BYTES`, geprüft im ZIP-Zentralverzeichnis **vor** dem Entpacken, Schutz vor ZIP-Bomben); ≤ 500 Datenzeilen (`IMPORT_MAX_ZEILEN`, Q-70); ≤ 50 Spalten; Zelle ≤ 500 Zeichen (länger → gekürzt mit Warnung). Mehr Zeilen → Fehler „Die Datei hat {n} Zeilen. Höchstens 500 je Import – bitte aufteilen.“ (kein stilles Abschneiden).
+- xlsx: Blattwahl (Default erstes sichtbares Blatt), nur zwischengespeicherte Zellwerte (keine Formelauswertung), Datumszellen → `YYYY-MM-DD`, Zahlen ohne Tausendertrennzeichen, verbundene Zellen nur im ersten Feld. Bibliothek: `read-excel-file` (Q-67).
+- csv: Zeichensatz UTF-8 (mit oder ohne BOM), sonst Windows-1252 (Excel „CSV (Trennzeichen-getrennt)“); Trennzeichen automatisch `;`, `,` oder Tab (häufigstes in der Kopfzeile außerhalb von Anführungszeichen); Anführungszeichen nach RFC 4180. Eigener Parser in der Domäne, keine Bibliothek.
+- Kopfzeile: Default die erste nicht leere Zeile, wählbar 1–20. Leere Kopfzellen → „Spalte {Buchstabe}“. Komplett leere Zeilen werden übersprungen; die Zeilennummer der Datei bleibt erhalten (Meldungen nennen „Zeile {n}“ wie in Excel).
+- Die **Originaldatei wird nicht gespeichert** – weder in Storage noch in der Datenbank noch in Logs. Gespeichert werden nur Dateiname (≤ 200 Zeichen, ohne Pfad), Typ, Größe und SHA-256 im Import-Protokoll (F-56).
+- Die gelesene Tabelle geht an den Browser (für Zuordnung und Vorschau) und mit jeder weiteren Aktion zurück. Der Server signiert sie (HMAC-SHA256, `IMPORT_SIGNATUR_SECRET`, Q-75) und prüft die Signatur bei jedem Schritt; eine veränderte Tabelle wird abgelehnt („Die Importdaten wurden verändert. Bitte Datei neu hochladen.“). Alles wird bei jedem Schritt vollständig neu validiert.
+
+**F-51 Spaltenzuordnung.**
+- Zielfelder: Bezeichnung (Pflicht), Inventarnummer, Seriennummer, Hersteller, Typ, Baujahr, Bereich, Kategorie, Gerätegruppe, Prüfart, Letzte Prüfung, Herstellerfrist (Monate), Quelle der Herstellerfrist. Je Zielfeld höchstens eine Spalte; eine Spalte höchstens einem Zielfeld; nicht zugeordnete Spalten werden ignoriert (Vorschau nennt sie).
+- Automatischer Vorschlag über Spaltennamen: Kopf normalisiert (klein, Umlaute → ae/oe/ue, ß → ss, Satzzeichen und Leerraum entfernt) und mit einer festen Synonymliste je Zielfeld verglichen (exakt vor „beginnt mit“; bei Gleichstand die linke Spalte). Beispiele: „Inv.-Nr.“, „Inventar-Nr“ → Inventarnummer; „Fabriknummer“, „S/N“ → Seriennummer; „geprüft am“, „Prüfdatum“, „letzte Prüfung“ → Letzte Prüfung; „Abteilung“, „Bereich“ → Bereich. Mehrdeutige Köpfe wie „Name“, „Nr.“, „ID“ werden **nicht** vorgeschlagen.
+- **Herstellerfrist wird nie automatisch zugeordnet** (F-55, Q-69). Spalten wie „Prüfintervall“ zeigt die Vorschau als „nicht übernommen“.
+- Die Person kann jeden Vorschlag ändern. Ohne zugeordnete Bezeichnung keine Vorschau.
+
+**F-52 Vorgaben und Werte je Zeile.**
+- **Bereich, Kategorie, Gerätegruppe** je Zeile aus der Spalte oder als **Vorgabe für alle**; Spaltenwert vor Vorgabe. Zusätzlich je Zeile in der Vorschau überschreibbar (Auswahlfeld) – das ist die einzige Bearbeitung in der Vorschau.
+- Bereich: Abgleich des Zellwerts mit den Bereichsnamen der Organisation (normalisiert, exakt). Wählbar und gültig sind nur Bereiche, in denen die Person anlegen darf (VER: eigene). Unbekannter Name → Fehler „Bereich ‚{x}‘ gibt es nicht“; fremder Bereich bei VER → Fehler „Bereich ‚{x}‘ gehört nicht zu Ihren Bereichen“.
+- Kategorie: `personenbezogen` | `ortsgebunden` | `wechselnd` oder Synonyme („PSA“, „persönlich“ → personenbezogen; „fest“, „stationär“, „ortsfest“ → ortsgebunden; „mobil“, „Pool“, „wechselnd“, „ortsveränderlich“ → wechselnd). Sonst Fehler.
+- Gerätegruppe: Abgleich mit Schlüssel oder Label der Katalog-Gerätegruppen (`listeGeraetegruppen`, auch Entwürfe – wie „Gerät anlegen“), normalisiert, exakt; sonst „Sonstiges (ohne Katalogeintrag)“ mit Hinweis. Kein unscharfer Abgleich in I4a (das ist Aufgabe von I4b).
+- Prüfarten je Gerät: Gerätegruppe aus dem Katalog → alle Prüfarten der Gruppe (wie „Gerät anlegen“ vorausgewählt). „Sonstiges“ → eine freie Prüfart mit der Bezeichnung aus der Spalte „Prüfart“, sonst aus der Vorgabe „Bezeichnung der Prüfart“ (Default „Wiederkehrende Prüfung“); fehlt beides → Fehler.
+- **Letzte Prüfung** gilt für genau eine Prüfart: bei einer Katalog-Gruppe mit mehreren Prüfarten für die erste in Katalogreihenfolge (die Vorschau zeigt „Datum gilt für: {Prüfart}“); alle übrigen Prüfarten erhalten „Prüfdatum unbekannt“ (Q-71). Erkannte Formate: Datumszelle (xlsx), `TT.MM.JJJJ`, `T.M.JJJJ`, `JJJJ-MM-TT`, Excel-Seriennummer (1900-System, 1–100 000), `TT.MM.JJ` (→ 20JJ, mit Warnung, Q-74). **Nur Monat/Jahr** (z. B. „03/2025“, „März 2025“), Freitext („ca. 2023“, „siehe Ordner“), Datum in der Zukunft oder vor 1950 → **kein Datum** (Prüfdatum unbekannt) mit Warnung bzw. Fehler – nie schätzen (§1).
+- Baujahr 1950–2100, sonst Fehler; Inventarnummer ≤ 60, Seriennummer/Hersteller/Typ ≤ 120, Bezeichnung 2–120 Zeichen (Regeln aus `geraetAnlegenSchema`). Leere Zellen = nicht angegeben. Einsatzort wird nicht importiert (wie Bereich, F-1); ändern über die Geräteakte.
+
+**F-53 Validierung und Dubletten.**
+- Je Zeile Status `fehler` (nicht importierbar, nicht wählbar), `warnung` (importierbar, standardmäßig abgewählt) oder `bereit` (standardmäßig gewählt); jede Meldung nennt Zeile, Feld und Grund in einem Satz.
+- Fehler: Pflichtfeld fehlt (Bezeichnung, Kategorie, Bereich, mindestens eine Prüfart), ungültiger Wert (F-52), Inventarnummer im Betrieb vorhanden, Inventarnummer doppelt in der Datei (die zweite und jede weitere Zeile; die erste bleibt gültig), Herstellerfrist ohne Quelle oder außerhalb 1–120.
+- Warnungen: Seriennummer im Betrieb vorhanden oder doppelt in der Datei (Q-72), Datum zweistellig, Datum verworfen (nur Monat, Freitext), Zelle gekürzt, Gerätegruppe nicht erkannt („Sonstiges“).
+- Vergleich für Dubletten: Wert getrimmt, Kleinschreibung, innerer Leerraum und Bindestriche entfernt (`normalisiereNummer`); Inventarnummer und Seriennummer jeweils über **alle** Geräte der Organisation, auch in Bereichen, die ein VER nicht sieht. Dafür liefert der Server nur, **ob** ein Wert existiert, und die Geräte-ID nur, wenn das Gerät im Geltungsbereich liegt (dann Link „Vorhandenes Gerät öffnen“); sonst „in einem anderen Bereich vorhanden“ (Supabase: RPC `import_dubletten`, F-56).
+- Die Prüfung läuft beim Erstellen der Vorschau und bei der Übernahme erneut (Bestand kann sich dazwischen ändern).
+
+**F-54 Vorschau und Bestätigung.**
+- Vorschau je Zeile: Auswahl (Checkbox), Zeilennummer, Status, Bezeichnung, Inventarnummer, Bereich, Kategorie, Gerätegruppe, Prüfarten mit „Letzte Prüfung {Datum} (Import)“ bzw. „Prüfdatum unbekannt“, Meldungen. Oben Zähler „{n} bereit · {m} mit Warnung · {k} mit Fehler“ und Filter nach Status.
+- **Nichts wird ohne Bestätigung gespeichert.** Knopf „{n} Geräte anlegen“ (n = gewählte Zeilen ohne Fehler, ≥ 1). Vor dem Absenden ein Satz: „Fristen werden danach wie bei ‚Gerät anlegen‘ vorgeschlagen und müssen freigegeben werden.“
+- Übernahme ist **atomar**: alle gewählten Zeilen oder keine. Scheitert die Neuprüfung (z. B. Inventarnummer inzwischen angelegt), wird nichts gespeichert und die Vorschau mit den neuen Fehlern gezeigt.
+- Nach Erfolg: Weiterleitung auf das Protokoll `/import/{id}` mit Liste der angelegten Geräte (Link je Gerät) und dem Hinweis, als Nächstes Fristen freizugeben.
+- Je Gerät entsteht ein Token (F-24) wie beim Anlegen; Etiketten druckt man danach über `/etiketten` (Filter Bereich/Kategorie).
+
+**F-55 Herkunft und Fristen (nicht verhandelbar).**
+- Importierte letzte Prüfdaten speichern die Herkunft `import` („Import aus Datei“). Die Herkunft erscheint in der Geräteakte, im Verlauf und später im Export; für den Status zählt das Datum wie ein Prüfbericht. Kein Datum → `unbekannt`.
+- **Fristen entstehen nur auf dem bestehenden Weg:** Vorschlag aus freigegebenem Katalogeintrag oder Herstellerangabe nach F-2/F-3 und Freigabe durch SIF/VER nach F-4, sonst „Frist über GBU festlegen“. Ein Import setzt nie `frist_*`.
+- Eine Frist-/Intervall-Spalte der Datei wird **nur** übernommen, wenn die Person sie ausdrücklich dem Feld „Herstellerfrist (Monate)“ zuordnet, für diesen Import bestätigt „Diese Spalte enthält Angaben des Herstellers (z. B. aus der Betriebsanleitung)“ und eine Quelle angibt (Spalte „Quelle der Herstellerfrist“ oder Vorgabetext, ≥ 3 Zeichen). Gespeichert als `herstellerfristMonate` + `herstellerfristQuelle` = „{Quelle} (Import {Dateiname})“; wirksam wird sie erst über den Vorschlag `hersteller` und eine Freigabe (F-3, F-4). Eine GBU-Frist ist per Import **nicht** möglich (F-4 verlangt Freigabe mit Begründung durch SIF/VER; ADM darf nicht freigeben) – Q-69.
+
+**F-56 Protokoll und Ereignisse (R-24).**
+- Je Import ein Datensatz `geraet_import`: Organisation, Quelle (`datei`; ab I4b `ki_tabelle`, `ki_dokument`), Dateiname, Typ, Größe, SHA-256, Zeilen gesamt, angelegt, erstellt von (ID, Name), Zeitpunkt; ab I4b Modell. Unveränderlich, kein Löschen. Jedes angelegte Gerät trägt `import_id`.
+- Ereignisse (Supabase per Trigger, Demo durch den Dienst):
+
+  | Typ | geraetId | daten |
+  |---|---|---|
+  | `geraete_importiert` (neu) | null | `importId`, `quelle`, `dateiname`, `zeilenGesamt`, `angelegt`, `bereichIds` |
+  | `geraet_angelegt` (erweitert) | ✓ | wie bisher + `importId` (nur bei Import) |
+
+- Sicht: ADM alle Importe der Organisation; VER nur eigene Importe; Geräte-Verlauf zeigt „Gerät angelegt (Import vom {Datum})“ für alle mit `verlauf.lesen`. SIF, PRF, MA kein Import-Protokoll.
+
+**F-57 Demo-Modus.** Import vollständig ohne Supabase: In-Memory-Repository legt Geräte, Prüfarten, Tokens, Protokoll und Ereignisse an; Dubletten gegen die Demo-Geräte. Zusätzlich Knopf „Beispieldatei verwenden“ (nur Demo): eine eingebaute CSV mit typischen Fällen (gültige Zeilen, Inventarnummer L-003 schon vorhanden, Dublette in der Datei, fehlende Bezeichnung, Datum in der Zukunft, „03/2025“, unbekannter Bereich, Kategorie-Synonyme, Gerätegruppen „Leiter“/„Feuerlöscher“, Spalte „Prüfintervall“, Spalte „Verantwortlicher“ mit fiktivem Namen für I4b). Signatur im Demo-Modus mit festem Entwicklungsschlüssel.
+
+## 3f. Fachregeln Inkrement I4b – KI-Import (optional)
+
+Umfang: KI-Vorschläge für Excel/CSV mit unklarer Struktur (Spaltenzuordnung), PDF mit Textebene (Inventarlisten, Prüfberichte) und Foto eines Typenschilds; alles läuft in **dieselbe** Vorschau und Bestätigung wie I4a (F-54). Admin-Schalter mit Zustimmung, Grenzen, Fake-Adapter für Demo. **Nicht in I4b:** KI für Nachweise oder Fristen, gescannte PDFs ohne Textebene, mehrere Fotos je Gerät, KI-Chat, Sammelupload für Prüfdienstleister (I6). Alle Regeln aus §3 bis §3e gelten weiter.
+
+**F-58 Verfügbarkeit (P-12).**
+- KI-Modus (`kiModus()`): Demo-Modus → `fake` (immer, ohne Schlüssel); Supabase-Modus mit `ANTHROPIC_API_KEY` → `claude`; sonst `null`.
+- KI-Funktionen sind **sichtbar und nutzbar** nur, wenn `kiModus() ≠ null` **und** der Admin des Betriebs den KI-Import eingeschaltet hat (Einstellung je Organisation, **Default aus**, auch im Demo-Modus). Ist eines nicht erfüllt, sieht niemand – auch kein Admin außer der Einstellungsseite bei `kiModus() ≠ null` – KI-Knöpfe, -Hinweise oder -Seiten; Server-Actions lehnen ab. Der Excel/CSV-Import funktioniert immer.
+- Einschalten (Recht `ki.einstellen`, nur ADM): Seite `/admin/ki` zeigt den Zustimmungstext (`KI_ZUSTIMMUNG_TEXT`, Version `KI_ZUSTIMMUNG_VERSION`) mit Pflicht-Checkbox „Ich habe das gelesen und schalte den KI-Import für {Betrieb} ein.“ Inhalt: welcher Anbieter (Anthropic) und welches Modell, welche Daten übertragen werden (Spaltenköpfe und bis zu 5 Beispielzeilen, PDF-Text, Typenschild-Foto – jeweils nach Namensentfernung), dass Fotos Namen nicht sicher ausschließen (F-61), Verarbeitung außerhalb der EU möglich (G-7), keine Speicherung der Datei in Readyloop, Grenzen (F-63), dass die KI nur Vorschläge macht. Ausschalten ohne Checkbox, jederzeit.
+- Jede Änderung erzeugt `ki_import_eingestellt` (F-65). Nutzen dürfen den KI-Import alle mit `geraet.importieren` (ADM, VER).
+
+**F-59 Adapter und Modell (R-43, nicht verhandelbar).**
+- KI nur serverseitig hinter dem Interface `KiAdapter` (`src/server/ki/types.ts`); Implementierungen `claude` (über `@anthropic-ai/sdk`, schon installiert) und `fake` (deterministisch). Kein Import von `@anthropic-ai/sdk` außerhalb `src/server/ki/claude.ts` (statischer Test). Der Browser spricht nie mit dem Anbieter; `ANTHROPIC_API_KEY` nur serverseitig.
+- Modell per `KI_MODELL`, Default `claude-sonnet-5-5` (Q-83). Je Aufruf feste Obergrenze für Ausgabe-Token (8 000) und Zeit (45 s, Route `maxDuration` 60 s); strukturierte Ausgabe über ein erzwungenes Werkzeug mit JSON-Schema, Antwort wird zusätzlich mit Zod geprüft. Systemanweisung (deutsch): nur extrahieren, was im Dokument steht; keine Fristen, Intervalle, Vorschriften oder Empfehlungen; keine Personennamen ausgeben; Gerätegruppe nur aus der mitgegebenen Liste; Datum nur mit wörtlichem Zitat.
+- Fehler (Zeitüberschreitung, Anbieterfehler, Rate-Limit, ungültige Antwort) → Meldung „Der KI-Vorschlag ist gerade nicht verfügbar. Sie können die Datei ohne KI importieren.“; kein automatischer Wiederholversuch, der Aufruf zählt für das Tageslimit.
+
+**F-60 Quellen und Ablauf.**
+1. **Excel/CSV mit unklarer Struktur:** Die Datei wird wie in I4a gelesen (F-50). Knopf „Spalten mit KI zuordnen“: An die KI gehen nur Spaltenköpfe und bis zu 5 Beispielzeilen nach Namensentfernung (F-61); sie schlägt je Zielfeld eine Spalte mit Konfidenz und ggf. eine andere Kopfzeile vor. **Die Werte kommen weiter deterministisch aus der Datei** (Herkunft letzte Prüfung `import`). Herstellerfrist ist kein Zielfeld für die KI. Quelle im Protokoll `ki_tabelle`.
+2. **PDF (Inventarliste, Prüfbericht):** nur PDFs mit Textebene, ≤ 10 MB, ≤ 20 Seiten. Der Server zieht den Text heraus (Bibliothek `unpdf`, Q-77), entfernt Namen (F-61) und sendet **nur den Text**, nie die PDF-Datei. Ohne verwertbare Textebene (im Mittel < 50 Zeichen je Seite) → „Dieses PDF enthält keinen lesbaren Text (Scan). Bitte als Excel importieren oder das Typenschild fotografieren.“ Die KI liefert Geräte-Vorschläge (höchstens 200). Quelle `ki_dokument`.
+3. **Foto eines Typenschilds:** JPEG/PNG/WebP, im Browser vor dem Upload auf höchstens 1 568 px lange Kante verkleinert und als JPEG (Qualität 0,85) gesendet, danach ≤ 5 MB. Pflicht-Checkbox je Upload (F-61). Ergebnis: genau ein Geräte-Vorschlag. Quelle `ki_dokument`.
+- Aus Vorschlägen (2, 3) baut der Server eine signierte Tabelle mit festen Spalten (= Zielfelder) und Zuordnung 1:1; danach Vorgaben, Vorschau und Bestätigung exakt wie I4a. Jede KI-Zeile zeigt in der Vorschau „KI-Vorschlag“ und ist standardmäßig **abgewählt** (Mensch wählt bewusst aus).
+
+**F-61 Keine Personennamen an die KI (R-43, CLAUDE.md, nicht verhandelbar).**
+- **Tabellen und PDF-Text** – vor jedem Aufruf, in dieser Reihenfolge: (a) Spalten entfernen, deren Kopf auf Personen deutet (Name, Mitarbeiter, Verantwortlich, Prüfer, Benutzer, Nutzer, Inhaber, Ansprechpartner, Bearbeiter, zugeordnet, ausgegeben an, Unterschrift, E-Mail, Telefon, Mobil); (b) in allen übrigen Werten bzw. im Text **bekannte Namen** der Organisation ersetzen durch „[Name]“ – Anzeigenamen aller Mitgliedschaften (auch inaktive) und alle Prüfernamen aus Nachweisen, jeweils als „Vorname Nachname“ und „Nachname, Vorname“, ohne Groß-/Kleinschreibung, an Wortgrenzen; (c) Text hinter Personen-Bezeichnern bis Zeilenende ersetzen („Prüfer:“, „Prüfer/in“, „geprüft von“, „Sachkundige(r)“, „befähigte Person“, „Name:“, „Unterschrift“, „Ansprechpartner“, „Bearbeiter“, „erstellt von“, „verantwortlich“); (d) E-Mail-Adressen und Telefonnummern ersetzen. Die Vorschau zeigt „{n} Spalten und {m} Angaben vor dem KI-Aufruf entfernt“.
+- **Fotos** lassen sich nicht zuverlässig bereinigen. Regel (Q-78): nur Fotos eines **Typenschilds**; je Upload Pflicht-Checkbox „Auf dem Foto sind keine Personen und keine Namen zu sehen (nur das Typenschild).“; Hinweis vorher „Fotografieren Sie nur das Typenschild, nicht das ganze Gerät oder Papiere daneben.“; Restrisiko im Zustimmungstext (F-58) und in G-7 benannt. Fotos liefern nie ein Prüfdatum (F-62). **Scans/PDFs ohne Textebene** gehen nicht an die KI (F-60).
+- Zusätzlich auf der Ausgabeseite: Enthält ein KI-Feld einen bekannten Namen oder eine E-Mail-Adresse, wird das Feld verworfen und die Zeile erhält die Warnung „Angabe entfernt (Personenbezug)“.
+- Kein Logging von Eingaben oder Ausgaben der KI (nur Status, Dauer, Token-Zahlen).
+
+**F-62 Was die KI liefert – und was nicht.**
+- Vorschläge nur für Stammdaten: Bezeichnung, Hersteller, Typ, Seriennummer, Inventarnummer, Baujahr, Gerätegruppe (nur Schlüssel aus der mitgegebenen Katalogliste, mit Konfidenz 0–1), letztes Prüfdatum.
+- **Keine Fristen, keine Intervalle, keine Herstellerfrist, keine Vorschriften, keine Bewertung** – das Ausgabeschema enthält keine solchen Felder, zusätzliche Felder werden verworfen (Q-82). Fristen entstehen nur nach F-55.
+- **Letztes Prüfdatum nur, wenn wörtlich im Dokument:** Die KI muss das Zitat mitliefern; der Server übernimmt das Datum nur, wenn das Zitat (Leerraum normalisiert) im an die KI gesendeten Text vorkommt und sich daraus nach F-52 genau dieses Datum ergibt. Sonst „Prüfdatum unbekannt“. Fotos: nie ein Datum. Herkunft `ki_vorschlag` („KI-Vorschlag aus Dokument, bestätigt“); die Vorschau zeigt das Zitat. Bei Quelle `ki_tabelle` kommt das Datum aus der Datei → Herkunft `import`.
+- Gerätegruppe: Konfidenz ≥ 0,8 (`KI_GRUPPE_SCHWELLE`, Q-81) → vorausgewählt mit Kennzeichen „KI-Vorschlag ({Konfidenz} %)“; darunter nur als Hinweis, Feld bleibt „Sonstiges“ bis zur Auswahl. Unbekannter Schlüssel → verworfen.
+- Alle Werte durchlaufen dieselbe Validierung und Dublettenprüfung wie I4a (F-52, F-53).
+
+**F-63 Grenzen und Kosten.**
+- Je Organisation höchstens 20 KI-Aufrufe je Kalendertag Europe/Berlin (`KI_MAX_AUFRUFE_TAG`, Q-80), atomar reserviert vor dem Aufruf; erreicht → „Das Tageslimit für KI-Vorschläge ist erreicht. Morgen wieder verfügbar; ohne KI importieren geht weiter.“ Die Einstellungsseite zeigt „heute {n} von 20“.
+- Eingaben: Spaltenvorschlag ≤ 50 Spalten × 5 Zeilen; PDF ≤ 10 MB, ≤ 20 Seiten, Text ≤ 60 000 Zeichen nach Bereinigung (mehr → Fehler „zu lang, bitte aufteilen“); Foto ≤ 5 MB nach Verkleinerung (vor Verkleinerung ≤ 20 MB, im Browser geprüft). Ausgabe ≤ 8 000 Token, ≤ 200 Geräte.
+- Je Aufruf wird ein Zählerdatensatz ohne Personenbezug gespeichert (Organisation, Zeitpunkt, Quelle, Modell, Status, Token ein/aus) – für Limit und Kostenkontrolle; keine Auswertung je Person (R-45).
+
+**F-64 Speicherung der Originaldatei.** Die hochgeladene Datei (Excel, PDF, Foto) wird **nur im Arbeitsspeicher der einen Anfrage** verarbeitet und danach verworfen: kein Storage, keine Datenbank, kein temporäres Verzeichnis, kein Log. Readyloop speichert nur Dateiname, Typ, Größe, SHA-256 und die bestätigten Stammdaten. Was der KI-Anbieter mit den übertragenen (bereinigten) Inhalten tut, regelt der Vertrag mit ihm (G-7; Zero-Data-Retention anfragen).
+
+**F-65 Ereignisse und Protokoll I4b (R-24).**
+
+| Typ | geraetId | daten |
+|---|---|---|
+| `ki_import_eingestellt` (neu) | null | `aktiv`, `zustimmungVersion`, `modell` |
+| `geraete_importiert` (erweitert) | null | wie F-56 + `quelle` ∈ `ki_tabelle`, `ki_dokument`, `modell` |
+
+KI-Aufrufe selbst erzeugen kein Ereignis (Zähler nach F-63); das Import-Protokoll nennt Quelle und Modell.
 
 ## 4. User Stories (Must und Should)
 
@@ -433,10 +584,9 @@ Rollen: ADM Admin · SIF Sifa · VER Verantwortlicher · PRF Prüfer · MA Mitar
 **US-15 Export (R-25, I4)** – Als SIF will ich zum Stichtag den Prüfstatus aller Geräte, offene Mängel und Nachweise als Excel/PDF/ZIP.
 - T: Export enthält je Prüfart Frist, Quelle, Stufe, Fundstelle, letzte Prüfung mit Herkunft.
 
-**US-16 Excel-Import (R-27, I4)** – Als VER will ich meine Excel-Liste importieren.
-- T: Spaltenzuordnung, Vorschau, Dublettenprüfung (Inventarnummer), Fehlerliste; nichts wird ohne Bestätigung gespeichert; Prüfdaten ohne Herkunft → `unbekannt`.
+**US-16 Excel-Import (R-27, I4a)** – Als VER will ich meine Excel-Liste importieren. Ausformuliert in US-47 bis US-50 (F-49–F-57).
 
-**US-17 Meine Geräte (R-38, R-09, R-45, F-21, F-29, I3M)** – Als MA will ich am Handy und am Büro-PC sehen, welche Geräte ich habe und ob ich sie verwenden darf, damit ich kein ungeprüftes Gerät benutze.
+**US-17 Meine Geräte (R-38, R-09, R-45, F-21, F-29, I3M)** – Als MA will ich am Handy und am Büro-PC sehen, welche Geräte ich habe und ob ich sie verwenden darf, damit ich kein ungeprüftes Gerät benutze. *Ab I3K gilt für die Darstellung je Gerät US-44 („je Prüfart Status, fällig am, Frist mit Quelle und Stufe“ entfällt); alle übrigen Kriterien bleiben.*
 - G: Demo-MA Jonas Richter mit zugeordnetem Auffanggurt P-008 (ok), übernommener Stehleiter L-008 (überfällig) und übernommenem Elektro-Hubwagen L-002 (bald fällig). W: `/meine-geraete` öffnen. T: Abschnitt „Mir zugeordnet“ mit P-008, Abschnitt „Von mir übernommen“ mit L-008 und L-002 („seit …“); L-008 steht zuerst mit „Nicht verwenden – Überfällig“; je Gerät Prüfplakette, Bezeichnung, Inventarnummer, nächste Fälligkeit; je Prüfart Status, fällig am, Frist mit Quelle und Stufe.
 - G: übernommenes Gerät wird außer Betrieb gesetzt (Frist gültig). W: Seite neu laden. T: „Nicht verwenden – Außer Betrieb“; Button „Zurückgeben“ bleibt.
 - G: Gerät mit Gesamtstatus `unbekannt`. T: „Prüfstatus unklar – vor Nutzung Verantwortlichen fragen“.
@@ -445,7 +595,7 @@ Rollen: ADM Admin · SIF Sifa · VER Verantwortlicher · PRF Prüfer · MA Mitar
 - G: dieselbe Sitzung am Büro-PC (1280 px) und am Handy (360 px). T: gleiche Inhalte und Aktionen; kein seitenweites horizontales Scrollen; alles per Tastatur bedienbar.
 - G: Mitarbeiter ohne Geräte. T: Leerzustand „Ihnen sind keine Geräte zugeordnet.“ mit Aktion „Gerät suchen“.
 
-**US-18 Nachweis am Einsatzort (R-03, R-09, R-20, F-24, I3M)** – Als Kontrolleur, Mitarbeiter oder Prüfer vor Ort will ich per QR ohne Login den letzten Prüfstatus sehen, damit der Nachweis am Einsatzort vorliegt.
+**US-18 Nachweis am Einsatzort (R-03, R-09, R-20, F-24, I3M)** – Als Kontrolleur, Mitarbeiter oder Prüfer vor Ort will ich per QR ohne Login den letzten Prüfstatus sehen, damit der Nachweis am Einsatzort vorliegt. *Ab I3K gilt für den sichtbaren Inhalt US-45 (Frist mit Quelle, Stufe, Fundstelle und Herkunft entfallen; Nachweis der letzten Prüfung eingeklappt); Token-, Kopfzeilen-, ID- und Aktionskriterien bleiben.*
 - G: Aufkleber an L-001 (überfällig), nicht angemeldet. W: QR mit der Kamera-App scannen. T: Seite ohne Login mit „Nicht verwenden – Überfällig“, Betrieb, Gerät, Inventarnummer; je Prüfart fällig am, Frist mit Quelle, Stufe und Fundstelle, letzte Prüfung mit Herkunft, letzter Nachweis mit Prüfdatum, Ergebnis und Prüfername; „Stand“ mit Uhrzeit.
 - G: dieselbe Seite. T: kein weiterer Personenname (kein Halter, kein Freigebender, kein Melder), keine Mängelbeschreibung, kein PDF-Link, kein Bereichsname.
 - G: Token mit falschem Format, unbekannter Token, durch „Aufkleber erneuern“ deaktivierter Token. W: URL aufrufen. T: in allen drei Fällen dieselbe Seite „Dieser Aufkleber ist nicht gültig.“, HTTP 404.
@@ -457,7 +607,7 @@ Rollen: ADM Admin · SIF Sifa · VER Verantwortlicher · PRF Prüfer · MA Mitar
 **US-19 Prüfdienstleister (R-28, R-29, I2/I6)** – Als PRF will ich über mehrere Betriebe ein Konto, Aufträge mit Geräteliste und Sammelupload.
 - T: Betriebswechsel ohne Neuanmeldung; Zuordnung Sammelupload über Inventarnummer mit Bestätigung.
 
-**US-20 KI-Import (R-43, I6)** – Als VER will ich Excel/PDF/Typenschild-Foto per KI vorerfassen.
+**US-20 KI-Import (R-43, I4b)** – Als VER will ich Excel/PDF/Typenschild-Foto per KI vorerfassen. Ausformuliert in US-51 bis US-54 (F-58–F-65).
 - T: Aufruf nur serverseitig über Adapter; Personennamen vor Übermittlung entfernt; jeder Datensatz vom Menschen bestätigt; KI erzeugt keine Fristen.
 
 **US-21 Prüferqualifikation (R-10, F-15, Should, I2)** – Als VER will ich gewarnt werden, wenn ich einen Prüfer ohne passende Qualifikation zuweise.
@@ -631,7 +781,77 @@ Rollen: ADM Admin · SIF Sifa · VER Verantwortlicher · PRF Prüfer · MA Mitar
 - G: wechselndes Gerät außer Betrieb. T: kein „Anmelden und übernehmen“.
 - G: L-002 (`wechselnd`, bald fällig). T: „Anmelden und übernehmen“ vorhanden. G: Gerät mit Nutzbarkeit `unklar`. T: Knopf vorhanden (Q-30).
 
-**Pilot-Gates (kein Code):** G-1 Katalogeinträge der Pilotgeräte vom Sicherheitsingenieur freigegeben (R-40). G-2 AVV, TOM, Unterauftragsverarbeiter-Liste unterschrieben (R-42). G-3 Supabase-Projekt in EU-Region (R-43). G-4 Betriebsrat informiert, Betriebsvereinbarung oder schriftlicher Verzicht, bevor im Pilot der erste Mitarbeiter eingeladen wird (R-44; Grundlage: F-27 und Datenkatalog §6a). Ohne Betriebsrat: schriftliche Bestätigung der Geschäftsführung, dass keiner besteht. G-5 Migrationen I1+I2+I3M (inkl. `20261129000000_review_i3m.sql`) gegen echte Supabase eingespielt (I3M inkl. `pg_cron`-Job für F-27; keine WARNING „READYLOOP F-27“ beim Einspielen, `cron_pseudonymisierung.test.sql` grün), pgTAP-RLS-Tests (`supabase test db`) grün, E-Mail-Vorlagen (Einladung, Passwort) und SMTP-Absender mit EU-Anbieter eingerichtet – vor dem ersten echten Datensatz. **G-6 (vor der ersten echten Erinnerungs-Mail, I3):** Resend-Konto mit Senderegion EU, Absenderdomain mit SPF, DKIM und DMARC verifiziert, Öffnungs-/Klick-Tracking aus; Resend mit AVV in der Unterauftragsverarbeiter-Liste (G-2, Q-55); `CRON_SECRET` (≥ 32 Zeichen), `RESEND_API_KEY`, `MAIL_ABSENDER`, `MAIL_ABMELDE_SECRET` (≥ 32 Zeichen), `RESEND_WEBHOOK_SECRET` und `NEXT_PUBLIC_SITE_URL` (Produktions-URL, Pflicht) gesetzt, Webhook eingerichtet; Vercel Cron mit beiden Einträgen (05:00 und 05:20 UTC) aktiv; Migration I3 eingespielt mit `pg_cron` **und** `pg_net`, Vault-Secrets `readyloop_cron_url` und `readyloop_cron_secret` angelegt, keine WARNING „READYLOOP F-36“, `cron_erinnerungen.test.sql` grün (Jobs `readyloop_erinnerungen`, `readyloop_erinnerungen_fortsetzung`, `readyloop_mail_pseudonymisieren`); Probeaufruf der Cron-Route mit gültigem Bearer antwortet nicht 503; ein Probelauf mit Pilotdaten im Modus `vorschau` von Sifa gegengelesen; Betriebsrat über MA-Hinweis und Protokoll informiert (Datenkatalog §6a, G-4).
+**US-44 Kompakte Ansicht „Meine Geräte“ und Suche (P-11, F-44–F-46, R-09, Must, I3K)** – Als MA will ich je Gerät nur sehen, ob es offene Mängel hat, ob ich es verwenden darf und ob es aktuell geprüft ist, damit ich in Sekunden entscheiden kann.
+- G: Demo-MA Jonas (P-008 ok, L-008 überfällig, L-002 bald fällig). W: `/meine-geraete`. T: L-008 zuerst mit „Nicht verwenden – Prüfung überfällig“, „Prüfung überfällig seit {Datum}“, „Keine offenen Mängel“; L-002 „Verwendbar“, „Vor Benutzung auf sichtbare Schäden prüfen.“, „Geprüft bis {Datum}“ ohne Warnung „bald fällig“; P-008 „Verwendbar“, „Geprüft bis {Datum}“.
+- G: dieselbe Seite. T: keine Prüfartliste, kein Aufklapper „Prüfungen“, kein Text „Monate“, „Stufe“, „Quelle“, „Prüfkatalog“, „Gefährdungsbeurteilung“, „GBU“, „Prüfbericht“, „Plakette am Gerät“ im sichtbaren Text oder im HTML der Karte.
+- G: Jonas meldet an L-002 einen Mangel „erheblich“. W: Seite neu laden. T: L-002 „1 Mangel gemeldet“, weiter „Verwendbar“. G: Mangel „gefährlich“. T: „Nicht verwenden – Gefährlicher Mangel gemeldet“, Mängelaussage „Gefährlicher Mangel gemeldet“, Prüfaussage unverändert „Geprüft bis …“.
+- G: Suche „Kabeltrommel“ (P-005, Prüfdatum unbekannt). T: „Vor Nutzung Verantwortlichen fragen“, „Prüfdatum unbekannt“; Suche „Schweißgerät“ (P-007, eine Prüfart ohne Frist) → „Prüftermin noch nicht festgelegt“.
+- G: 360 px und 1280 px. T: drei Aussagen je mit Symbol und Text, kein horizontales Scrollen, Touch-Ziele ≥ 48 px.
+- G: VER Lager öffnet `/geraete/{L-001}`. T: Geräteakte unverändert mit Frist, Quelle, Stufe, Fundstelle je Prüfart.
+
+**US-45 Kompakte QR-Seite (P-11, F-47, R-03, Must, I3K)** – Als Mitarbeiter ohne Konto vor einem Gerät will ich nach dem Scan auf einen Blick die drei Aussagen sehen; als Kontrolleur will ich den Nachweis der letzten Prüfung trotzdem finden.
+- G: nicht angemeldet, `/g/demoL001xxxxxxxxxxxxxx` (L-001 überfällig, wechselnd). T: zuerst Band „Nicht verwenden – Prüfung überfällig“, dann Bezeichnung, Inventarnummer, Betrieb, Plakette, „Prüfung überfällig seit {Datum}“, Mängelaussage; „Stand“ im Fuß.
+- G: dieselbe Seite. T: sichtbar weder Frist in Monaten noch Quelle, Stufe, Fundstelle, Herkunft; ein eingeklappter Bereich „Nachweis der letzten Prüfung“; aufgeklappt je Prüfart Bezeichnung, Datum und Ergebnis der letzten Prüfung und Prüfername – ohne Frist, Quelle, Stufe.
+- G: Gerät mit zwei offenen Mängeln, davon einer gefährlich, nicht angemeldet. T: „Gefährlicher Mangel gemeldet · 2 Mängel offen“, keine Beschreibung, kein Melder.
+- G: alle Kriterien von US-18 zu Token, 404, Kopfzeilen, IDs und US-43 zu den Knöpfen. T: unverändert erfüllt.
+
+**US-46 Übernahme bei unbekanntem Prüfdatum (F-48, F-23, Q-30, Must, I3K)** – Als MA will ich ein Gerät mit unbekanntem Prüfdatum nach einem Hinweis übernehmen können, damit die Ersterfassungsphase den Betrieb nicht lahmlegt.
+- G: MA, P-005 (wechselnd, in Betrieb, Prüfdatum unbekannt). W: QR-Seite oder Suche. T: Hinweis „Prüfdatum unbekannt. Vor der Nutzung beim Verantwortlichen nachfragen.“ und Knopf „Gerät übernehmen“. W: übernehmen. T: Gerät erscheint unter „Von mir übernommen“ mit „Vor Nutzung Verantwortlichen fragen“.
+- G: MA, L-001 (überfällig). T: kein Knopf „Gerät übernehmen“; Action `uebernehmen` direkt aufgerufen → Fehler (Demo) bzw. `23514` (Supabase, `uebernahme_starten`).
+- G: Testlauf. T: Regressionstests in Domäne, Demo-Dienst und statischem SQL-Test belegen beides (Backlog BE-29).
+
+**US-47 Datei hochladen und Spalten zuordnen (R-27, F-50, F-51, Must, I4a)** – Als VER will ich meine Excel- oder CSV-Liste hochladen und die Spalten zuordnen, damit ich nicht jedes Gerät abtippe.
+- G: VER Lager, `.xlsx` mit Köpfen „Inv.-Nr.“, „Bezeichnung“, „Hersteller“, „Fabriknummer“, „geprüft am“, „Prüfintervall“. W: hochladen. T: Vorschlag Inventarnummer, Bezeichnung, Hersteller, Seriennummer, Letzte Prüfung; „Prüfintervall“ nicht zugeordnet, als „nicht übernommen“ gelistet.
+- G: CSV aus deutschem Excel (Windows-1252, `;`, Umlaute). T: Umlaute korrekt, Spalten richtig getrennt.
+- G: Datei 6 MB, `.xls`, 501 Datenzeilen, xlsx mit entpackt > 50 MB. T: je eine verständliche Fehlermeldung, nichts gespeichert.
+- G: Kopfzeile in Zeile 3, Blatt 2. W: Kopfzeile 3 und Blatt 2 wählen. T: Tabelle neu gelesen.
+- G: SIF, PRF, MA. W: `/import`. T: 404.
+- G: Demo-Modus. W: „Beispieldatei verwenden“. T: Tabelle mit den Fällen aus F-57.
+
+**US-48 Vorschau mit Prüfung und Dubletten (R-27, F-52, F-53, Must, I4a)** – Als VER will ich vor dem Speichern je Zeile sehen, was angelegt wird und was nicht passt, damit keine Dubletten und keine falschen Daten entstehen.
+- G: Beispieldatei, Vorgabe Bereich Lager, Kategorie leer. T: Zeile mit Inventarnummer L-003 → Fehler „Inventarnummer L-003 gibt es im Betrieb schon“ mit Link zum Gerät; zweite Zeile mit gleicher Inventarnummer in der Datei → Fehler mit Verweis auf die erste Zeile; Zeile ohne Bezeichnung → Fehler; Datum in der Zukunft → Fehler; „03/2025“ → Warnung „nur Monat angegeben – Prüfdatum unbekannt“; Zeile ohne Kategorie und ohne Vorgabe → Fehler.
+- G: VER Lager, Zeile mit Bereich „Produktion“. T: Fehler „gehört nicht zu Ihren Bereichen“. G: Inventarnummer existiert in Produktion. T: Fehler „in einem anderen Bereich vorhanden“ ohne Link und ohne Gerätedaten.
+- G: Seriennummer schon vorhanden. T: Warnung, Zeile abgewählt, wählbar.
+- G: Gerätegruppe „Leiter“. T: Prüfart „Wiederkehrende Prüfung“ aus dem Katalog (mit Kennzeichen „Entwurf“, wenn nicht freigegeben); unbekannte Gruppe → „Sonstiges“ mit Hinweis.
+- G: Gruppe Lastaufnahmemittel (zwei Prüfarten), Datum 12.03.2026. T: „Datum gilt für: Wiederkehrende Prüfung“, Rissprüfung „Prüfdatum unbekannt“.
+- G: Vorschau. W: Kategorie in Zeile 4 per Auswahl ändern. T: Zeile 4 neu geprüft.
+
+**US-49 Übernahme bestätigen und Protokoll (R-27, R-24, F-54, F-56, Must, I4a)** – Als VER will ich die geprüften Zeilen bewusst bestätigen und danach sehen, was angelegt wurde.
+- G: Vorschau mit 8 bereiten Zeilen, 1 Warnung, 3 Fehlern. T: Knopf „8 Geräte anlegen“; Fehlerzeilen nicht wählbar. W: eine Zeile abwählen, bestätigen. T: genau 7 Geräte mit Prüfarten und je einem Token angelegt; Weiterleitung auf `/import/{id}` mit Liste und Hinweis „Fristen freigeben“.
+- G: zwischen Vorschau und Bestätigung legt jemand eine der Inventarnummern an. W: bestätigen. T: nichts gespeichert, Vorschau zeigt den neuen Fehler.
+- G: Import fertig. T: Ereignis `geraete_importiert` (Organisation) und je Gerät `geraet_angelegt` mit `importId`; Verlauf des Geräts zeigt „Gerät angelegt (Import vom …)“.
+- G: ADM. T: `/import/verlauf` zeigt alle Importe; VER nur eigene. Keine Originaldatei abrufbar.
+- G: veränderte Tabelle (Signatur falsch) per Hand an `importUebernehmen`. T: abgelehnt, nichts gespeichert.
+
+**US-50 Herkunft und Fristen nach Import (R-19, R-04, F-55, Must, I4a)** – Als SIF will ich, dass importierte Daten ihre Herkunft zeigen und keine Frist aus der Datei geraten wird.
+- G: importiertes Gerät mit Datum. T: Geräteakte „Letzte Prüfung {Datum} · Import aus Datei“; Prüfart ohne freigegebene Frist → „Frist über GBU festlegen“ bzw. Katalogvorschlag zur Freigabe; `frist` ist leer.
+- G: Spalte „Prüfintervall“ als Herstellerfrist zugeordnet, ohne Bestätigung oder ohne Quelle. T: Fehler, keine Übernahme. Mit Bestätigung und Quelle „Betriebsanleitung“. T: Herstellerfrist 12 Monate, Quelle „Betriebsanleitung (Import inventar.xlsx)“; wirksam erst nach Freigabe des Vorschlags `hersteller`.
+- G: Zelle „ca. 2023“. T: „Prüfdatum unbekannt“, Herkunft `unbekannt`, kein geschätztes Datum.
+
+**US-51 KI-Import einschalten (P-12, F-58, R-43, Must, I4b)** – Als ADM will ich den KI-Import bewusst und nachvollziehbar ein- und ausschalten.
+- G: Supabase-Modus ohne `ANTHROPIC_API_KEY`. T: keine Seite `/admin/ki` (404), kein Tab, keine KI-Knöpfe im Import; Excel-Import funktioniert.
+- G: Schlüssel gesetzt, Einstellung aus. T: nur ADM sieht `/admin/ki` mit Zustimmungstext; VER sieht im Import keine KI. W: ohne Checkbox einschalten. T: Feldfehler. W: mit Checkbox. T: aktiv, Ereignis `ki_import_eingestellt` mit Version und Modell; ADM und VER sehen KI-Knöpfe.
+- G: Demo-Modus. T: `/admin/ki` vorhanden, Default aus, einschaltbar; Fake-Adapter.
+- G: VER ruft Action `kiImportEinstellen`. T: abgelehnt.
+
+**US-52 KI-Spaltenvorschlag für unklare Excel-Dateien (F-60, F-61, Should, I4b)** – Als VER will ich bei einer Datei mit ungewöhnlichen Spaltenköpfen einen KI-Vorschlag für die Zuordnung, damit ich schneller zur Vorschau komme.
+- G: KI aktiv, Datei mit Köpfen „Ding“, „Nr. intern“, „Wann zuletzt angeschaut“, „Verantwortlicher“. W: „Spalten mit KI zuordnen“. T: Vorschlag mit Konfidenz; die Spalte „Verantwortlicher“ wurde vor dem Aufruf entfernt (Hinweis „1 Spalte entfernt“); Werte kommen aus der Datei, Herkunft `import`.
+- G: Fake-Adapter mitgeschnitten. T: Eingabe enthält keinen Demo-Personennamen, keine E-Mail-Adresse, keine Spalte „Verantwortlicher“, höchstens 5 Datenzeilen.
+- G: Tageslimit erreicht. T: Meldung, Excel-Import ohne KI weiter möglich.
+
+**US-53 KI-Vorschlag aus PDF und Typenschild-Foto (F-60–F-62, Should, I4b)** – Als VER will ich aus einer PDF-Inventarliste oder einem Typenschild-Foto Stammdaten vorschlagen lassen und sie in derselben Vorschau bestätigen.
+- G: PDF mit Textebene, Zeile „Prüfer: Hans Beispiel, geprüft am 12.03.2026“. W: hochladen. T: an die KI geht der Text mit „Prüfer: [entfernt]“; Vorschlag übernimmt das Datum nur mit Zitat „geprüft am 12.03.2026“, Herkunft `ki_vorschlag`; Zeilen sind als „KI-Vorschlag“ markiert und abgewählt.
+- G: KI liefert ein Datum ohne passendes Zitat oder ein Feld `frist`/`intervall`. T: Datum → „Prüfdatum unbekannt“, Fristfeld verworfen; keine Frist gesetzt.
+- G: gescanntes PDF ohne Text. T: Meldung „keinen lesbaren Text“, kein KI-Aufruf, kein Zähler.
+- G: Foto ohne gesetzte Pflicht-Checkbox. T: Feldfehler, kein Aufruf. Mit Checkbox. T: ein Vorschlag, nie ein Prüfdatum.
+- G: Gerätegruppe mit Konfidenz 0,92 bzw. 0,55. T: 0,92 vorausgewählt mit „KI-Vorschlag (92 %)“; 0,55 nur als Hinweis, Feld „Sonstiges“.
+
+**US-54 Speicherung und Grenzen (F-63, F-64, R-43, Must, I4b)** – Als Datenschutzbeauftragter des Pilotkunden will ich, dass Originaldateien nicht gespeichert werden und Kosten begrenzt sind.
+- G: beliebiger KI- oder Datei-Import. T: kein Storage-Objekt, keine Datei-Spalte in der Datenbank, keine Inhalte in Logs; Protokoll nur mit Name, Typ, Größe, SHA-256.
+- G: 21. KI-Aufruf am Tag im Betrieb. T: abgelehnt ohne Anbieter-Aufruf; anderer Betrieb nicht betroffen.
+- G: Zählerdatensätze. T: ohne Benutzer-ID oder Namen.
+
+**Pilot-Gates (kein Code):** G-1 Katalogeinträge der Pilotgeräte vom Sicherheitsingenieur freigegeben (R-40). G-2 AVV, TOM, Unterauftragsverarbeiter-Liste unterschrieben (R-42). G-3 Supabase-Projekt in EU-Region (R-43). G-4 Betriebsrat informiert, Betriebsvereinbarung oder schriftlicher Verzicht, bevor im Pilot der erste Mitarbeiter eingeladen wird (R-44; Grundlage: F-27 und Datenkatalog §6a). Ohne Betriebsrat: schriftliche Bestätigung der Geschäftsführung, dass keiner besteht. G-5 Migrationen I1+I2+I3M (inkl. `20261129000000_review_i3m.sql`) gegen echte Supabase eingespielt (I3M inkl. `pg_cron`-Job für F-27; keine WARNING „READYLOOP F-27“ beim Einspielen, `cron_pseudonymisierung.test.sql` grün), pgTAP-RLS-Tests (`supabase test db`) grün, E-Mail-Vorlagen (Einladung, Passwort) und SMTP-Absender mit EU-Anbieter eingerichtet – vor dem ersten echten Datensatz. **G-6 (vor der ersten echten Erinnerungs-Mail, I3):** Resend-Konto mit Senderegion EU, Absenderdomain mit SPF, DKIM und DMARC verifiziert, Öffnungs-/Klick-Tracking aus; Resend mit AVV in der Unterauftragsverarbeiter-Liste (G-2, Q-55); `CRON_SECRET` (≥ 32 Zeichen), `RESEND_API_KEY`, `MAIL_ABSENDER`, `MAIL_ABMELDE_SECRET` (≥ 32 Zeichen), `RESEND_WEBHOOK_SECRET` und `NEXT_PUBLIC_SITE_URL` (Produktions-URL, Pflicht) gesetzt, Webhook eingerichtet; Vercel Cron mit beiden Einträgen (05:00 und 05:20 UTC) aktiv; Migration I3 eingespielt mit `pg_cron` **und** `pg_net`, Vault-Secrets `readyloop_cron_url` und `readyloop_cron_secret` angelegt, keine WARNING „READYLOOP F-36“, `cron_erinnerungen.test.sql` grün (Jobs `readyloop_erinnerungen`, `readyloop_erinnerungen_fortsetzung`, `readyloop_mail_pseudonymisieren`); Probeaufruf der Cron-Route mit gültigem Bearer antwortet nicht 503; ein Probelauf mit Pilotdaten im Modus `vorschau` von Sifa gegengelesen; Betriebsrat über MA-Hinweis und Protokoll informiert (Datenkatalog §6a, G-4). **G-5a (vor dem ersten echten Import, I4a):** Migration `…_import.sql` eingespielt, pgTAP `rls_import.test.sql` grün, `IMPORT_SIGNATUR_SECRET` (≥ 32 Zeichen) gesetzt; ein Probeimport mit einer echten Liste des Pilotkunden im Demo-Modus durchgespielt. **G-7 (bevor `ANTHROPIC_API_KEY` in einer Umgebung mit echten Daten gesetzt wird, I4b):** AVV/DPA mit Anthropic abgeschlossen und Anthropic in der Unterauftragsverarbeiter-Liste (G-2); Datenregion und Drittlandübermittlung geklärt und dokumentiert (Verarbeitungsort, Rechtsgrundlage SCC bzw. Angemessenheitsbeschluss, Zero-Data-Retention angefragt); schriftliche Zustimmung des Pilotkunden (Geschäftsführung, DSB) zum KI-Import mit dem Zustimmungstext aus F-58 inkl. Restrisiko Fotos (Q-78); Ausgabenlimit im Anthropic-Konto gesetzt; `KI_MODELL` festgelegt; Namensentfernung mit drei echten (geschwärzten) Pilotdateien geprüft; Betriebsrat informiert, dass keine Mitarbeiterdaten an die KI gehen (G-4).
 
 ## 5. Datenmodell
 
@@ -659,8 +879,15 @@ Entitäten (I1 fett; übrige ab I2+):
 | geraet_token (I3M) | geraet_id, token (22 Zeichen base64url, unique), aktiv, erstellt_am, deaktiviert_am? | n:1 geraet; genau ein aktiver Token je Gerät (partieller Unique-Index); entsteht per Trigger beim Anlegen; NFC nutzt ab I5 denselben Token |
 | uebernahme (I3M) | geraet_id, benutzer_id?, benutzer_name?, von, bis?, ende_art?, beendet_von?, pseudonymisiert_am? | n:1 geraet; höchstens eine offene je Gerät (partieller Unique-Index `bis is null`); INSERT, einmaliges Beenden, Pseudonymisierung nach 90 Tagen (F-23, F-27); kein DELETE |
 | pruefer_qualifikation (später) | mitgliedschaft_id, typ, nachweis, gueltig_bis | I2 vereinfacht: `mitgliedschaft.pruefer_typen` (Q-22) |
+| geraet_import (I4a) | quelle (`datei`; I4b `ki_tabelle`, `ki_dokument`), dateiname, datei_typ, datei_groesse, datei_sha256, zeilen_gesamt, angelegt, erstellt_von/_name/_am; I4b: ki_modell? | n:1 organisation; 1:n geraet (`geraet.import_id`); nur INSERT (über RPC `geraete_importieren`); **keine Datei, kein Inhalt** (F-50, F-64) |
+| geraet (Ergänzung I4a) | import_id? | n:1 geraet_import; gesetzt nur beim Import |
+| geraet_pruefart (Ergänzung I4a/I4b) | letzte_pruefung_herkunft zusätzlich `import` (I4a), `ki_vorschlag` (I4b) | Check `letzte_pruefung is null ⇔ herkunft = 'unbekannt'` bleibt |
+| ki_einstellung (I4b) | organisation_id (PK), aktiv, zustimmung_version?, modell?, geaendert_von/_name/_am | 1:1 organisation; fehlt → aus; INSERT/UPDATE nur ADM; kein DELETE |
+| ki_aufruf (I4b) | organisation_id, zeitpunkt, datum (Europe/Berlin), quelle (`tabelle` \| `pdf` \| `bild`), modell, status (`reserviert` \| `ok` \| `fehler` \| `abgelehnt`), token_ein?, token_aus? | n:1 organisation; **ohne Benutzer** (R-45); nur über RPCs `ki_aufruf_reservieren`/`ki_aufruf_abschliessen`; Tageslimit F-63 |
 
-Ereignisse I1: `geraet_angelegt`, `frist_freigegeben` (alte und neue Frist in `daten`), `nachweis_erfasst`. I2: siehe F-19. I3M: siehe F-28 (Übernahmen bewusst ohne Ereignis). I3: `erinnerung_einstellung_gespeichert` (F-42; Versand bewusst ohne Ereignis). Später: `export_erstellt` (I4).
+Ereignisse I1: `geraet_angelegt`, `frist_freigegeben` (alte und neue Frist in `daten`), `nachweis_erfasst`. I2: siehe F-19. I3M: siehe F-28 (Übernahmen bewusst ohne Ereignis). I3: `erinnerung_einstellung_gespeichert` (F-42; Versand bewusst ohne Ereignis). I4a: `geraete_importiert`, `geraet_angelegt` + `importId` (F-56). I4b: `ki_import_eingestellt`, `geraete_importiert` mit KI-Quelle (F-65; KI-Aufrufe ohne Ereignis). Später: `export_erstellt` (I4).
+
+RPCs I4a (Details Backlog BE-34): `geraete_importieren(p_import jsonb, p_geraete jsonb) returns uuid` – `security invoker` (RLS auf `geraet`/`geraet_pruefart` greift je Zeile), eine Transaktion, alles oder nichts; `import_dubletten(p_org uuid, p_inventarnummern text[], p_seriennummern text[]) returns jsonb` – `security definer`, nur ADM/VER der Organisation, je Array ≤ 500, liefert nur vorhandene Werte und die Geräte-ID nur im Geltungsbereich (`app.sieht_geraet`). RPCs I4b (BE-40): `ki_aufruf_reservieren(p_org uuid, p_quelle text, p_modell text) returns uuid` (null bei erreichtem Limit, atomar), `ki_aufruf_abschliessen(p_id uuid, p_status text, p_token_ein int, p_token_aus int)`, `ki_bekannte_namen(p_org uuid) returns text[]` (security definer, nur ADM/VER; Anzeigenamen aller Mitgliedschaften und Prüfernamen aus Nachweisen – nur für die Namensentfernung, F-61).
 
 RPCs I3 (Details Backlog BE-27): `erinnerung_lauf_starten`, `erinnerung_lauf_beenden`, `erinnerung_versand_reservieren`, `erinnerung_versand_status`, `mail_abmelden_system` – nur `service_role`; `mail_protokoll(…)` – `security definer`, nur ADM/SIF der Organisation, maskiert MA-Hinweise (F-41). Jobs: `readyloop_erinnerungen` (`pg_cron` + `pg_net`, Mo–Fr 05:00 UTC → `/api/cron/erinnerungen`), `readyloop_mail_pseudonymisieren` (täglich 03:20 Europe/Berlin).
 
@@ -678,7 +905,7 @@ Speicherung PDF: Supabase Storage, privater Bucket `nachweise`, Pfad `{organisat
 
 ## 6. Rechte-Matrix
 
-Rollenebene = `can(rolle, aktion)`. Geltungsbereich zusätzlich: ADM/SIF ganze Organisation · VER eigene Bereiche · PRF nur Prüfarten mit `zugewiesener_pruefer_id` = eigene Benutzer-ID · MA: keine Geräteakte; „Meine Geräte“ (zugeordnet oder offene eigene Übernahme) und Kurzansicht aller Geräte der Organisation mit den Feldern der öffentlichen Ansicht (I3M). `imGeltungsbereich` bleibt für MA `false`. Nur aktive Mitgliedschaften zählen (I2). Stand I3 (geplant); Code: `src/domain/rechte.ts`, Vertrag `docs/backlog.md` §5.3, §7.3 und §9.3.
+Rollenebene = `can(rolle, aktion)`. Geltungsbereich zusätzlich: ADM/SIF ganze Organisation · VER eigene Bereiche · PRF nur Prüfarten mit `zugewiesener_pruefer_id` = eigene Benutzer-ID · MA: keine Geräteakte; „Meine Geräte“ (zugeordnet oder offene eigene Übernahme) und Kurzansicht aller Geräte der Organisation mit den Feldern der öffentlichen Ansicht (I3M). `imGeltungsbereich` bleibt für MA `false`. Nur aktive Mitgliedschaften zählen (I2). Stand I4b (geplant); I3K ändert keine Rechte (nur Darstellung, F-44). Code: `src/domain/rechte.ts`, Vertrag `docs/backlog.md` §5.3, §7.3, §9.3, §13.3 und §15.3.
 
 | Aktion | ADM | SIF | VER | PRF | MA |
 |---|---|---|---|---|---|
@@ -713,6 +940,8 @@ Rollenebene = `can(rolle, aktion)`. Geltungsbereich zusätzlich: ADM/SIF ganze O
 | erinnerung.einstellen (I3: Staffel, Eskalation, Empfänger je Bereich, F-39) | ✓ | – | – | – | – |
 | erinnerung.protokoll (I3: Versandprotokoll, F-41; MA-Hinweise maskiert) | ✓ | ✓ | – | – | – |
 | mail.vorschau (I3: `/admin/mails`, Lauf manuell; nur Mail-Modus `vorschau`) | ✓ | – | – | – | – |
+| geraet.importieren (I4a: Excel/CSV-Import, Import-Protokoll; I4b: KI-Import nutzen, wenn verfügbar F-58) | ✓ alle Bereiche, alle Importe | – | ✓ nur eigene Bereiche, nur eigene Importe | – | – |
+| ki.einstellen (I4b: KI-Import ein-/ausschalten, nur bei `kiModus() ≠ null`) | ✓ | – | – | – | – |
 | benachrichtigung.eigene (I3: eigene Mails ansehen, F-40) | ✓ ansehen (Pflicht) + Einstellungen aller Bereiche lesend | ✓ ansehen (Pflicht) + Einstellungen aller Bereiche lesend | ✓ ansehen (Pflicht) + Einstellungen eigener Bereiche lesend | ✓ `pruefer_woche` ab-/anbestellen | ✓ `ma_hinweis` ab-/anbestellen |
 | Empfang `frist_digest` (Pflicht, F-31/F-32) | `e_admin` (Auswahl oder alle) | Kopie Vorlauf/`e_verantwortlicher` (wenn `sifaInKopie`), zuständig `e_sifa`, Ersatz bei Bereich ohne VER | ✓ Bereich: Vorlauf, `e_verantwortlicher`; Kopie ab `e_sifa` | – | – |
 | Empfang `pruefer_woche` (F-34) | – | – | – | ✓ zugewiesene fällige Prüfarten | – |
@@ -739,6 +968,19 @@ RLS I3 (Kurzfassung, Details Backlog BE-27):
 - `mail_versand`, `erinnerung_posten`, `erinnerung_lauf`: RLS an, **keine** Policies für `authenticated`/`anon`; Lesen nur über `mail_protokoll` (ADM/SIF, maskiert), Schreiben nur über `service_role`-RPCs. Trigger erzwingen Unveränderlichkeit und Statusübergänge (F-41) auch für `service_role`.
 - Alle neuen Funktionen `revoke execute … from public, anon`; System-RPCs zusätzlich `revoke … from authenticated`, `grant … to service_role`.
 
+RLS I3K: unverändert (keine Migration).
+
+RLS I4a (Kurzfassung, Details Backlog BE-34):
+- `geraet_import`: SELECT ADM (Organisation), VER nur `erstellt_von = auth.uid()`; INSERT ADM oder VER, nur mit `erstellt_von = auth.uid()` (BEFORE-Trigger stempelt Name und Zeitpunkt); kein UPDATE, kein DELETE. Trigger AFTER INSERT schreibt `geraete_importiert`.
+- `geraet`/`geraet_pruefart`: Policies unverändert; `import_id` muss auf einen Import derselben Organisation zeigen, den der Aufrufer angelegt hat (Check im RPC). `geraet_angelegt`-Trigger übernimmt `importId`.
+- `import_dubletten` ist eine bewusste, eng begrenzte `security definer`-Ausnahme (wie I3M): Ein VER erfährt nur, **dass** eine Nummer im Betrieb existiert, nie Daten des fremden Geräts.
+
+RLS I4b (Kurzfassung, Details Backlog BE-40):
+- `ki_einstellung`: SELECT ADM und VER (Organisation; VER braucht nur `aktiv`), INSERT/UPDATE nur ADM; Trigger stempelt `geaendert_*` und schreibt `ki_import_eingestellt`; kein DELETE.
+- `ki_aufruf`: RLS an, **keine** Policies für `authenticated`/`anon`; Schreiben und Zählen nur über `ki_aufruf_reservieren`/`ki_aufruf_abschliessen` (security definer, ADM/VER der Organisation; Limit atomar per `pg_advisory_xact_lock` je Organisation und Tag).
+- `ki_bekannte_namen`: security definer, nur ADM/VER; Ergebnis verlässt den Server nie (nur Namensentfernung).
+- Alle neuen Funktionen `revoke execute … from public, anon`.
+
 ## 6a. Datenkatalog Mitarbeiter (Baustein Betriebsrats-Paket R-44, G-4)
 
 | Datum | Zweck | Wer sieht es | Speicherdauer |
@@ -753,8 +995,9 @@ RLS I3 (Kurzfassung, Details Backlog BE-27):
 | Hinweis-Mail „Nicht verwenden“ (I3: Empfänger, Datum, Status; im Posten Gerät und Zustandskennung) | Hinweis nur einmal je Zustand senden (Idempotenz), Zustellfehler beheben | niemand in der App mit Gerät; ADM/SIF sehen im Protokoll nur „Mitarbeiter/in“, den Namen nur bei Zustellproblem | Empfänger nach 90 Tagen entfernt (täglicher Job), Rest unbefristet |
 | Abmeldung von Hinweis-Mails (Art, Status, Zeitpunkt) | Wunsch der Person umsetzen | nur die Person selbst | bis Widerruf; Austritt beendet den Empfang ohnehin |
 | E-Mail-Adresse und Mailinhalt beim Versanddienst (Resend) | Zustellung | Versanddienst als Unterauftragsverarbeiter (AVV, G-2/G-6); nicht in der Readyloop-Datenbank | nach AVV des Versanddienstes; in G-6 festhalten |
+| Import-Protokoll (I4a/I4b: wer hat wann welche Datei importiert) | Nachvollziehbarkeit der Ersterfassung (R-24) | ADM; VER nur eigene Importe | unbefristet wie Ereignisse |
 
-Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Aktion, Zahl der Meldungen oder Übernahmen je Person; in I3 zusätzlich keine Öffnungs- oder Klickverfolgung von Mails.
+Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Aktion, Zahl der Meldungen oder Übernahmen je Person; in I3 zusätzlich keine Öffnungs- oder Klickverfolgung von Mails. I3K ändert am Datenkatalog nichts. I4b: An die KI gehen keine Mitarbeiterdaten (Namensentfernung F-61); KI-Aufrufe werden ohne Person gezählt (F-63).
 
 ## 7. Offene Fragen (mit Default)
 
@@ -820,3 +1063,27 @@ Nicht erhoben: Standort, Gerätedaten des Handys, Nutzungsdauer, Scans ohne Akti
 | Q-58 | Hinweis an den MA, wenn das Gerät wieder verwendbar ist? | Nein (kein Handlungsbedarf, weniger Mails). Der MA sieht den Status in „Meine Geräte“ |
 | Q-59 | Zeigt die Geräteakte je Prüfart „zuletzt erinnert am … (Stufe)“? | Nicht in I3; Protokoll reicht für den Nachweis. Nach Pilotfeedback |
 | Q-60 | Erneut senden per Knopf im Protokoll (z. B. nach Adresskorrektur)? | Nein in I3; nicht erfolgreich versendete Posten kommen am nächsten Werktag automatisch erneut (F-36). Bounce zählt als versendet – nach Adresskorrektur erhält die Person die nächste Stufe regulär |
+| Q-61 | I3K: Mängelaussage (Anzahl, „gefährlich“) auch für **anonyme** Betrachter der QR-Seite? Die Recherche riet ab (Außenwirkung) | Ja – Max will die drei Aussagen auch auf der QR-Seite. Nur Anzahl und „gefährlich“, nie Beschreibung oder Melder. Die Daten liefert `geraet_oeffentlich` schon heute; keine Rechte-/RLS-Änderung. Im Pilot fragen, ob Fremdfirmen das stört |
+| Q-62 | I3K: Nachweis der letzten Prüfung auf der QR-Seite trotz „mehr nicht“? | Ja, **eingeklappt** (Datum, Ergebnis, Prüfart, Prüfer) ohne Frist/Quelle/Stufe/Herkunft. Grund: § 14 Abs. 7 S. 4 BetrSichV (Nachweis am Einsatzort bei wechselnden Geräten), R-03 Gewicht 5. Ohne diesen Bereich müsste die Prüfplakette allein den Nachweis tragen. Max bestätigt |
+| Q-63 | I3K: Prüfername im eingeklappten Nachweis (Recherche O-2)? | Bleibt wie heute (F-24), weil Max Datensparsamkeit „unverändert“ vorgegeben hat. Sifa und DSB klären im Pilot, ob die Prüffirma genügt; Änderung dann nur Anzeige |
+| Q-64 | I3K: Satz „Vor Benutzung auf sichtbare Schäden prüfen.“ bei „Verwendbar“ – ist das „mehr“ als drei Aussagen? | Ja, anzeigen: ein Satz als Teil der Aussage „Verwendbar“, kein vierter Punkt. Grund: § 4 Abs. 5 S. 3 BetrSichV; Grün ersetzt die Sichtkontrolle nicht. Max kann ihn streichen (eine Konstante) |
+| Q-65 | I3K: Gerät mit unbekanntem Prüfdatum für MA „nicht verwenden“ (Recherche O-1, § 4 Abs. 4 BetrSichV)? | Nein (Max 25.11.2026): übernehmbar mit Hinweis „Prüfdatum unbekannt. Vor der Nutzung beim Verantwortlichen nachfragen.“ Sifa des Pilotkunden prüft das; Änderung wäre eine Zeile in `nutzungAus` plus `app.geraet_nicht_verwenden` |
+| Q-66 | I3K: CLAUDE.md-Regel „Jede Frist zeigt Quelle und Stufe“ anpassen? | Ja, durch Max (der requirements-engineer schreibt nur nach `docs/`): „Ein Fristwert erscheint nie ohne Quelle und Stufe; ein reines ‚geprüft bis‘-Datum ist in MA-Ansichten und auf der QR-Seite zulässig.“ Bis dahin gilt §1 dieser Datei |
+| Q-67 | I4a: Bibliothek für `.xlsx`? | **`read-excel-file`** (MIT, aktiv gepflegt, nur Lesen, läuft in Node, wenige Abhängigkeiten, liefert Datumszellen als `Date`), exakte Version in `package.json`, `npm audit` ohne hohe Befunde vor dem Commit. CSV mit eigenem kleinem Parser (keine Abhängigkeit). Verworfen: `xlsx`/SheetJS (npm-Paket seit 0.18.5 eingefroren mit bekannten Sicherheitslücken, neuere Versionen nur über das Hersteller-CDN), ExcelJS (deutlich größer, viele Abhängigkeiten, schreibt auch – brauchen wir nicht). Freigabe Max vor BE-30 |
+| Q-68 | I4a: Wie entstehen `.xlsx`-Testdateien? | `write-excel-file` (gleicher Autor) **nur als devDependency** für generierte Fixtures in Tests; zusätzlich eine echte, anonymisierte Excel-Datei des Pilotkunden für QA-6 (G-5a). Alternative ohne devDependency: Fixtures einmal von Max in Excel erstellen und einchecken |
+| Q-69 | I4a: Frist-/Intervall-Spalte aus der Datei? | Nie als Frist. Nur als **Herstellerfrist**, wenn die Person die Spalte ausdrücklich zuordnet, bestätigt „Angaben des Herstellers“ und eine Quelle nennt (F-55); wirkt erst nach Freigabe des Vorschlags `hersteller`. GBU-Frist per Import nein (F-4: Freigabe mit Begründung durch SIF/VER). Firmeneigene Intervalle aus der Liste muss die SIF danach je Prüfart über „Frist über GBU festlegen“ freigeben – Pilot beobachten, ob ein Sammel-Freigabedialog nötig ist (eigenes Paket, nicht I4a) |
+| Q-70 | I4a: Obergrenzen je Import | 500 Datenzeilen, 5 MB, 50 Spalten, xlsx entpackt 50 MB. Größere Bestände in mehreren Importen. Nach Pilotfeedback anheben (Konstanten) |
+| Q-71 | I4a: Ein Datum, mehrere Prüfarten der Gerätegruppe – wohin? | Zur ersten Prüfart der Gruppe in Katalogreihenfolge; übrige „Prüfdatum unbekannt“ (nicht schätzen). Mehrere Datumsspalten je Prüfart erst nach Pilotfeedback |
+| Q-72 | I4a: Seriennummer schon vorhanden – Fehler oder Warnung? | Warnung, Zeile abgewählt, bewusst wählbar (Seriennummern sind herstellerübergreifend nicht eindeutig). Inventarnummer bleibt Fehler (eindeutig im Betrieb, DB-Index) |
+| Q-73 | I4a: Darf die SIF importieren? | Nein, wie „Gerät anlegen“ (Q-2) |
+| Q-74 | I4a: Zweistellige Jahre und „nur Monat“ | `TT.MM.JJ` → 20JJ mit Warnung (in der Vorschau sichtbar, abwählbar); nur Monat/Jahr oder Freitext → Prüfdatum unbekannt mit Warnung, nie Monatsende oder Monatsanfang annehmen |
+| Q-75 | I4a: Signatur der Tabelle im Browser | Eigenes Secret `IMPORT_SIGNATUR_SECRET` (≥ 32 Zeichen); fehlt es im Produktionsmodus, ist der Import aus („Import ist nicht eingerichtet“); Demo/Entwicklung fester Entwicklungsschlüssel. Alternative (Tabelle serverseitig zwischenspeichern) verworfen: widerspricht „Originaldatei nicht speichern“ |
+| Q-76 | I4a: Import rückgängig machen? | Nein (kein Löschen von Geräten, Ereignisse unveränderlich). Schutz durch Vorschau und Bestätigung; Korrektur über Stammdaten-Bearbeitung und Ausmustern in I4. Im Pilot beobachten |
+| Q-77 | I4b: Bibliothek für PDF-Text? | **`unpdf`** (MIT, gepflegt, serverseitige Textextraktion auf Basis von pdf.js, ohne native Abhängigkeiten), exakte Version; nur Text, kein Rendern. PDFs ohne Textebene gehen nicht an die KI. Freigabe Max vor BE-36 |
+| Q-78 | I4b: Fotos – Namen lassen sich nicht sicher entfernen | Nur Typenschild-Fotos, Pflicht-Checkbox je Upload, Hinweis vor dem Fotografieren, Verkleinerung im Browser, nie ein Prüfdatum aus Fotos; Restrisiko im Zustimmungstext und in G-7. Alternative: Fotos ganz weglassen (eine Konstante `KI_QUELLEN`). Entscheidung Max + DSB Pilotkunde |
+| Q-79 | I4b: Datenregion beim KI-Anbieter | Bis G-7 kein Schlüssel in Umgebungen mit echten Daten; Verarbeitungsort, Rechtsgrundlage und Zero-Data-Retention in G-7 dokumentieren. Der Adapter erlaubt den Wechsel zu einem EU-Anbieter ohne Fachcode-Änderung |
+| Q-80 | I4b: Grenzen | 20 Aufrufe je Tag und Betrieb; PDF ≤ 10 MB/20 Seiten/60 000 Zeichen; Foto ≤ 5 MB nach Verkleinerung; Spaltenvorschlag 5 Beispielzeilen; Ausgabe ≤ 8 000 Token/200 Geräte; Zeitlimit 45 s (Route 60 s). Nach Pilot an Kosten anpassen |
+| Q-81 | I4b: Ab welcher Konfidenz wird die Gerätegruppe vorausgewählt? | 0,8; darunter nur Hinweis. Pilot beobachten |
+| Q-82 | I4b: Herstellerfrist aus Typenschild/Betriebsanleitung per KI? | Nein in I4b (KI liefert keine Fristen, auch keine Herstellerfrist). Herstellerfrist von Hand oder per Excel-Spalte nach F-55 |
+| Q-83 | I4b: Modell | `KI_MODELL`, Default `claude-sonnet-5-5`; Wechsel ohne Code-Änderung |
+| Q-84 | I4b: Wer darf KI nutzen? | ADM und VER (wie Import), einschalten nur ADM. KI-Zeilen standardmäßig abgewählt |

@@ -4,13 +4,13 @@ import { AppHeader } from '@/components/AppHeader';
 import { MitgliederTabelle } from '@/components/MitgliederTabelle';
 import { Seitenkopf } from '@/components/Seitenkopf';
 import { VerwaltungNav } from '@/components/VerwaltungNav';
-import { erfordereSitzung, listeMitglieder } from '@/server/data';
+import { erfordereSitzung, holeKiStatus, listeMitglieder } from '@/server/data';
 
 export const metadata: Metadata = { title: 'Mitglieder' };
 
 export default async function MitgliederSeite() {
   const sitzung = await erfordereSitzung('mitglied.verwalten');
-  const mitglieder = await listeMitglieder();
+  const [mitglieder, kiStatus] = await Promise.all([listeMitglieder(), holeKiStatus()]);
   const aktiv = mitglieder.filter((m) => m.aktiv).length;
 
   return (
@@ -27,7 +27,7 @@ export default async function MitgliederSeite() {
               </Link>
             }
           />
-          <VerwaltungNav aktiv="mitglieder" />
+          <VerwaltungNav aktiv="mitglieder" zeigeKi={kiStatus !== null} />
         </div>
         <section aria-labelledby="mitglieder-titel" className="space-y-3">
           <h2 id="mitglieder-titel" className="sr-only">
