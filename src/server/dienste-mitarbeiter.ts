@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { addTage } from '@/domain/datum';
 import { istTokenFormat } from '@/domain/nutzung';
+import { ausgemustertSperre } from '@/domain/lebenszyklus';
 import { can } from '@/domain/rechte';
 import type { GeraetAktionEingabe, GeraetZuordnenEingabe, MangelMeldenEingabe } from '@/domain/schemas';
 import {
@@ -149,6 +150,8 @@ export async function geraetUebernehmen(
   if (!can(sitzung.rolle, 'geraet.uebernehmen') || !istMitarbeiter(sitzung)) return fehler('Keine Berechtigung, Geräte zu übernehmen.');
   const k = await kurzansicht(sitzung, repo, zeit.heute, eingabe.geraetId);
   if (!k) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(k); // F-80
+  if (gesperrt) return fehler(gesperrt);
   if (k.uebernahme === 'von_mir') return fehler(SCHON_UEBERNOMMEN);
   if (k.uebernahmeHinweis !== null) return fehler(UEBERNAHME_HINWEIS_LABEL[k.uebernahmeHinweis]);
 
@@ -204,6 +207,8 @@ export async function uebernahmeBeenden(
   if (!can(sitzung.rolle, 'geraet.zuordnen')) return fehler('Keine Berechtigung, Übernahmen zu beenden.');
   const geraet = await repo.holeGeraet(eingabe.geraetId);
   if (!geraet || !geraetImBereich(sitzung, geraet)) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
   const offen = (await repo.listeOffeneUebernahmen(sitzung.organisation.id, geraet.id))[0];
   if (!offen) return fehler('Das Gerät ist nicht übernommen.');
   await repo.beendeUebernahme({
@@ -228,6 +233,8 @@ export async function geraetZuordnen(
   if (!can(sitzung.rolle, 'geraet.zuordnen')) return fehler('Keine Berechtigung, Geräte zuzuordnen.');
   const geraet = await repo.holeGeraet(eingabe.geraetId);
   if (!geraet || !geraetImBereich(sitzung, geraet)) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
   if (geraet.kategorie !== 'personenbezogen') return fehler(NUR_PERSONENBEZOGEN, 'benutzerId');
   if (eingabe.benutzerId !== null) {
     const ctx = { mitgliedschaften: await repo.listeMitgliedschaften(sitzung.organisation.id) };
@@ -277,6 +284,8 @@ export async function mangelMelden(
   if (beschreibung.length < 5) return fehler('Mindestens 5 Zeichen', 'beschreibung');
   const k = await kurzansicht(sitzung, repo, zeit.heute, eingabe.geraetId);
   if (!k) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(k); // F-80: kein Mangel melden am ausgemusterten Gerät
+  if (gesperrt) return fehler(gesperrt);
   const mangel: Mangel = {
     id: randomUUID(),
     organisationId: sitzung.organisation.id,

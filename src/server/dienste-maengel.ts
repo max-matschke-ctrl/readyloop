@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { istIsoDate } from '@/domain/datum';
 import { istMangelOffen, mangelUebergangErlaubt } from '@/domain/maengel';
+import { ausgemustertSperre } from '@/domain/lebenszyklus';
 import { can } from '@/domain/rechte';
 import type { MangelBehebenEingabe, MangelErfassenEingabe, MangelKenntnisEingabe } from '@/domain/schemas';
 import type {
@@ -129,6 +130,8 @@ export async function mangelErfassen(
   const ctx = await ladeKontext(sitzung, repo);
   const geraet = ctx.geraete.get(eingabe.geraetId);
   if (!geraet || !geraetSichtbar(sitzung, geraet, ctx.pruefarten)) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80: Mangel erfassen gesperrt; Kenntnis/Behebung bleiben erlaubt
+  if (gesperrt) return fehler(gesperrt);
   const istPruefer = sitzung.rolle === 'pruefer';
 
   let pruefartId = eingabe.geraetPruefartId;

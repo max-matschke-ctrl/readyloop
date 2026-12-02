@@ -1,4 +1,4 @@
-// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a + I4c – siehe docs/backlog.md §3.3, §5.3, §7.3, §9.3, §13.3 und §17.3
+// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a + I4c + I4e – siehe docs/backlog.md §3.3, §5.3, §7.3, §9.3, §13.3 und §17.3
 import {
   ABBESTELLBARE_MAIL_ARTEN,
   EINLADBARE_ROLLEN,
@@ -45,6 +45,10 @@ export const RECHTE: Record<Aktion, readonly Rolle[]> = {
   'geraet.importieren': ['admin', 'verantwortlicher'],
   'ki.einstellen': ['admin'], // I4b (F-58); KI nutzen = geraet.importieren + KiStatus.verfuegbar
   'export.erstellen': ['admin', 'sifa', 'verantwortlicher'], // I4c (F-66); VER nur eigene Bereiche (darfExportBereiche)
+  // I4e: Ausmustern, Stammdaten, Dokument hochladen = 'geraet.bearbeiten' + Geltungsbereich + nicht ausgemustert;
+  // Dokument lesen = 'geraet.lesen' + Geltungsbereich (PRF: Gerät mit zugewiesener Prüfart)
+  'geraet.reaktivieren': ['admin'], // I4e (F-81)
+  'aufbewahrung.einstellen': ['admin'], // I4e (F-82)
 };
 
 export function can(rolle: Rolle, aktion: Aktion): boolean {

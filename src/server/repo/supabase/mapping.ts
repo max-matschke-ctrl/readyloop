@@ -1,7 +1,11 @@
 // Mapping Postgres (snake_case) ↔ Vertrag (BE-13). Reine Funktionen, ohne Supabase-Abhängigkeit.
 import { istStandard } from '@/domain/erinnerungen';
+import { AUSGEMUSTERT_FEHLER } from '@/domain/types';
 import type {
   Anlass,
+  AufbewahrungEinstellung,
+  GeraetDokument,
+  StammdatenFeld,
   Benutzer,
   ErinnerungEinstellung,
   ErinnerungLauf,
@@ -78,6 +82,8 @@ export interface GeraetZeile {
   angelegt_am: string;
   zugeordnet_an: string | null;
   import_id?: string | null; // I4a (BE-35): gelesen über SPALTEN.geraet; optional für ältere Testzeilen
+  ausgemustert_am?: string | null; // I4e (BE-56): nur lesen; gesetzt/geleert nur über RPCs
+  ausgemustert_grund?: string | null;
 }
 export interface FristSpalten {
   frist_monate: number | null;
@@ -246,7 +252,7 @@ export const SPALTEN = {
   katalog:
     'id, schluessel, version, geraetegruppe, geraetegruppe_label, pruefart, einsatzort, intervall_monate, stufe, fundstelle, quelle_url, pruefer_typen, hinweis, freigabestatus, freigegeben_von, freigegeben_am',
   geraet:
-    'id, organisation_id, bereich_id, bezeichnung, inventarnummer, geraetegruppe, kategorie, hersteller, typ, seriennummer, baujahr, einsatzort, betriebsstatus, angelegt_am, zugeordnet_an, import_id',
+    'id, organisation_id, bereich_id, bezeichnung, inventarnummer, geraetegruppe, kategorie, hersteller, typ, seriennummer, baujahr, einsatzort, betriebsstatus, angelegt_am, zugeordnet_an, import_id, ausgemustert_am, ausgemustert_grund',
   pruefart:
     'id, organisation_id, geraet_id, katalog_schluessel, bezeichnung, herstellerfrist_monate, herstellerfrist_quelle, frist_monate, frist_quelle, frist_stufe, frist_fundstelle, frist_quelle_url, frist_katalog_eintrag_id, frist_katalog_version, frist_begruendung, frist_freigegeben_von, frist_freigegeben_von_name, frist_freigegeben_am, letzte_pruefung, letzte_pruefung_herkunft, zugewiesener_pruefer_id, gbu_dokument_titel, gbu_dokument_url',
   nachweis:
@@ -368,6 +374,8 @@ export const zuGeraet = (z: GeraetZeile): Geraet => ({
   angelegtAm: isoZeit(z.angelegt_am),
   zugeordnetAn: z.zugeordnet_an ?? null,
   importId: z.import_id ?? null,
+  ausgemustertAm: z.ausgemustert_am ? isoZeit(z.ausgemustert_am) : null,
+  ausgemustertGrund: z.ausgemustert_grund ?? null,
 });
 export const vonGeraet = (g: Geraet): GeraetZeile => ({
   id: g.id,
@@ -1096,7 +1104,9 @@ export const zuBekannteNamen = (daten: unknown): string[] =>
 export function pgFehlerText(code: string | undefined, nachricht?: string): string {
   switch (code) {
     case '23505':
-      return 'Eintrag bereits vorhanden.';
+      return nachricht === INVENTARNUMMER_VERGEBEN_TEXT ? nachricht : 'Eintrag bereits vorhanden.';
+    case 'P0001':
+      return nachricht === AUSGEMUSTERT_FEHLER ? AUSGEMUSTERT_FEHLER : 'Die Eingabe verletzt eine fachliche Regel.';
     case '42501':
       return 'Keine Berechtigung für diese Aktion.';
     case '23514':
@@ -1115,8 +1125,8 @@ export function pgFehlerText(code: string | undefined, nachricht?: string): stri
 /** Fehler aus dem Supabase-Repository mit deutscher Meldung (Actions zeigen meldung an). */
 // ---------- I4c Export (BE-47)
 
-/** Ereignistypen für die Rekonstruktion zum Stichtag (F-67); stammdaten_geaendert ab I4e wird ignoriert. */
-export const EXPORT_EREIGNIS_TYPEN = ['frist_freigegeben', 'betriebsstatus_geaendert', 'geraet_verschoben'] as const;
+/** Ereignistypen für die Rekonstruktion zum Stichtag (F-67); stammdaten_geaendert (I4e) wie im Demo-Repository. */
+export const EXPORT_EREIGNIS_TYPEN = ['frist_freigegeben', 'betriebsstatus_geaendert', 'geraet_verschoben', 'stammdaten_geaendert'] as const;
 
 /** p_daten der RPC export_protokollieren (Schlüssel wie das Ereignis export_erstellt, F-71). */
 export function vonExportProtokoll(d: ExportProtokollDaten): Record<string, unknown> {
@@ -1184,3 +1194,99 @@ export function zuMangelSofortReservierung(wert: unknown): (typeof RESERVIERUNG_
   if (typeof wert === 'string' && (RESERVIERUNG_ERGEBNISSE as readonly string[]).includes(wert)) return wert as (typeof RESERVIERUNG_ERGEBNISSE)[number];
   throw new RepositoryFehler('Unerwartete Antwort der Sofort-Reservierung.');
 }
+
+// ---------- I4e Lebenszyklus und Dokumente (BE-59)
+
+/** Meldung der RPC geraet_stammdaten_speichern bei Dublette (23505); gleich INVENTARNUMMER_VERGEBEN im Dienst. */
+export const INVENTARNUMMER_VERGEBEN_TEXT = 'Diese Inventarnummer gibt es schon.';
+
+export const DOKUMENT_BUCKET = 'dokumente';
+
+export const SPALTEN_I4E = {
+  aufbewahrung: 'organisation_id, nachweis_aufbewahrung_jahre, geaendert_von, geaendert_von_name, geaendert_am',
+  dokument: 'id, organisation_id, geraet_id, art, titel, dateiname, groesse, sha256, pfad, hochgeladen_von, hochgeladen_von_name, hochgeladen_am',
+} as const;
+
+export interface AufbewahrungZeile {
+  organisation_id: string;
+  nachweis_aufbewahrung_jahre: number | null;
+  geaendert_von: string | null;
+  geaendert_von_name: string | null;
+  geaendert_am: string | null;
+}
+
+export interface GeraetDokumentZeile {
+  id: string;
+  organisation_id: string;
+  geraet_id: string;
+  art: GeraetDokument['art'];
+  titel: string;
+  dateiname: string;
+  groesse: number;
+  sha256: string;
+  pfad: string;
+  hochgeladen_von: string | null;
+  hochgeladen_von_name: string;
+  hochgeladen_am: string;
+}
+
+/** Fehlende Zeile → unbegrenzt (F-82, Q-100). */
+export const aufbewahrungStandard = (organisationId: string): AufbewahrungEinstellung => ({
+  organisationId,
+  jahre: null,
+  geaendertVon: null,
+  geaendertVonName: null,
+  geaendertAm: null,
+});
+
+export const zuAufbewahrung = (z: AufbewahrungZeile): AufbewahrungEinstellung => ({
+  organisationId: z.organisation_id,
+  jahre: z.nachweis_aufbewahrung_jahre === null || z.nachweis_aufbewahrung_jahre === undefined ? null : Number(z.nachweis_aufbewahrung_jahre),
+  geaendertVon: z.geaendert_von ?? null,
+  geaendertVonName: z.geaendert_von_name ?? null,
+  geaendertAm: z.geaendert_am ?? null,
+});
+
+/** Pfad im Bucket `dokumente`: {organisation_id}/{geraet_id}/{dokument_id}.pdf (Check geraet_dokument_pfad). */
+export const dokumentPfad = (d: Pick<GeraetDokument, 'id' | 'organisationId' | 'geraetId'>): string =>
+  `${d.organisationId}/${d.geraetId}/${d.id}.pdf`;
+
+export const zuGeraetDokument = (z: GeraetDokumentZeile): GeraetDokument => ({
+  id: z.id,
+  organisationId: z.organisation_id,
+  geraetId: z.geraet_id,
+  art: z.art,
+  titel: z.titel,
+  dateiname: z.dateiname,
+  groesse: Number(z.groesse),
+  sha256: z.sha256,
+  hochgeladenVon: z.hochgeladen_von ?? '',
+  hochgeladenVonName: z.hochgeladen_von_name,
+  hochgeladenAm: z.hochgeladen_am,
+});
+
+/** INSERT-Zeile; hochgeladen_von_name/_am stempelt der Trigger, hochgeladen_von muss auth.uid() sein. */
+export const vonGeraetDokument = (d: GeraetDokument): Omit<GeraetDokumentZeile, 'hochgeladen_von_name' | 'hochgeladen_am'> => ({
+  id: d.id,
+  organisation_id: d.organisationId,
+  geraet_id: d.geraetId,
+  art: d.art,
+  titel: d.titel,
+  dateiname: d.dateiname,
+  groesse: d.groesse,
+  sha256: d.sha256,
+  pfad: dokumentPfad(d),
+  hochgeladen_von: d.hochgeladenVon,
+});
+
+/** p_daten der RPC geraet_stammdaten_speichern: nur STAMMDATEN_FELDER (snake_case = camelCase, Q-101). */
+export const vonStammdaten = (werte: Record<StammdatenFeld, string | number | null>): Record<StammdatenFeld, string | number | null> => ({
+  bezeichnung: werte.bezeichnung,
+  inventarnummer: werte.inventarnummer,
+  hersteller: werte.hersteller,
+  typ: werte.typ,
+  seriennummer: werte.seriennummer,
+  baujahr: werte.baujahr,
+  einsatzort: werte.einsatzort,
+  kategorie: werte.kategorie,
+});

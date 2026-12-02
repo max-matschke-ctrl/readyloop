@@ -5,6 +5,7 @@ import {
   POSTEN_IN_SUMME_LABEL,
   POSTEN_ROLLE_LABEL,
   ROLLE_LABEL,
+  type MailArt,
   type ProtokollEintrag,
   type ProtokollPosten,
 } from '@/domain/types';
@@ -72,7 +73,16 @@ function Erinnerung({ p }: { p: ProtokollPosten }) {
   );
 }
 
-function Posten({ posten }: { posten: ProtokollPosten[] }) {
+/**
+ * Datumsbeschriftung der Posten: Bei der Sofortmeldung (mangel_sofort) trägt faelligAm das Meldedatum, sonst die
+ * Fälligkeit. Die Mail-Art gilt für alle Posten eines Versands, daher je Postentabelle eine Beschriftung.
+ */
+function datumsBeschriftung(art: MailArt): { kopf: string; fliesstext: string } {
+  return art === 'mangel_sofort' ? { kopf: 'Gemeldet am', fliesstext: 'gemeldet am' } : { kopf: 'Fällig am', fliesstext: 'fällig am' };
+}
+
+function Posten({ posten, art }: { posten: ProtokollPosten[]; art: MailArt }) {
+  const beschriftung = datumsBeschriftung(art);
   return (
     <div className="mt-1 ml-4 rounded-flaeche bg-steel-50 p-3">
       <table className="hidden w-full border-separate border-spacing-0 text-sm md:table">
@@ -83,7 +93,7 @@ function Posten({ posten }: { posten: ProtokollPosten[] }) {
             <th scope="col">Bereich</th>
             <th scope="col">Prüfung</th>
             <th scope="col">Erinnerung</th>
-            <th scope="col">Fällig am</th>
+            <th scope="col">{beschriftung.kopf}</th>
             <th scope="col">Rolle</th>
           </tr>
         </thead>
@@ -118,7 +128,7 @@ function Posten({ posten }: { posten: ProtokollPosten[] }) {
               {p.stufeLabel}
               {p.faelligAm && (
                 <>
-                  , fällig am <span className="font-mono">{datum(p.faelligAm)}</span>
+                  , {beschriftung.fliesstext} <span className="font-mono">{datum(p.faelligAm)}</span>
                 </>
               )}
             </p>
@@ -147,7 +157,7 @@ function PostenDisclosure({ e }: { e: ProtokollEintrag }) {
           className="transition-transform duration-[var(--dauer-mittel)] group-open/p:rotate-180"
         />
       </summary>
-      <Posten posten={e.posten} />
+      <Posten posten={e.posten} art={e.art} />
     </details>
   );
 }

@@ -33,6 +33,9 @@ import {
   VERSAND_STATUS,
 } from '@/domain/types';
 
+/** I4e (BE-56): Ereignistypen aus 20261206000000_lebenszyklus.sql; ältere Checks kennen sie nicht. */
+const I4E_TYPEN: readonly string[] = ['stammdaten_geaendert', 'aufbewahrung_eingestellt', 'dokument_hochgeladen'];
+
 const SQL = readFileSync(path.resolve(__dirname, '../supabase/migrations/20261119000000_init.sql'), 'utf8');
 const sqlOhneKommentare = SQL.replace(/--.*$/gm, '');
 const klein = sqlOhneKommentare.toLowerCase();
@@ -246,7 +249,7 @@ describe('Migration Inkrement 2', () => {
     ['art', ANLASS_ARTEN],
     ['schwere', MANGEL_SCHWEREN],
     ['status', MANGEL_STATUS],
-    ['typ', EREIGNIS_TYPEN.filter((t) => !['zuordnung_geaendert', 'etikett_erneuert', 'erinnerung_einstellung_gespeichert', 'geraete_importiert', 'ki_import_eingestellt', 'export_erstellt'].includes(t))], // I3M/I3/I4a/I4b/I4c-Typen: eigene Migration
+    ['typ', EREIGNIS_TYPEN.filter((t) => !['zuordnung_geaendert', 'etikett_erneuert', 'erinnerung_einstellung_gespeichert', 'geraete_importiert', 'ki_import_eingestellt', 'export_erstellt', ...I4E_TYPEN].includes(t))], // I3M/I3/I4a/I4b/I4c/I4e-Typen: eigene Migration
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql2OhneKommentare, spalte)].sort()).toEqual([...werte].sort());
   });
@@ -430,7 +433,7 @@ describe('Migration Inkrement I3M', () => {
 
   it.each([
     ['ende_art', UEBERNAHME_ENDE_ARTEN],
-    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'erinnerung_einstellung_gespeichert' && t !== 'geraete_importiert' && t !== 'ki_import_eingestellt' && t !== 'export_erstellt')], // I3/I4a/I4b/I4c-Typ: eigene Migration
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'erinnerung_einstellung_gespeichert' && t !== 'geraete_importiert' && t !== 'ki_import_eingestellt' && t !== 'export_erstellt' && !I4E_TYPEN.includes(t))], // I3/I4a/I4b/I4c/I4e-Typ: eigene Migration
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql4OhneKommentare, spalte)].sort()).toEqual([...werte].sort());
   });
@@ -607,7 +610,7 @@ describe('Migration Inkrement I3', () => {
     ['fehler_code', MAIL_FEHLER_CODES],
     ['ausloeser', LAUF_AUSLOESER],
     ['rolle', POSTEN_ROLLEN],
-    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'geraete_importiert' && t !== 'ki_import_eingestellt' && t !== 'export_erstellt')], // I4a/I4b/I4c-Typ: eigene Migration
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'geraete_importiert' && t !== 'ki_import_eingestellt' && t !== 'export_erstellt' && !I4E_TYPEN.includes(t))], // I4a/I4b/I4c/I4e-Typ: eigene Migration
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {
     expect([...alleWerte(sql6OhneKommentare, spalte)].sort()).toEqual([...new Set(werte)].sort());
   });
@@ -772,7 +775,7 @@ describe('Migration Inkrement I4a', () => {
 
   it.each([
     ['letzte_pruefung_herkunft', DATUMSHERKUNFT.filter((h) => h !== 'ki_vorschlag')],
-    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'ki_import_eingestellt' && t !== 'export_erstellt')], // I4b/I4c: eigene Migration (BE-40, BE-46)
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'ki_import_eingestellt' && t !== 'export_erstellt' && !I4E_TYPEN.includes(t))], // I4b/I4c/I4e: eigene Migration (BE-40, BE-46, BE-56)
   ] as const)('Check %s enthält genau die Werte aus types.ts (inkl. import / geraete_importiert)', (spalte, werte) => {
     expect([...alleWerte(sql7OhneKommentare, spalte)].sort()).toEqual([...new Set(werte)].sort());
   });
@@ -937,7 +940,7 @@ describe('Migration Inkrement I4b', () => {
 
   it.each([
     ['letzte_pruefung_herkunft', DATUMSHERKUNFT],
-    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'export_erstellt')], // I4c: eigene Migration (BE-46)
+    ['typ', EREIGNIS_TYPEN.filter((t) => t !== 'export_erstellt' && !I4E_TYPEN.includes(t))], // I4c/I4e: eigene Migration (BE-46, BE-56)
     ['quelle', [...IMPORT_QUELLEN, ...KI_QUELLEN]],
     ['datei_typ', IMPORT_DATEITYPEN],
   ] as const)('Check %s enthält genau die Werte aus types.ts', (spalte, werte) => {

@@ -5,6 +5,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { PROTOKOLL_PRO_SEITE, type AbbestellbareMailArt, type Id } from '@/domain/types';
 import type { Repository } from '../types';
 import {
+  aufbewahrungStandard,
+  DOKUMENT_BUCKET,
+  dokumentPfad,
+  SPALTEN_I4E,
+  vonGeraetDokument,
+  vonStammdaten,
+  zuAufbewahrung,
+  zuGeraetDokument,
+  type AufbewahrungZeile,
+  type GeraetDokumentZeile,
   EXPORT_EREIGNIS_TYPEN,
   RepositoryFehler,
   SPALTEN,
@@ -585,9 +595,10 @@ export function supabaseRepository(
     async holeExportRohdaten(org, bereichIds) {
       const organisation = await eine<OrganisationZeile>('organisation', SPALTEN.organisation, org);
       if (!organisation) throw new RepositoryFehler(pgFehlerText('42501'), '42501');
-      const [bereiche, katalog] = await Promise.all([
+      const [bereiche, katalog, [aufbewahrung = { nachweis_aufbewahrung_jahre: null }]] = await Promise.all([
         liste<BereichZeile>('bereich', SPALTEN.bereich, [['organisation_id', org]]),
         liste<KatalogZeile>('katalog_eintrag', SPALTEN.katalog),
+        liste<Pick<AufbewahrungZeile, 'nachweis_aufbewahrung_jahre'>>('aufbewahrung_einstellung', 'nachweis_aufbewahrung_jahre', [['organisation_id', org]]),
       ]);
       const geraete =
         bereichIds !== null && bereichIds.length === 0
@@ -622,12 +633,86 @@ export function supabaseRepository(
         ereignisse: ereignisse.map(zuEreignis),
         katalog: katalog.map(zuKatalog),
         namen: zuExportNamen(mitglieder, maengel),
-        aufbewahrungJahre: null, // ab I4e (BE-59)
+        aufbewahrungJahre: aufbewahrung.nachweis_aufbewahrung_jahre ?? null,
       };
     },
     /** RPC export_protokollieren (security definer, BE-46); 42501 → RepositoryFehler mit Code (Dienst: Rechtefehler). */
     async protokolliereExport(org, daten) {
       pruefe(await client.rpc('export_protokollieren', { p_org: org, p_daten: vonExportProtokoll(daten) }), 'export_protokollieren');
+    },
+
+    // ---------- I4e (§17.7 Teil C, BE-59)
+    /** RPC geraet_ausmustern: Übernahme beenden, Zuordnung lösen, Status/Zeitpunkt/Grund in einer Transaktion; Ereignisse
+     *  per Trigger (Zeitpunkt now() der Datenbank, `jetzt` und `ereignisse` werden ignoriert). */
+    async ausmustern({ geraetId, grund }) {
+      pruefe(await client.rpc('geraet_ausmustern', { p_geraet: geraetId, p_grund: grund }), 'geraet_ausmustern');
+    },
+    /** RPC geraet_reaktivieren (nur ADM): Ergebnis außer Betrieb. */
+    async reaktivieren({ geraetId, grund }) {
+      pruefe(await client.rpc('geraet_reaktivieren', { p_geraet: geraetId, p_grund: grund }), 'geraet_reaktivieren');
+    },
+    /** RPC geraet_stammdaten_speichern: Folgen (Zuordnung/Übernahme) und Dublette prüft die Datenbank erneut (22023/23505). */
+    async speichereStammdaten({ geraetId, werte, folgenBestaetigt }) {
+      pruefe(
+        await client.rpc('geraet_stammdaten_speichern', { p_geraet: geraetId, p_daten: vonStammdaten(werte), p_folgen_bestaetigt: folgenBestaetigt }),
+        'geraet_stammdaten_speichern',
+      );
+    },
+    /** RLS: alle Rollen außer MA lesen; fehlt die Zeile → unbegrenzt (F-82). */
+    async holeAufbewahrung(org) {
+      const z = (pruefe(
+        await client.from('aufbewahrung_einstellung').select(SPALTEN_I4E.aufbewahrung).eq('organisation_id', org).maybeSingle(),
+        'aufbewahrung_einstellung lesen',
+      ) ?? null) as AufbewahrungZeile | null;
+      return z ? zuAufbewahrung(z) : aufbewahrungStandard(org);
+    },
+    /** Upsert (RLS: nur ADM); Stempel und aufbewahrung_eingestellt per Trigger. */
+    async speichereAufbewahrung(org, jahre) {
+      const z = (pruefe(
+        await client
+          .from('aufbewahrung_einstellung')
+          .upsert({ organisation_id: org, nachweis_aufbewahrung_jahre: jahre }, { onConflict: 'organisation_id' })
+          .select(SPALTEN_I4E.aufbewahrung)
+          .maybeSingle(),
+        'aufbewahrung_einstellung speichern',
+      ) ?? null) as AufbewahrungZeile | null;
+      return z ? zuAufbewahrung(z) : { ...aufbewahrungStandard(org), jahre };
+    },
+    /** RLS über app.sieht_geraet; neueste zuerst. */
+    async listeDokumente(geraetId) {
+      const zeilen = (pruefe(
+        await client.from('geraet_dokument').select(SPALTEN_I4E.dokument).eq('geraet_id', geraetId).order('hochgeladen_am', { ascending: false }),
+        'geraet_dokument lesen',
+      ) ?? []) as GeraetDokumentZeile[];
+      return zeilen.map(zuGeraetDokument);
+    },
+    /**
+     * Erst PDF in den Bucket `dokumente` (Pfad aus neuer UUID, upsert: false), dann die Zeile. Scheitert das Einfügen,
+     * bleibt die Datei verwaist (kein Löschrecht, unschädlich: nur über die Zeile lesbar) und wird geloggt (G-5b).
+     */
+    async speichereDokument(dokument, inhalt) {
+      const pfad = dokumentPfad(dokument);
+      const hoch = await client.storage.from(DOKUMENT_BUCKET).upload(pfad, inhalt, { contentType: 'application/pdf', upsert: false });
+      if (hoch.error) {
+        console.error('supabase dokument-upload', hoch.error.message);
+        throw new RepositoryFehler('Die Datei konnte nicht gespeichert werden.');
+      }
+      const antwort = await client.from('geraet_dokument').insert(vonGeraetDokument(dokument));
+      if (antwort.error) {
+        console.error('supabase dokument: Datei verwaist', pfad, antwort.error.code, antwort.error.message);
+        throw new RepositoryFehler(pgFehlerText(antwort.error.code, antwort.error.message), antwort.error.code);
+      }
+    },
+    /** Download über den Benutzer-Client: Storage-RLS prüft die Sicht über die Dokument-Zeile. */
+    async holeDokumentInhalt(id) {
+      const z = await eine<GeraetDokumentZeile>('geraet_dokument', SPALTEN_I4E.dokument, id);
+      if (!z) return null;
+      const { data, error } = await client.storage.from(DOKUMENT_BUCKET).download(z.pfad);
+      if (error || !data) {
+        console.error('supabase dokument-pdf', error?.message);
+        return null;
+      }
+      return { dokument: zuGeraetDokument(z), inhalt: new Uint8Array(await data.arrayBuffer()) };
     },
   };
 }

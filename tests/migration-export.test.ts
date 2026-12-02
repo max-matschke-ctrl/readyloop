@@ -17,7 +17,9 @@ function checkWerte(spalte: string): string[] {
 
 describe('Migration Export (statisch)', () => {
   it('Ereignistyp-Check enthält genau EREIGNIS_TYPEN (inkl. export_erstellt)', () => {
-    expect(checkWerte('typ').sort()).toEqual([...EREIGNIS_TYPEN].sort());
+    // I4e-Typen ergänzt erst 20261206000000_lebenszyklus.sql (BE-56)
+    const i4e = ['stammdaten_geaendert', 'aufbewahrung_eingestellt', 'dokument_hochgeladen'];
+    expect(checkWerte('typ').sort()).toEqual(EREIGNIS_TYPEN.filter((t) => !i4e.includes(t)).sort());
     expect(klein).toContain('alter table public.ereignis drop constraint ereignis_typ_check;');
   });
 

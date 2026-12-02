@@ -5,6 +5,8 @@ import { postenSchluessel } from '@/domain/erinnerungen';
 import { ermittleFristVorschlag, waehleKatalogEintrag } from '@/domain/fristen';
 import type {
   Anlass,
+  AufbewahrungEinstellung,
+  GeraetDokument,
   Benutzer,
   Bereich,
   DemoRolle,
@@ -66,6 +68,10 @@ export interface DemoStand {
   // I4b (F-58, F-63): Einstellung je Organisation (fehlt = aus), Zähler ohne Personenbezug
   kiEinstellungen: KiEinstellung[];
   kiAufrufe: DemoKiAufruf[];
+  // I4e (F-82, F-84): Nachfrist je Organisation (fehlt = unbegrenzt), Betriebsanleitungen (unveränderlich) + Inhalte
+  aufbewahrungen: AufbewahrungEinstellung[];
+  dokumente: GeraetDokument[];
+  dokumentInhalte: Map<Id, Uint8Array>;
 }
 
 /** I4b (F-63): wie Tabelle ki_aufruf – ohne Benutzer. */
@@ -330,6 +336,8 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
       angelegtAm: zeit(angelegtDatum, `${String(8 + (gi % 8)).padStart(2, '0')}:${String((gi * 2) % 60).padStart(2, '0')}`),
       zugeordnetAn: null,
       importId: null,
+      ausgemustertAm: null,
+      ausgemustertGrund: null,
     };
     geraete.push(geraet);
     geraetVon.set(g.inv, geraet);
@@ -776,5 +784,8 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
     importe: [],
     kiEinstellungen: [],
     kiAufrufe: [],
+    aufbewahrungen: [],
+    dokumente: [],
+    dokumentInhalte: new Map(),
   };
 }

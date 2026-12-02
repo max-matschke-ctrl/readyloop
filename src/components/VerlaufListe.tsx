@@ -173,6 +173,9 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
     case 'ki_import_eingestellt':
       return { titel: d.aktiv === true ? 'KI-Import eingeschaltet' : d.aktiv === false ? 'KI-Import ausgeschaltet' : titel, details };
     case 'export_erstellt': // I4c (BE-42, Minimalfall): Export-Ereignisse haben geraetId null
+    case 'stammdaten_geaendert': // I4e (BE-52, Minimalfall; Details FE-37)
+    case 'aufbewahrung_eingestellt': // I4e (BE-52, Minimalfall)
+    case 'dokument_hochgeladen': // I4e (BE-52, Minimalfall; Details FE-38)
       return { titel, details };
   }
 }

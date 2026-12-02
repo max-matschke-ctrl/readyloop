@@ -37,7 +37,9 @@ export function planEingabeAus(daten: LaufDaten, heute: IsoDate): PlanEingabe {
   for (const n of daten.nachweise) nachweiseJe.set(n.geraetPruefartId, [...(nachweiseJe.get(n.geraetPruefartId) ?? []), n]);
   for (const liste of nachweiseJe.values()) liste.sort(nachNeuestem);
 
-  const geraete = new Map(daten.geraete.map((g) => [g.id, g]));
+  // F-80: ausgemusterte Geräte erzeugen keine Posten (weder Fristen noch Prüfer-Woche noch MA-Hinweis).
+  const aktiveGeraete = daten.geraete.filter((g) => g.betriebsstatus !== 'ausgemustert');
+  const geraete = new Map(aktiveGeraete.map((g) => [g.id, g]));
   const statusJe = new Map<Id, StatusErgebnis>();
   const pruefarten: PlanPruefart[] = [];
   for (const pa of daten.pruefarten) {
@@ -67,7 +69,7 @@ export function planEingabeAus(daten: LaufDaten, heute: IsoDate): PlanEingabe {
   }
 
   const maGeraete: PlanMaGeraet[] = [];
-  for (const g of daten.geraete) {
+  for (const g of aktiveGeraete) {
     const zugeordnetAn = g.zugeordnetAn !== null && aktiveMa.has(g.zugeordnetAn) ? g.zugeordnetAn : null;
     const offen = daten.offeneUebernahmen.find((u) => u.geraetId === g.id && u.bis === null);
     const uebernommenVon = offen?.benutzerId && aktiveMa.has(offen.benutzerId) ? offen.benutzerId : null;

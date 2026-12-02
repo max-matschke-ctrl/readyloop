@@ -45,7 +45,7 @@ describe('Mapping Export (BE-47)', () => {
   });
 
   it('Ereignistypen für den Stichtag', () => {
-    expect([...EXPORT_EREIGNIS_TYPEN].sort()).toEqual(['betriebsstatus_geaendert', 'frist_freigegeben', 'geraet_verschoben']);
+    expect([...EXPORT_EREIGNIS_TYPEN].sort()).toEqual(['betriebsstatus_geaendert', 'frist_freigegeben', 'geraet_verschoben', 'stammdaten_geaendert']);
   });
 });
 

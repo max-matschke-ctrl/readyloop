@@ -520,3 +520,115 @@ describe('I4d: Supabase-System-Repository Sofortmeldung (BE-51)', async () => {
     expect(m.zuErinnerungPosten({ ...m.vonErinnerungPosten(p), in_summe: undefined }).inSumme).toBe(false);
   });
 });
+
+describe('Mapping und Repository I4e (BE-59)', async () => {
+  const m = await import('@/server/repo/supabase/mapping');
+  const { AUSGEMUSTERT_FEHLER } = await import('@/domain/types');
+  const { erzeugeDemoRepository } = await import('@/server/repo/demo/repository');
+  const lz = await import('@/server/dienste-lebenszyklus');
+  const { platzhalterPdf } = await import('@/server/pdf');
+  const ORG = '10000000-0000-4000-8000-000000000001';
+  const GERAET = '50000000-0000-4000-8000-000000000001';
+
+  it('Geraet.ausgemustert* aus der Zeile; vonGeraet schreibt sie nicht', () => {
+    const zeile = {
+      id: GERAET, organisation_id: ORG, bereich_id: ORG, bezeichnung: 'Stehleiter', inventarnummer: 'L-008', geraetegruppe: 'leiter',
+      kategorie: 'wechselnd', hersteller: null, typ: null, seriennummer: null, baujahr: null, einsatzort: null, betriebsstatus: 'ausgemustert',
+      angelegt_am: '2026-01-01T00:00:00Z', zugeordnet_an: null, import_id: null, ausgemustert_am: '2026-12-01T09:30:00Z', ausgemustert_grund: 'Holm verbogen und gerissen',
+    } as unknown as Parameters<typeof m.zuGeraet>[0];
+    const g = m.zuGeraet(zeile);
+    expect(g).toMatchObject({ ausgemustertAm: '2026-12-01T09:30:00.000Z', ausgemustertGrund: 'Holm verbogen und gerissen' });
+    expect(m.zuGeraet({ ...zeile, ausgemustert_am: undefined, ausgemustert_grund: undefined } as never)).toMatchObject({ ausgemustertAm: null, ausgemustertGrund: null });
+    expect(Object.keys(m.vonGeraet(g))).not.toContain('ausgemustert_am');
+    expect(m.SPALTEN.geraet).toContain('ausgemustert_am');
+  });
+
+  it('GeraetDokument und AufbewahrungEinstellung hin und zurück; Pfad aus Organisation/Gerät/ID', () => {
+    const d = {
+      id: '70000000-0000-4000-8000-000000000001', organisationId: ORG, geraetId: GERAET, art: 'betriebsanleitung' as const, titel: 'Anleitung',
+      dateiname: 'a.pdf', groesse: 123, sha256: 'a'.repeat(64), hochgeladenVon: '40000000-0000-4000-8000-000000000003', hochgeladenVonName: 'Marco Lindner',
+      hochgeladenAm: '2026-12-01T09:30:00Z',
+    };
+    const zeile = m.vonGeraetDokument(d);
+    expect(zeile.pfad).toBe(`${ORG}/${GERAET}/${d.id}.pdf`);
+    expect(m.zuGeraetDokument({ ...zeile, hochgeladen_von_name: d.hochgeladenVonName, hochgeladen_am: d.hochgeladenAm })).toEqual(d);
+    expect(m.zuAufbewahrung({ organisation_id: ORG, nachweis_aufbewahrung_jahre: 10, geaendert_von: null, geaendert_von_name: 'Katrin', geaendert_am: null }))
+      .toEqual({ organisationId: ORG, jahre: 10, geaendertVon: null, geaendertVonName: 'Katrin', geaendertAm: null });
+    expect(m.aufbewahrungStandard(ORG).jahre).toBeNull();
+    expect(m.EXPORT_EREIGNIS_TYPEN).toContain('stammdaten_geaendert');
+  });
+
+  it('pgFehlerText: P0001 → AUSGEMUSTERT_FEHLER, 23505 Inventarnummer', () => {
+    expect(m.pgFehlerText('P0001', AUSGEMUSTERT_FEHLER)).toBe(AUSGEMUSTERT_FEHLER);
+    expect(m.pgFehlerText('P0001', 'anderes')).not.toBe(AUSGEMUSTERT_FEHLER);
+    expect(m.pgFehlerText('23505', 'Diese Inventarnummer gibt es schon.')).toBe('Diese Inventarnummer gibt es schon.');
+    expect(m.pgFehlerText('23505', 'duplicate key')).toBe('Eintrag bereits vorhanden.');
+  });
+
+  it('Repository: RPCs ausmustern/reaktivieren/stammdaten mit Argumenten; Aufbewahrung Upsert; fehlende Zeile → unbegrenzt', async () => {
+    const { client, aufrufe } = fakeSupabase(() => ({ data: null }));
+    const repo = supabaseRepository(client, ORG);
+    await repo.ausmustern({ geraetId: GERAET, grund: 'Holm verbogen', jetzt: '2026-12-01T09:30:00Z', ereignisse: [] });
+    await repo.reaktivieren({ geraetId: GERAET, grund: 'Versehentlich', ereignis: {} as never });
+    const werte = { bezeichnung: 'Leiter', inventarnummer: null, hersteller: null, typ: null, seriennummer: null, baujahr: 2016, einsatzort: 'baustelle', kategorie: 'ortsgebunden' };
+    await repo.speichereStammdaten({ geraetId: GERAET, werte, folgenBestaetigt: true, jetzt: '2026-12-01T09:30:00Z', ereignisse: [] });
+    expect(aufrufe.map((a) => [a.name, a.args])).toEqual([
+      ['geraet_ausmustern', { p_geraet: GERAET, p_grund: 'Holm verbogen' }],
+      ['geraet_reaktivieren', { p_geraet: GERAET, p_grund: 'Versehentlich' }],
+      ['geraet_stammdaten_speichern', { p_geraet: GERAET, p_daten: werte, p_folgen_bestaetigt: true }],
+    ]);
+    expect(await repo.holeAufbewahrung(ORG)).toEqual(m.aufbewahrungStandard(ORG));
+    await repo.speichereAufbewahrung(ORG, 10, {} as never);
+    expect(aufrufe.at(-1)).toMatchObject({ tabelle: 'aufbewahrung_einstellung', op: 'upsert', werte: { organisation_id: ORG, nachweis_aufbewahrung_jahre: 10 }, optionen: { onConflict: 'organisation_id' } });
+  });
+
+  it('Repository: Dokument erst Upload in den Bucket dokumente, dann INSERT; Download über die Zeile', async () => {
+    const pdf = platzhalterPdf('x');
+    const zeile = {
+      id: '70000000-0000-4000-8000-000000000001', organisation_id: ORG, geraet_id: GERAET, art: 'betriebsanleitung', titel: 'Anleitung', dateiname: 'a.pdf',
+      groesse: pdf.length, sha256: 'a'.repeat(64), pfad: `${ORG}/${GERAET}/70000000-0000-4000-8000-000000000001.pdf`, hochgeladen_von: null,
+      hochgeladen_von_name: 'Marco', hochgeladen_am: '2026-12-01T09:30:00Z',
+    };
+    const { client, aufrufe } = fakeSupabase((a) =>
+      a.art === 'download' ? { data: new Blob([new Uint8Array(pdf)]) } : a.tabelle === 'geraet_dokument' && a.op === 'select' ? { data: a.einzeln ? zeile : [zeile] } : { data: null },
+    );
+    const repo = supabaseRepository(client, ORG);
+    await repo.speichereDokument(m.zuGeraetDokument(zeile as never), pdf, {} as never);
+    expect(aufrufe.map((a) => [a.art, a.tabelle, a.op ?? a.pfad])).toEqual([
+      ['upload', 'dokumente', zeile.pfad],
+      ['from', 'geraet_dokument', 'insert'],
+    ]);
+    expect(aufrufe[0].optionen).toEqual({ contentType: 'application/pdf', upsert: false });
+    const geladen = await repo.holeDokumentInhalt(zeile.id);
+    expect(geladen?.inhalt).toEqual(pdf);
+    expect(aufrufe.at(-1)).toMatchObject({ art: 'download', tabelle: 'dokumente', pfad: zeile.pfad });
+    expect((await repo.listeDokumente(GERAET))[0].titel).toBe('Anleitung');
+  });
+
+  it('Dienste mit Fake-Supabase: P0001 → AUSGEMUSTERT_FEHLER; 22023 → Feldfehler folgenBestaetigt; 23505 → inventarnummer', async () => {
+    // Stand und Sitzung aus dem Demo-Repository, Schreiben über das Supabase-Repository (Rennen: DB lehnt ab).
+    const demo = erzeugeDemoRepository('2026-12-01');
+    const sitzung = (await sitzungFuerDemoRolle(demo, 'admin'))!;
+    const geraete = await demo.listeGeraete(sitzung.organisation.id);
+    const l003 = geraete.find((g) => g.inventarnummer === 'L-003')!;
+    const mitFehler = (code: string, message: string): Repository => {
+      const { client } = fakeSupabase((a) => (a.art === 'rpc' || a.art === 'upload' ? { error: { code, message } } : { data: [] }));
+      const sb = supabaseRepository(client, sitzung.organisation.id);
+      const ersetzt: Partial<Repository> = { ausmustern: sb.ausmustern, speichereStammdaten: sb.speichereStammdaten, speichereDokument: sb.speichereDokument };
+      return new Proxy(demo, {
+        get: (ziel, name, empf) => (name in ersetzt ? ersetzt[name as keyof Repository] : Reflect.get(ziel, name, empf)),
+      }) as Repository;
+    };
+    const jetzt = new Date('2026-12-01T09:30:00Z');
+    await expect(lz.geraetAusmustern(sitzung, mitFehler('P0001', AUSGEMUSTERT_FEHLER), { geraetId: l003.id, begruendung: 'Regal abgebaut und entsorgt', bestaetigt: true }, jetzt))
+      .rejects.toMatchObject({ meldung: AUSGEMUSTERT_FEHLER, code: 'P0001' });
+    const eingabe = {
+      geraetId: l003.id, bezeichnung: 'Regal A', inventarnummer: 'L-003', hersteller: l003.hersteller, typ: l003.typ, seriennummer: l003.seriennummer,
+      baujahr: l003.baujahr, einsatzort: '' as const, kategorie: l003.kategorie, folgenBestaetigt: false,
+    };
+    expect(await lz.stammdatenSpeichern(sitzung, mitFehler('22023', 'Folgen des Kategoriewechsels nicht bestätigt'), eingabe, jetzt))
+      .toEqual({ ok: false, fehler: 'Bitte die Folgen bestätigen.', feld: 'folgenBestaetigt' });
+    expect(await lz.stammdatenSpeichern(sitzung, mitFehler('23505', 'Diese Inventarnummer gibt es schon.'), eingabe, jetzt))
+      .toEqual({ ok: false, fehler: lz.INVENTARNUMMER_VERGEBEN, feld: 'inventarnummer' });
+  });
+});

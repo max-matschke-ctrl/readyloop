@@ -216,6 +216,9 @@ export const EREIGNIS_TYPEN = [
   'geraete_importiert', // I4a (F-56)
   'ki_import_eingestellt', // I4b (F-65)
   'export_erstellt', // I4c (F-71)
+  'stammdaten_geaendert', // I4e (F-83)
+  'aufbewahrung_eingestellt', // I4e (F-82)
+  'dokument_hochgeladen', // I4e (F-84)
 ] as const;
 export type EreignisTyp = (typeof EREIGNIS_TYPEN)[number];
 
@@ -240,6 +243,9 @@ export const EREIGNIS_LABEL: Record<EreignisTyp, string> = {
   geraete_importiert: 'Geräte importiert',
   ki_import_eingestellt: 'KI-Import eingestellt',
   export_erstellt: 'Export erstellt',
+  stammdaten_geaendert: 'Stammdaten geändert',
+  aufbewahrung_eingestellt: 'Aufbewahrung eingestellt',
+  dokument_hochgeladen: 'Betriebsanleitung hochgeladen',
 };
 
 export const AKTIONEN = [
@@ -274,6 +280,8 @@ export const AKTIONEN = [
   'geraet.importieren', // I4a: Excel/CSV-Import (F-49–F-57)
   'ki.einstellen', // I4b: KI-Import ein-/ausschalten (F-58), nur ADM
   'export.erstellen', // I4c: Export zum Stichtag (F-66); VER nur eigene Bereiche
+  'geraet.reaktivieren', // I4e: Ausmusterung zurücknehmen (F-81), nur ADM
+  'aufbewahrung.einstellen', // I4e: Aufbewahrungs-Nachfrist (F-82), nur ADM
 ] as const;
 export type Aktion = (typeof AKTIONEN)[number];
 
@@ -371,6 +379,8 @@ export interface Geraet {
   angelegtAm: IsoDateTime;
   zugeordnetAn: Id | null; // Benutzer-ID eines Mitarbeiters; nur kategorie 'personenbezogen' (F-22)
   importId: Id | null; // I4a: gesetzt nur bei Anlage durch Import
+  ausgemustertAm: IsoDateTime | null; // I4e (F-79): gesetzt ⇔ betriebsstatus 'ausgemustert'
+  ausgemustertGrund: string | null; // I4e (F-79): gesetzt ⇔ betriebsstatus 'ausgemustert'
 }
 
 /** Snapshot einer freigegebenen Frist (R-04). */
@@ -618,6 +628,13 @@ export interface GeraetDetail {
   anlaesse: AnlassAnsicht[]; // absteigend nach datum
   verlauf: Ereignis[]; // absteigend nach zeitpunkt; leer ohne 'verlauf.lesen'
   nutzung: GeraetNutzung | null; // null für Rolle pruefer (F-27)
+  // I4e (§17.1 Teil C)
+  dokumente: GeraetDokument[]; // neueste zuerst
+  ausmusterung: Ausmusterung | null;
+  folgen: LebenszyklusFolgen; // für den Ausmustern-Dialog (ohne Namen)
+  darfAusmustern: boolean;
+  darfReaktivieren: boolean;
+  darfDokumentHochladen: boolean;
 }
 
 export interface PrueferAufgabe {
@@ -643,6 +660,7 @@ export interface GeraeteFilter {
   bereichId?: Id;
   status?: FristStatus;
   suche?: string; // Bezeichnung, Inventarnummer, Hersteller, Seriennummer; case-insensitiv
+  ausgemustert?: boolean; // I4e (F-80): true = ausgemusterte zusätzlich anzeigen (Default: ausblenden)
 }
 
 // ---------- Nutzbarkeit (F-21) ----------
@@ -809,7 +827,7 @@ export type PruefAussage =
   | { art: 'unbekannt' } // Prüfdatum unbekannt
   | { art: 'nicht_festgelegt' }; // keine freigegebene Frist oder keine Prüfart
 
-export const KOMPAKT_NUTZUNG_GRUENDE = ['ausser_betrieb', 'gefaehrlicher_mangel', 'pruefung_ueberfaellig', 'nicht_bestanden', 'anlass'] as const;
+export const KOMPAKT_NUTZUNG_GRUENDE = ['ausgemustert', 'ausser_betrieb', 'gefaehrlicher_mangel', 'pruefung_ueberfaellig', 'nicht_bestanden', 'anlass'] as const;
 export type KompaktNutzungGrund = (typeof KOMPAKT_NUTZUNG_GRUENDE)[number];
 
 export interface KompaktAussagen {
@@ -833,6 +851,7 @@ export const KOMPAKT_NUTZUNG_LABEL: Record<Nutzung, string> = {
 };
 
 export const KOMPAKT_NUTZUNG_GRUND_LABEL: Record<KompaktNutzungGrund, string> = {
+  ausgemustert: 'Ausgemustert',
   ausser_betrieb: 'Außer Betrieb',
   gefaehrlicher_mangel: 'Gefährlicher Mangel gemeldet',
   pruefung_ueberfaellig: 'Prüfung überfällig',
@@ -1634,3 +1653,85 @@ export const MELDER_ROLLE_LABEL: Record<Rolle, string> = {
   pruefer: 'Prüfer/in',
   mitarbeiter: 'Mitarbeiter/in',
 };
+
+// ===================== I4e: Gerätelebenszyklus (F-79–F-85, §17.1 Teil C) =====================
+
+export const AUSGEMUSTERT_FEHLER = 'Das Gerät ist ausgemustert.';
+export const AUSMUSTERUNG_BESTAETIGUNG = 'Das Gerät wird nicht mehr verwendet. Nachweise und Verlauf bleiben erhalten.';
+export const AUFBEWAHRUNG_MAX_JAHRE = 30;
+export const AUFBEWAHRUNG_HINWEIS =
+  'Readyloop löscht keine Nachweise. Die Nachfrist dokumentiert, wie lange Sie Nachweise ausgemusterter Geräte mindestens aufbewahren. Eine Löschfunktion folgt erst nach rechtlicher Klärung.';
+/** F-82: Anzeige nach Ablauf der Nachfrist (keine Löschfunktion in I4, Q-100). */
+export const NACHFRIST_ABGELAUFEN_HINWEIS =
+  'Nachfrist abgelaufen – Löschung nach Ihrem Löschkonzept (Funktion folgt nach rechtlicher Klärung)';
+/** F-83: Hinweis bei geänderter Bezeichnung oder Inventarnummer. */
+export const ETIKETT_NEUDRUCK_HINWEIS = 'Aufkleber zeigen die alten Angaben, bis Sie sie neu drucken.';
+/** F-84: Hinweis nach dem Upload einer Betriebsanleitung. */
+export const DOKUMENT_HERSTELLERFRIST_HINWEIS =
+  'Enthält die Anleitung eine Prüffrist des Herstellers? Diese wirkt nur, wenn sie an der Prüfart als Herstellerfrist eingetragen und freigegeben ist.';
+
+export interface LebenszyklusFolgen {
+  zuordnungLoesen: boolean;
+  uebernahmeBeenden: boolean;
+  offeneMaengel: number;
+  offeneAnlaesse: number;
+}
+
+export interface Ausmusterung {
+  am: IsoDate;
+  grund: string;
+  aufbewahrungBis: IsoDate | 'unbegrenzt';
+  nachfristAbgelaufen: boolean;
+}
+
+export const STAMMDATEN_FELDER = ['bezeichnung', 'inventarnummer', 'hersteller', 'typ', 'seriennummer', 'baujahr', 'einsatzort', 'kategorie'] as const;
+export type StammdatenFeld = (typeof STAMMDATEN_FELDER)[number];
+export const STAMMDATEN_FELD_LABEL: Record<StammdatenFeld, string> = {
+  bezeichnung: 'Bezeichnung',
+  inventarnummer: 'Inventarnummer',
+  hersteller: 'Hersteller',
+  typ: 'Typ',
+  seriennummer: 'Seriennummer',
+  baujahr: 'Baujahr',
+  einsatzort: 'Einsatzort',
+  kategorie: 'Kategorie',
+};
+
+export interface StammdatenAenderung {
+  feld: StammdatenFeld;
+  alt: string | number | null;
+  neu: string | number | null;
+}
+
+export interface AufbewahrungEinstellung {
+  organisationId: Id;
+  jahre: number | null; // null = unbegrenzt
+  geaendertVon: Id | null;
+  geaendertVonName: string | null;
+  geaendertAm: IsoDateTime | null;
+}
+
+export const DOKUMENT_ARTEN = ['betriebsanleitung'] as const;
+export type DokumentArt = (typeof DOKUMENT_ARTEN)[number];
+export const DOKUMENT_ART_LABEL: Record<DokumentArt, string> = { betriebsanleitung: 'Betriebsanleitung' };
+export const DOKUMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const DOKUMENT_MAX_JE_GERAET = 10;
+/** Q-104: Vercel begrenzt Anfragen und Antworten auf 4,5 MB. Ohne signierten Direkt-Upload (eigenes Paket) erreichen
+ *  größere Dateien dort den Server nicht. Gilt für Nachweise und Dokumente; Demo und andere Hosts unverändert. */
+export const HOSTING_UPLOAD_GRENZE_BYTES = 4.5 * 1024 * 1024;
+export const HOSTING_UPLOAD_HINWEIS =
+  'Die Datei ist größer als 4,5 MB. Auf dem aktuellen Hosting sind größere Uploads noch nicht möglich. Bitte die PDF verkleinern (z. B. „Als PDF speichern“ mit geringerer Auflösung).';
+
+export interface GeraetDokument {
+  id: Id;
+  organisationId: Id;
+  geraetId: Id;
+  art: DokumentArt;
+  titel: string;
+  dateiname: string;
+  groesse: number;
+  sha256: string;
+  hochgeladenVon: Id;
+  hochgeladenVonName: string;
+  hochgeladenAm: IsoDateTime;
+}

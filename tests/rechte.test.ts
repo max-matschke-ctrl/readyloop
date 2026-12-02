@@ -55,6 +55,8 @@ const MATRIX: Record<Aktion, Record<Rolle, boolean>> = {
   'geraet.importieren':     { admin: true, sifa: false, verantwortlicher: true,  pruefer: false, mitarbeiter: false },
   'ki.einstellen':          { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4b
   'export.erstellen':       { admin: true, sifa: true,  verantwortlicher: true,  pruefer: false, mitarbeiter: false }, // I4c (F-66)
+  'geraet.reaktivieren':    { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4e (F-81)
+  'aufbewahrung.einstellen':{ admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4e (F-82)
 };
 
 describe('can', () => {
