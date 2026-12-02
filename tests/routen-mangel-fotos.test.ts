@@ -25,7 +25,7 @@ vi.mock('@/server/nach-antwort', () => ({ nachDerAntwort: () => undefined }));
 import * as route from '@/app/api/maengel/fotos/[id]/route';
 import { heuteBerlin } from '@/domain/datum';
 import { INITIAL_ACTION_STATE, MANGEL_FOTO_TEXTE, type DemoRolle } from '@/domain/types';
-import { mangelErfassen, mangelFotoEntfernen, mangelFotoNachreichen, mangelMelden } from '@/server/actions';
+import { mangelErfassen, mangelFotoDateiLoeschen, mangelFotoEntfernen, mangelFotoNachreichen, mangelMelden } from '@/server/actions';
 import { demoRepository, demoStandVon } from '@/server/repo/demo/repository';
 import { DEMO_COOKIE } from '@/server/sitzung';
 import { ascii, enthaelt, heic, jpeg } from './fixtures/bilder';
@@ -172,6 +172,38 @@ describe('GET /api/maengel/fotos/[id] (US-78)', () => {
     expect((await hole(id)).status).toBe(404);
     expect((await hole('kein-uuid')).status).toBe(404);
     expect((await hole('00000000-0000-4000-8000-000000000000')).status).toBe(404);
+    // Erneuter Versuch (Datei schon gelöscht → ok); nur ADM, Zod an der Grenze
+    const nurId = (fotoId: string) => {
+      const f = new FormData();
+      f.set('fotoId', fotoId);
+      return f;
+    };
+    expect(await mangelFotoDateiLoeschen(INITIAL_ACTION_STATE, nurId(id))).toMatchObject({ status: 'ok', meldung: MANGEL_FOTO_TEXTE.dateiGeloescht, id: m.id });
+    expect(await mangelFotoDateiLoeschen(INITIAL_ACTION_STATE, nurId('kein-uuid'))).toMatchObject({ status: 'fehler' });
+    als('verantwortlicher');
+    expect(await mangelFotoDateiLoeschen(INITIAL_ACTION_STATE, nurId(id))).toMatchObject({ status: 'fehler' });
+  });
+
+  it('Entfernen: Datei bleibt liegen → Meldung an den ADM (fehler mit id), erneuter Versuch', async () => {
+    const m = stand().maengel.find((x) => x.geraetId === geraetId('L-003') && x.status !== 'behoben')!;
+    const [id] = fotoIdsVon(m.id);
+    const r = repo();
+    const speicherAus = vi.spyOn(r, 'loescheEntfernteMangelFotoDatei').mockResolvedValue(false);
+    als('admin');
+    const f = new FormData();
+    f.set('fotoId', id);
+    f.set('grund', 'Person erkennbar');
+    f.set('bestaetigt', 'on');
+    expect(await mangelFotoEntfernen(INITIAL_ACTION_STATE, f)).toEqual({
+      status: 'fehler',
+      id: m.id,
+      meldung: `Foto entfernt. ${MANGEL_FOTO_TEXTE.dateiNichtGeloescht}`,
+    });
+    const g = new FormData();
+    g.set('fotoId', id);
+    expect(await mangelFotoDateiLoeschen(INITIAL_ACTION_STATE, g)).toEqual({ status: 'fehler', id: m.id, meldung: MANGEL_FOTO_TEXTE.dateiNichtGeloescht });
+    speicherAus.mockRestore();
+    expect(await mangelFotoDateiLoeschen(INITIAL_ACTION_STATE, g)).toEqual({ status: 'ok', id: m.id, meldung: MANGEL_FOTO_TEXTE.dateiGeloescht });
   });
 
   it('Nachreichen: Meldung, behoben → Fehler, ohne Foto → Feldfehler', async () => {

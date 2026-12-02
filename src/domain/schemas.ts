@@ -600,5 +600,8 @@ export const mangelFotoEntfernenSchema = z.object({
   bestaetigt: z.literal('on', { error: 'Bitte bestätigen, dass die Datei endgültig gelöscht wird.' }),
 });
 export type MangelFotoEntfernenEingabe = z.infer<typeof mangelFotoEntfernenSchema>;
+/** F-95: erneuter Versuch, die Datei eines entfernten Fotos zu löschen. */
+export const mangelFotoDateiLoeschenSchema = z.object({ fotoId: pflichtId });
+export type MangelFotoDateiLoeschenEingabe = z.infer<typeof mangelFotoDateiLoeschenSchema>;
 export const nfcBeschriebenSchema = z.object({ geraetId: pflichtId, schreibgeschuetzt: z.enum(['0', '1']).transform((v) => v === '1') });
 export type NfcBeschriebenEingabe = z.infer<typeof nfcBeschriebenSchema>;

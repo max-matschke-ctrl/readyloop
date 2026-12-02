@@ -126,6 +126,22 @@ describe('Migration Inkrement 5 (statisch)', () => {
     expect(r).toContain("'rpc', 'mangel_foto_entfernen'");
   });
 
+  it('mangel_foto_datei_geloescht: nur service_role, nur entfernte Fotos, einmalig; Trigger erlaubt nur diesen Übergang', () => {
+    expect(tabelle).toContain('datei_geloescht_am timestamptz');
+    expect(tabelle).toContain('check (datei_geloescht_am is null or entfernt_am is not null)');
+    expect(kopf('public.mangel_foto_datei_geloescht')).toContain('security definer set search_path = public, pg_temp');
+    const r = rumpf('public.mangel_foto_datei_geloescht');
+    expect(r).toContain('f.entfernt_am is null');
+    expect(r).toContain("'rpc', 'mangel_foto_datei_geloescht'");
+    expect(klein).toContain('revoke execute on function public.mangel_foto_datei_geloescht(uuid) from public, anon, authenticated;');
+    expect(klein).toContain('grant execute on function public.mangel_foto_datei_geloescht(uuid) to service_role;');
+    expect(klein).not.toMatch(/grant execute on function public\.mangel_foto_datei_geloescht\(uuid\) to authenticated/);
+    const a = rumpf('app.mangel_foto_aenderung');
+    expect(a).toContain("k ->> 'rpc' = 'mangel_foto_datei_geloescht' and old.entfernt_am is not null and old.datei_geloescht_am is null");
+    expect(a).toContain('new.entfernt_grund := old.entfernt_grund');
+    expect(rumpf('app.mangel_foto_pruefen')).toContain('new.datei_geloescht_am := null');
+  });
+
   it('nfc_beschrieben_protokollieren: ADM oder VER des Bereichs, nicht ausgemustert, nur schreibgeschuetzt', () => {
     const r = rumpf('public.nfc_beschrieben_protokollieren');
     expect(r).toContain("app.hat_rolle(g.organisation_id, array['admin'])");

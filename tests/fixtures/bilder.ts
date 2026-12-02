@@ -188,6 +188,69 @@ export function jpegMarker(b: Uint8Array): number[] {
   return m;
 }
 
+/**
+ * Progressives JPEG (SOF2) mit drei Scans und Metadaten auch zwischen den Scans:
+ * SOI, APP0, APP14 (Adobe), APP1 EXIF, APP3, DQT, SOF2, DHT, SOS, Daten,
+ * DHT, APP1 XMP, COM, SOS, Daten, APP13 IPTC, APP15, SOS, Daten, EOI, Anhang.
+ * Daten je Scan mit Stopfbyte FF 00 und RST-Markern.
+ */
+export function jpegProgressiv(): { datei: Uint8Array; scans: Uint8Array[] } {
+  const app0 = jpegSegment(0xe0, verbinde(ascii('JFIF\0'), new Uint8Array([1, 1, 0, 0, 1, 0, 1, 0, 0])));
+  const app14 = jpegSegment(0xee, verbinde(ascii('Adobe'), new Uint8Array([0, 100, 0, 0, 0, 0, 1])));
+  const app3 = jpegSegment(0xe3, ascii('Hersteller Seriennummer 4711'));
+  const dqt = jpegSegment(0xdb, new Uint8Array(65));
+  const sof2 = jpegSegment(0xc2, new Uint8Array([8, 0x01, 0xe0, 0x02, 0x80, 1, 1, 0x11, 0]));
+  const dht = () => jpegSegment(0xc4, new Uint8Array(20));
+  const scan = (n: number) => verbinde(jpegSegment(0xda, new Uint8Array([1, 1, 0, 0, 0x3f, 0])), entropie(n));
+  const scans = [scan(120), scan(90), scan(60)];
+  const xmp = jpegSegment(0xe1, verbinde(ascii(`${XMP_KENNUNG}\0`), ascii('<x:xmpmeta>Zwischen den Scans GPS</x:xmpmeta>')));
+  const com = jpegSegment(0xfe, ascii('Kommentar zwischen Scans: Max Muster'));
+  const iptc = jpegSegment(0xed, verbinde(ascii('Photoshop 3.0\0'), ascii('8BIM Fotograf Erika Beispiel')));
+  const app15 = jpegSegment(0xef, ascii('Geheimer Herstellerblock'));
+  const datei = verbinde(
+    new Uint8Array([0xff, 0xd8]),
+    app0,
+    app14,
+    exifApp1(),
+    app3,
+    dqt,
+    sof2,
+    dht(),
+    scans[0],
+    dht(),
+    xmp,
+    com,
+    scans[1],
+    iptc,
+    app15,
+    scans[2],
+    new Uint8Array([0xff, 0xd9]),
+    ascii('Anhang nach EOI'),
+  );
+  return { datei, scans };
+}
+
+/** Alle Marker bis EOI (auch zwischen Scans); Entropiedaten werden übersprungen. */
+export function jpegAlleMarker(b: Uint8Array): number[] {
+  const m: number[] = [];
+  let p = 2;
+  while (p + 1 < b.length) {
+    if (b[p] !== 0xff) {
+      p++;
+      continue;
+    }
+    const marker = b[p + 1];
+    if (marker === 0x00 || (marker >= 0xd0 && marker <= 0xd7)) {
+      p += 2;
+      continue;
+    }
+    m.push(marker);
+    if (marker === 0xd9) break;
+    p += 2 + ((b[p + 2] << 8) | b[p + 3]);
+  }
+  return m;
+}
+
 /** PNG-Chunk-Typen in Reihenfolge. */
 export function pngTypen(b: Uint8Array): string[] {
   const t: string[] = [];

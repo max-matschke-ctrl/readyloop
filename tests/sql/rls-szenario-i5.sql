@@ -126,6 +126,8 @@ select 'ADM Grund zu kurz (erw. 23514): ' || c($$select mangel_foto_entfernen('0
 select 'ADM entfernt (erw. OK): ' || c($$select mangel_foto_entfernen('00000000-0000-0000-0000-0000000e5001', 'Person erkennbar')$$);
 select 'Zeile bleibt mit Stempel (erw. Katrin|Person erkennbar|true|11111111-1111-1111-1111-111111111111): ' || q($$select entfernt_von_name || '|' || entfernt_grund || '|' || (entfernt_am is not null) || '|' || entfernt_von from mangel_foto where id = '00000000-0000-0000-0000-0000000e5001'$$);
 select 'Ereignis mangel_foto_entfernt (erw. 00000000-0000-0000-0000-000000005d01|00000000-0000-0000-0000-0000000e5001|Person erkennbar|Katrin): ' || q($$select (daten ->> 'mangelId') || '|' || (daten ->> 'fotoId') || '|' || (daten ->> 'grund') || '|' || akteur_name from ereignis where typ = 'mangel_foto_entfernt'$$);
+select 'Datei noch nicht als gelöscht markiert (erw. true): ' || q($$select datei_geloescht_am is null from mangel_foto where id = '00000000-0000-0000-0000-0000000e5001'$$);
+select 'ADM markiert Datei selbst (erw. 42501): ' || c($$select mangel_foto_datei_geloescht('00000000-0000-0000-0000-0000000e5001')$$);
 select 'Zweites Entfernen (erw. 23514): ' || c($$select mangel_foto_entfernen('00000000-0000-0000-0000-0000000e5001', 'Person erkennbar')$$);
 set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
 select 'VER: Zeile sichtbar, Datei nicht mehr (erw. 3|2): ' || q($$select (select count(*) from mangel_foto where mangel_id = '00000000-0000-0000-0000-000000005d01') || '|' || (select count(*) from storage.objects where bucket_id = 'mangel_fotos' and name like '%00000000-0000-0000-0000-000000005d01%')$$);
@@ -134,9 +136,17 @@ reset role;
 set role service_role;
 select 'Service ändert (erw. P0001): ' || c($$update mangel_foto set sha256 = repeat('b',64) where id = '00000000-0000-0000-0000-0000000e5002'$$);
 select 'Service entfernt ohne RPC (erw. P0001): ' || c($$update mangel_foto set entfernt_am = now(), entfernt_grund = 'Person erkennbar im Bild', entfernt_von_name = 'x' where id = '00000000-0000-0000-0000-0000000e5002'$$);
+select 'Service markiert Datei bei nicht entferntem Foto (erw. 23514): ' || c($$select mangel_foto_datei_geloescht('00000000-0000-0000-0000-0000000e5002')$$);
+select 'Service setzt datei_geloescht_am direkt (erw. P0001): ' || c($$update mangel_foto set datei_geloescht_am = now() where id = '00000000-0000-0000-0000-0000000e5001'$$);
+select 'Service markiert Datei gelöscht (erw. OK): ' || c($$select mangel_foto_datei_geloescht('00000000-0000-0000-0000-0000000e5001')$$);
+select 'Markierung gesetzt, Entfernen-Stempel unverändert (erw. true|Katrin|Person erkennbar): ' || q($$select (datei_geloescht_am is not null) || '|' || entfernt_von_name || '|' || entfernt_grund from mangel_foto where id = '00000000-0000-0000-0000-0000000e5001'$$);
+select 'Markieren erneut, ohne Änderung (erw. OK): ' || c($$select mangel_foto_datei_geloescht('00000000-0000-0000-0000-0000000e5001')$$);
+select 'Service ändert entferntes Foto (erw. P0001): ' || c($$update mangel_foto set entfernt_grund = 'Anderer Grund für das Entfernen' where id = '00000000-0000-0000-0000-0000000e5001'$$);
 select 'Service löscht (erw. 42501): ' || c($$delete from mangel_foto where id = '00000000-0000-0000-0000-0000000e5002'$$);
 reset role;
 select 'Plattform ändert (erw. P0001): ' || c($$update mangel_foto set breite = 100 where id = '00000000-0000-0000-0000-0000000e5002'$$);
+select 'Plattform setzt datei_geloescht_am zurück (erw. P0001): ' || c($$update mangel_foto set datei_geloescht_am = null where id = '00000000-0000-0000-0000-0000000e5001'$$);
+select 'anon|authenticated|service_role dürfen mangel_foto_datei_geloescht (erw. false|false|true): ' || has_function_privilege('anon', 'public.mangel_foto_datei_geloescht(uuid)', 'execute')::text || '|' || has_function_privilege('authenticated', 'public.mangel_foto_datei_geloescht(uuid)', 'execute')::text || '|' || has_function_privilege('service_role', 'public.mangel_foto_datei_geloescht(uuid)', 'execute')::text;
 select 'Plattform löscht (erw. 42501): ' || c($$delete from mangel_foto where id = '00000000-0000-0000-0000-0000000e5002'$$);
 select 'Anzahl Ereignisse hinzugefügt|entfernt (erw. 7|1): ' || q($$select (select count(*) from ereignis where typ = 'mangel_foto_hinzugefuegt') || '|' || (select count(*) from ereignis where typ = 'mangel_foto_entfernt')$$);
 

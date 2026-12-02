@@ -12,43 +12,15 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { INITIAL_ACTION_STATE, OFFLINE_TEXTE, type ActionState } from '@/domain/types';
+import { INITIAL_ACTION_STATE, type ActionState } from '@/domain/types';
+import { istOffline, mitVerbindung, type Action, type FormularState } from './verbindung';
 import { Meldung } from './Meldung';
 import { PlaketteGlyph } from './PlaketteGlyph';
 
-type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 type Feldfehler = NonNullable<ActionState['feldfehler']>;
 
-/** State mit Kennzeichen „keine Verbindung“ (F-93); FE-42 setzt damit in MangelMeldenForm den Gefahrensatz. */
-export type FormularState = ActionState & { offline?: true };
-
-/** F-93: Absenden ohne Verbindung. Ohne Feldfehler; Eingaben bleiben im Formular. */
-export const KEINE_VERBINDUNG_STATE: FormularState = {
-  status: 'fehler',
-  meldung: OFFLINE_TEXTE.keineVerbindung,
-  offline: true,
-};
-
-export function istOffline(state: ActionState | null | undefined): boolean {
-  return Boolean(state && ((state as FormularState).offline || state.meldung === OFFLINE_TEXTE.keineVerbindung));
-}
-
-/**
- * Hüllt eine Server Action für Aufrufe mit JavaScript (F-93): `navigator.onLine === false` → nicht senden,
- * Netzfehler (abgewiesenes fetch, TypeError) → KEINE_VERBINDUNG_STATE statt Fehlerseite. Andere Fehler,
- * auch Weiterleitungen (redirect), werden unverändert weitergereicht.
- */
-export function mitVerbindung(action: Action): Action {
-  return async (prev, formData) => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return KEINE_VERBINDUNG_STATE;
-    try {
-      return await action(prev, formData);
-    } catch (fehler) {
-      if (fehler instanceof TypeError) return KEINE_VERBINDUNG_STATE;
-      throw fehler;
-    }
-  };
-}
+export type { FormularState } from './verbindung';
+export { istOffline, KEINE_VERBINDUNG_STATE, mitVerbindung, VERBINDUNG_UNTERBROCHEN_STATE } from './verbindung';
 
 /**
  * useActionState mit eigenem Submit: verhindert, dass React 19 das Formular nach einem

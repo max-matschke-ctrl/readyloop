@@ -46,13 +46,15 @@ export function MangelFotoEntfernenForm({ fotos }: Props) {
   const [runde, setRunde] = useState(0);
   const letzterState = useRef(state);
 
-  // Nach dem Erfolg Auswahl, Grund und Checkbox leeren; die Meldung bleibt stehen.
+  // Nach dem Entfernen Auswahl, Grund und Checkbox leeren; die Meldung bleibt stehen. Auch bei 'fehler' mit id:
+  // Foto entfernt, nur die Datei liegt noch im Speicher (Hinweis mit erneutem Versuch steht in der Galerie).
+  const entfernt = state.status === 'ok' || (state.status === 'fehler' && state.id !== undefined);
   useEffect(() => {
-    if (state !== letzterState.current && state.status === 'ok') setRunde((r) => r + 1);
+    if (state !== letzterState.current && entfernt) setRunde((r) => r + 1);
     letzterState.current = state;
-  }, [state]);
+  }, [state, entfernt]);
 
-  const erfolg = state.status === 'ok' ? <ActionMeldung state={state} /> : null;
+  const erfolg = entfernt ? <ActionMeldung state={state} /> : null;
   if (fotos.length === 0) return erfolg;
 
   const einzel = fotos.length === 1 ? fotos[0] : undefined;
@@ -135,7 +137,7 @@ export function MangelFotoEntfernenForm({ fotos }: Props) {
             <FeldFehler state={state} feld="bestaetigt" />
           </div>
 
-          {state.status !== 'ok' && <ActionMeldung state={state} />}
+          {!entfernt && <ActionMeldung state={state} />}
           <AbsendenButton pending={pending} art="gefaehrlich">
             Foto entfernen
           </AbsendenButton>

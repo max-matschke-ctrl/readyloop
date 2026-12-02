@@ -2,16 +2,14 @@
 
 import { LogOut } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { abmelden } from '@/server/actions';
 import { anServiceWorker, loescheAlles } from './offline-speicher';
 
 /**
- * Abmelden im Menü der Kopfleiste (FE-41, F-91 (1)): vor dem Absenden alle readyloop-*-Caches löschen
- * (höchstens 1 s warten, dann trotzdem absenden). Danach löscht /api/sitzung/beendet per Clear-Site-Data.
- * Danach wird nativ abgeschickt (form.submit(), ohne Router): Der Browser folgt den Weiterleitungen
- * Action → /api/sitzung/beendet → /login als echte Navigation, sodass Clear-Site-Data greift und die Adresse
- * /login ist (ein Router-Übergang bliebe auf /api/sitzung/beendet stehen).
- * Ohne JavaScript geht das Formular direkt an die Server Action.
+ * Abmelden im Menü der Kopfleiste (FE-41, F-91 (1)): normales Formular-POST an den Route Handler
+ * /api/sitzung/abmelden (Action als String, keine Server Action – ein form.submit() an eine Server Action scheitert
+ * in React 19 nach client-seitigem Mount). Vor dem Absenden alle readyloop-*-Caches löschen (höchstens 1 s warten,
+ * dann trotzdem absenden). Die Antwort (303 → /login) löscht per Clear-Site-Data zusätzlich Cache und Speicher.
+ * Ohne JavaScript geht das Formular direkt an den Route Handler.
  */
 export function AbmeldenKnopf() {
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -25,7 +23,7 @@ export function AbmeldenKnopf() {
   };
 
   return (
-    <form action={abmelden} onSubmit={onSubmit}>
+    <form action="/api/sitzung/abmelden" method="post" onSubmit={onSubmit}>
       <button type="submit" className="flex min-h-12 w-full items-center gap-2 rounded-feld px-3 text-left hover:bg-steel-50">
         <LogOut aria-hidden="true" size={16} strokeWidth={1.75} />
         Abmelden

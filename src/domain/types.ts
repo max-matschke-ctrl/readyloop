@@ -1772,6 +1772,9 @@ export const MANGEL_FOTO_TEXTE = {
   zuViele: 'Höchstens 3 Fotos.',
   nichtGespeichert: 'Mangel gemeldet. Das Foto konnte nicht gespeichert werden.',
   entfernenGrund: 'Bitte einen Grund mit 10 bis 500 Zeichen angeben.',
+  /** F-95: Zeile ist als entfernt markiert, die Datei liegt aber noch im Speicher (Löschen gescheitert). */
+  dateiNichtGeloescht: 'Datei konnte nicht gelöscht werden, bitte erneut versuchen.',
+  dateiGeloescht: 'Datei gelöscht.',
 } as const;
 
 export interface MangelFoto {
@@ -1790,6 +1793,8 @@ export interface MangelFoto {
   entferntAm: IsoDateTime | null;
   entferntVonName: string | null;
   entferntGrund: string | null;
+  /** Datei im Speicher gelöscht (nur bei entfernten Fotos). entfernt, aber null = Löschen noch offen. */
+  dateiGeloeschtAm: IsoDateTime | null;
 }
 
 export interface MangelFotoAnsicht {
@@ -1799,8 +1804,9 @@ export interface MangelFotoAnsicht {
   breite: number;
   hoehe: number;
   hochgeladenAm: IsoDateTime;
-  hochgeladenVonName: string;
-  entfernt: { am: IsoDateTime; vonName: string; grund: string } | null;
+  hochgeladenVonName: string | null; // null für PRF (F-95: Prüfer sehen keine Namen)
+  /** dateiNichtGeloescht: Zeile entfernt, Datei noch im Speicher → Hinweis und erneuter Versuch (nur ADM). */
+  entfernt: { am: IsoDateTime; vonName: string | null; grund: string; dateiNichtGeloescht: boolean } | null;
 }
 
 // ---------- Teil B: PWA und Offline (F-89–F-93) ----------
@@ -1863,6 +1869,8 @@ export const OFFLINE_TEXTE = {
     'Für dieses Gerät liegen auf diesem Gerät keine gespeicherten Daten vor. Ohne Verbindung ist keine Aussage zur Verwendbarkeit möglich. Prüfplakette auf dem Aufkleber beachten; im Zweifel nicht verwenden und Verantwortlichen fragen.',
   keineDatenMeine: 'Keine gespeicherten Daten. Bitte mit Verbindung öffnen.',
   keineVerbindung: 'Keine Verbindung. Nichts wurde gespeichert. Bitte erneut senden, sobald Sie Netz haben.',
+  /** Netzfehler während des Sendens: Die Anfrage kann den Server erreicht haben. */
+  verbindungUnterbrochen: 'Verbindung unterbrochen. Möglicherweise nicht gespeichert – bitte prüfen, bevor Sie erneut senden.',
   gefahr: 'Bei Gefahr: Gerät nicht verwenden und den Verantwortlichen sofort ansprechen.',
 } as const;
 

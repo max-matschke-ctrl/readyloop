@@ -116,6 +116,8 @@ export interface SupabaseRepositoryOptionen {
   fotoAblegen?: (pfad: string, inhalt: Uint8Array) => Promise<void>;
   /** I5: Datei eines entfernten Fotos per Service-Role löschen (Standard: loescheMangelFotoDatei); für Tests ersetzbar. */
   fotoLoeschen?: (pfad: string) => Promise<void>;
+  /** I5: gelöschte Datei an der Zeile markieren (RPC mangel_foto_datei_geloescht per Service-Role); für Tests ersetzbar. */
+  fotoDateiMarkieren?: (fotoId: string) => Promise<void>;
 }
 
 async function standardEinladen(daten: { email: string; name: string }) {
@@ -138,6 +140,11 @@ async function standardFotoLoeschen(pfad: string) {
   return loescheMangelFotoDatei(pfad);
 }
 
+async function standardFotoDateiMarkieren(fotoId: string) {
+  const { markiereMangelFotoDateiGeloescht } = await import('./system-repository');
+  return markiereMangelFotoDateiGeloescht(fotoId);
+}
+
 export function supabaseRepository(
   client: SupabaseClient,
   organisationId: Id | null,
@@ -147,6 +154,21 @@ export function supabaseRepository(
   const dokumentAblegen = optionen.dokumentAblegen ?? standardDokumentAblegen;
   const fotoAblegen = optionen.fotoAblegen ?? standardFotoAblegen;
   const fotoLoeschen = optionen.fotoLoeschen ?? standardFotoLoeschen;
+  const fotoDateiMarkieren = optionen.fotoDateiMarkieren ?? standardFotoDateiMarkieren;
+
+  /** Datei löschen (ein Wiederholversuch), danach markieren. false, wenn Löschen oder Markieren scheitert (geloggt). */
+  const fotoDateiEntsorgen = async (fotoId: string, pfad: string): Promise<boolean> => {
+    for (let versuch = 1; versuch <= 2; versuch++) {
+      try {
+        await fotoLoeschen(pfad);
+        await fotoDateiMarkieren(fotoId);
+        return true;
+      } catch (e) {
+        console.error('supabase mangel-foto: Datei nicht gelöscht', pfad, `Versuch ${versuch}`, e instanceof Error ? e.message : '');
+      }
+    }
+    return false;
+  };
   const liste = async <Z>(tabelle: string, spalten: string, filter: [string, unknown][] = []): Promise<Z[]> => {
     let q = client.from(tabelle).select(spalten);
     for (const [s, w] of filter) q = q.eq(s, w);
@@ -760,17 +782,27 @@ export function supabaseRepository(
     },
     /**
      * F-94: Datei (geprüft, bereinigt) per Service-Role ablegen, danach RPC mangel_foto_anlegen (Recht, ≤ 3, Datei mit
-     * Größe vorhanden; Ereignis per Trigger). Scheitert die RPC, bleibt eine verwaiste Datei ohne Zeile – unsichtbar,
-     * da Storage-SELECT die Zeile verlangt (G-5c); sie wird geloggt (ohne Inhalt).
+     * Größe vorhanden; Ereignis per Trigger). Scheitert die RPC, wird die Datei ohne Zeile wieder gelöscht; gelingt
+     * auch das nicht, bleibt sie verwaist – unsichtbar, da Storage-SELECT die Zeile verlangt (G-5c) – und wird
+     * geloggt (Pfad, ohne Inhalt).
      */
     async speichereMangelFoto(foto, inhalt) {
       const pfad = mangelFotoPfad(foto);
       await fotoAblegen(pfad, inhalt);
       const antwort = await client.rpc('mangel_foto_anlegen', { p_foto: vonMangelFotoRpc(foto) });
       if (antwort.error) {
-        console.error('supabase mangel-foto: Datei verwaist', pfad, antwort.error.code, antwort.error.message);
+        try {
+          await fotoLoeschen(pfad);
+        } catch (e) {
+          console.error('supabase mangel-foto: Datei verwaist', pfad, antwort.error.code, e instanceof Error ? e.message : '');
+        }
         throw new RepositoryFehler(pgFehlerText(antwort.error.code, antwort.error.message), antwort.error.code);
       }
+    },
+    /** Nur die Zeile per RLS (auch entfernte), ohne Download. */
+    async holeMangelFoto(fotoId) {
+      const z = await eine<MangelFotoZeile>('mangel_foto', SPALTEN_I5.foto, fotoId);
+      return z ? zuMangelFoto(z) : null;
     },
     /** Zeile per RLS, Datei über den Benutzer-Client (Storage-RLS: nicht entfernt, Sicht des Mangels). */
     async holeMangelFotoInhalt(fotoId) {
@@ -783,19 +815,22 @@ export function supabaseRepository(
       }
       return { foto: zuMangelFoto(z), inhalt: new Uint8Array(await data.arrayBuffer()) };
     },
-    /** F-95: RPC mangel_foto_entfernen (nur ADM), danach Datei per Service-Role löschen (ein Wiederholversuch). */
+    /**
+     * F-95: RPC mangel_foto_entfernen (nur ADM), danach Datei per Service-Role löschen (ein Wiederholversuch) und
+     * markieren. dateiGeloescht = false: Zeile bleibt entfernt, die Mangelakte zeigt dem ADM den erneuten Versuch.
+     */
     async entferneMangelFoto({ fotoId, grund }) {
       const z = await eine<MangelFotoZeile>('mangel_foto', SPALTEN_I5.foto, fotoId);
       pruefe(await client.rpc('mangel_foto_entfernen', { p_foto: fotoId, p_grund: grund }), 'mangel_foto_entfernen');
-      if (!z) return;
-      for (let versuch = 1; versuch <= 2; versuch++) {
-        try {
-          await fotoLoeschen(z.pfad);
-          return;
-        } catch (e) {
-          console.error('supabase mangel-foto: Datei nicht gelöscht', z.pfad, `Versuch ${versuch}`, e instanceof Error ? e.message : '');
-        }
-      }
+      if (!z) return { dateiGeloescht: false };
+      return { dateiGeloescht: await fotoDateiEntsorgen(z.id, z.pfad) };
+    },
+    /** F-95: erneuter Versuch für ein entferntes Foto (Zeile per RLS); bereits markiert → true ohne Storage-Aufruf. */
+    async loescheEntfernteMangelFotoDatei(fotoId) {
+      const z = await eine<MangelFotoZeile>('mangel_foto', SPALTEN_I5.foto, fotoId);
+      if (!z || !z.entfernt_am) throw new RepositoryFehler('Das Foto ist nicht entfernt.');
+      if (z.datei_geloescht_am) return true;
+      return fotoDateiEntsorgen(z.id, z.pfad);
     },
     /** F-96: nur geraetId und schreibgeschuetzt gehen an die RPC (ohne URL, ohne Token). */
     async protokolliereNfcBeschrieben(ereignis) {

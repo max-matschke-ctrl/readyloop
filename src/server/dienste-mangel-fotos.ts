@@ -81,6 +81,7 @@ export async function fotosSpeichern(
       entferntAm: null,
       entferntVonName: null,
       entferntGrund: null,
+      dateiGeloeschtAm: null,
     };
     try {
       await repo.speichereMangelFoto(
@@ -129,26 +130,45 @@ export async function mangelFotoNachreichen(
   return { ok: true, mangelId: mangel.id, anzahl: r.gespeichert };
 }
 
-/** F-95: Foto entfernen – nur ADM (mangel.foto_entfernen), Grund 10–500; Datei weg, Zeile bleibt. */
+/**
+ * F-95: Foto entfernen – nur ADM (mangel.foto_entfernen), Grund 10–500; Datei weg, Zeile bleibt. Lädt nur die
+ * Metadaten (nicht den Inhalt). dateiGeloescht = false: Zeile ist entfernt, die Datei liegt noch im Speicher –
+ * die Action meldet das dem ADM, die Mangelakte bietet den erneuten Versuch (mangelFotoDateiLoeschen).
+ */
 export async function mangelFotoEntfernen(
   sitzung: Sitzung,
   repo: Repository,
   e: { fotoId: Id; grund: string },
   jetzt: Date,
-): Promise<DienstErgebnis<{ mangelId: Id }>> {
+): Promise<DienstErgebnis<{ mangelId: Id; dateiGeloescht: boolean }>> {
   if (!can(sitzung.rolle, 'mangel.foto_entfernen')) return fehler('Keine Berechtigung, Fotos zu entfernen.');
   const grund = e.grund.trim();
   if (grund.length < 10 || grund.length > 500) return fehler(MANGEL_FOTO_TEXTE.entfernenGrund, 'grund');
-  const geladen = await repo.holeMangelFotoInhalt(e.fotoId);
-  if (!geladen || geladen.foto.organisationId !== sitzung.organisation.id) return fehler('Foto nicht gefunden oder bereits entfernt.');
-  const { foto } = geladen;
-  await repo.entferneMangelFoto({
+  const foto = await repo.holeMangelFoto(e.fotoId);
+  if (!foto || foto.organisationId !== sitzung.organisation.id || foto.entferntAm !== null) {
+    return fehler('Foto nicht gefunden oder bereits entfernt.');
+  }
+  const r = await repo.entferneMangelFoto({
     fotoId: foto.id,
     grund,
     jetzt,
     ereignis: neuesEreignis(sitzung, foto.geraetId, 'mangel_foto_entfernt', { mangelId: foto.mangelId, fotoId: foto.id, grund }, jetzt),
   });
-  return { ok: true, mangelId: foto.mangelId };
+  return { ok: true, mangelId: foto.mangelId, dateiGeloescht: r.dateiGeloescht };
+}
+
+/** F-95: erneuter Versuch, die Datei eines bereits entfernten Fotos zu löschen – nur ADM. Ohne Ereignis. */
+export async function mangelFotoDateiLoeschen(
+  sitzung: Sitzung,
+  repo: Repository,
+  e: { fotoId: Id },
+  jetzt: Date,
+): Promise<DienstErgebnis<{ mangelId: Id; dateiGeloescht: boolean }>> {
+  if (!can(sitzung.rolle, 'mangel.foto_entfernen')) return fehler('Keine Berechtigung, Fotos zu entfernen.');
+  const foto = await repo.holeMangelFoto(e.fotoId);
+  if (!foto || foto.organisationId !== sitzung.organisation.id || foto.entferntAm === null) return fehler('Foto nicht gefunden.');
+  if (foto.dateiGeloeschtAm !== null) return { ok: true, mangelId: foto.mangelId, dateiGeloescht: true };
+  return { ok: true, mangelId: foto.mangelId, dateiGeloescht: await repo.loescheEntfernteMangelFotoDatei(foto.id, jetzt) };
 }
 
 /** F-95: mangel.lesen + Sichtbarkeit des Mangels, nicht entfernt, Signatur und SHA-256 passen; sonst null. */
@@ -172,8 +192,11 @@ export async function holeMangelFoto(
   return { mime: foto.mime, dateiname: `mangel-foto-${nr}.${BILD_ENDUNG[typ]}`, inhalt };
 }
 
-/** Nummer nach hochgeladenAm (1..n, entfernte zählen mit), URL nur für nicht entfernte. */
-export function fotoAnsichten(fotos: MangelFoto[]): MangelFotoAnsicht[] {
+/**
+ * Nummer nach hochgeladenAm (1..n, entfernte zählen mit), URL nur für nicht entfernte. ohneNamen (PRF, F-95): keine
+ * Namen. mitDateiHinweis (nur ADM): entfernt, aber Datei noch nicht gelöscht → dateiNichtGeloescht.
+ */
+export function fotoAnsichten(fotos: MangelFoto[], o: { ohneNamen?: boolean; mitDateiHinweis?: boolean } = {}): MangelFotoAnsicht[] {
   return [...fotos]
     .sort((a, b) => a.hochgeladenAm.localeCompare(b.hochgeladenAm) || a.id.localeCompare(b.id))
     .map((f, i) => ({
@@ -183,8 +206,16 @@ export function fotoAnsichten(fotos: MangelFoto[]): MangelFotoAnsicht[] {
       breite: f.breite,
       hoehe: f.hoehe,
       hochgeladenAm: f.hochgeladenAm,
-      hochgeladenVonName: f.hochgeladenVonName,
-      entfernt: f.entferntAm === null ? null : { am: f.entferntAm, vonName: f.entferntVonName ?? '', grund: f.entferntGrund ?? '' },
+      hochgeladenVonName: o.ohneNamen ? null : f.hochgeladenVonName,
+      entfernt:
+        f.entferntAm === null
+          ? null
+          : {
+              am: f.entferntAm,
+              vonName: o.ohneNamen ? null : (f.entferntVonName ?? ''),
+              grund: f.entferntGrund ?? '',
+              dateiNichtGeloescht: o.mitDateiHinweis === true && f.dateiGeloeschtAm === null,
+            },
     }));
 }
 
@@ -197,7 +228,10 @@ export async function fotoTeilFuerAnsicht(
 ): Promise<{ fotos: MangelFotoAnsicht[]; darfFotoNachreichen: boolean; darfFotoEntfernen: boolean }> {
   const fotos = await repo.listeMangelFotos(mangel.id);
   return {
-    fotos: fotoAnsichten(fotos),
+    fotos: fotoAnsichten(fotos, {
+      ohneNamen: sitzung.rolle === 'pruefer',
+      mitDateiHinweis: can(sitzung.rolle, 'mangel.foto_entfernen'),
+    }),
     darfFotoNachreichen:
       can(sitzung.rolle, 'mangel.bearbeiten') &&
       imBereich &&

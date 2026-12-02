@@ -1,6 +1,6 @@
 // BE-62 (I5, F-94): Bildprüfung für Mangel-Fotos – Signatur, Abmessungen, Metadaten entfernen, SHA-256.
 // Kein Neukodieren (Q-113), keine Abhängigkeit außer node:crypto, kein Logging von Inhalten.
-// Entfernt: JPEG APP1 (EXIF, XMP), APP13 (IPTC), COM und alles nach EOI (Trailer, Bewegtbild);
+// Entfernt: JPEG alle APPn außer APP0/APP2/APP14 und COM bis EOI (auch zwischen Scans) und alles nach EOI;
 // PNG eXIf, tEXt, iTXt, zTXt, tIME und alles nach IEND; WebP EXIF, XMP (VP8X-Flags angepasst) und alles nach RIFF.
 import { createHash } from 'node:crypto';
 import {
@@ -99,10 +99,48 @@ function jpegSegmente(b: Uint8Array): { segmente: JpegSegment[]; sos: number } {
   throw new Beschaedigt();
 }
 
-/** Ende der Bilddaten: Position nach dem ersten EOI hinter SOS (FF 00 = Stopfbyte, FF D0–D7 = RST). */
-function jpegEnde(b: Uint8Array, sos: number): number {
-  for (let i = sos + 2; i + 1 < b.length; i++) {
-    if (b[i] === 0xff && b[i + 1] === 0xd9) return i + 2;
+/**
+ * Alle Segmente von SOI bis einschließlich EOI, auch zwischen mehreren Scans (progressiv). Ein SOS-Segment
+ * umfasst seine Entropiedaten bis zum nächsten echten Marker (FF 00 = Stopfbyte, FF D0–D7 = RST gehören dazu).
+ * Liefert die Position nach EOI; alles danach (Trailer, Bewegtbild) wird nie übernommen. Wirft ohne EOI.
+ */
+function jpegAlleSegmente(b: Uint8Array): { segmente: JpegSegment[]; ende: number } {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) throw new Beschaedigt();
+  const segmente: JpegSegment[] = [];
+  let pos = 2;
+  while (pos < b.length) {
+    if (b[pos] !== 0xff) throw new Beschaedigt();
+    const start = pos;
+    while (pos < b.length && b[pos] === 0xff) pos++; // Füllbytes
+    if (pos >= b.length) throw new Beschaedigt();
+    const marker = b[pos];
+    pos++;
+    if (marker === 0xd9) return { segmente, ende: pos };
+    if (marker === 0xd8 || marker === 0x00) throw new Beschaedigt();
+    if (ohneLaenge(marker)) {
+      segmente.push({ marker, start, ende: pos });
+      continue;
+    }
+    if (pos + 2 > b.length) throw new Beschaedigt();
+    const laenge = be16(b, pos);
+    if (laenge < 2 || pos + laenge > b.length) throw new Beschaedigt();
+    pos += laenge;
+    if (marker === 0xda) {
+      // Entropiedaten bis zum nächsten Marker, der kein Stopfbyte und kein RST ist.
+      for (;;) {
+        if (pos + 1 >= b.length) throw new Beschaedigt();
+        if (b[pos] === 0xff) {
+          const n = b[pos + 1];
+          if (n === 0x00 || (n >= 0xd0 && n <= 0xd7)) {
+            pos += 2;
+            continue;
+          }
+          break;
+        }
+        pos++;
+      }
+    }
+    segmente.push({ marker, start, ende: pos });
   }
   throw new Beschaedigt();
 }
@@ -124,14 +162,19 @@ function datenStart(b: Uint8Array, s: JpegSegment): number {
   return p + 1 + 2;
 }
 
-const JPEG_ENTFERNEN = new Set([0xe1, 0xed, 0xfe]); // APP1 (EXIF, XMP), APP13 (IPTC), COM
+/**
+ * Positivliste für Anwendungs-Segmente: nur APP0 (JFIF), APP2 (ICC-Profil) und APP14 (Adobe, Farbtransformation)
+ * bleiben. Alle anderen APPn (EXIF, XMP, IPTC, Herstellerdaten …) und COM werden entfernt – überall bis EOI,
+ * also auch zwischen den Scans progressiver JPEGs.
+ */
+const JPEG_APP_BEHALTEN = new Set([0xe0, 0xe2, 0xee]);
+const jpegEntfernen = (m: number) => m === 0xfe || (m >= 0xe0 && m <= 0xef && !JPEG_APP_BEHALTEN.has(m));
 
 function jpegBereinigen(b: Uint8Array): Uint8Array {
-  const { segmente, sos } = jpegSegmente(b);
-  const ende = jpegEnde(b, sos);
+  const { segmente } = jpegAlleSegmente(b);
   const teile: Uint8Array[] = [b.subarray(0, 2)];
-  for (const s of segmente) if (!JPEG_ENTFERNEN.has(s.marker)) teile.push(b.subarray(s.start, s.ende));
-  teile.push(b.subarray(sos, ende));
+  for (const s of segmente) if (!jpegEntfernen(s.marker)) teile.push(b.subarray(s.start, s.ende));
+  teile.push(new Uint8Array([0xff, 0xd9]));
   return verbinde(teile);
 }
 

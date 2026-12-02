@@ -612,6 +612,7 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
       entferntAm: null,
       entferntVonName: null,
       entferntGrund: null,
+      dateiGeloeschtAm: null,
     };
     mangelFotos.push(foto);
     mangelFotoInhalte.set(foto.id, geprueft.inhalt);

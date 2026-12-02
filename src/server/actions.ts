@@ -40,6 +40,7 @@ import {
   mangelErfassenSchema,
   mangelKenntnisSchema,
   mangelMeldenSchema,
+  mangelFotoDateiLoeschenSchema,
   mangelFotoEntfernenSchema,
   mangelFotoNachreichenSchema,
   nfcBeschriebenSchema,
@@ -86,6 +87,7 @@ import { holeMailAdapter, mailModus } from './mail/index';
 import { nachDerAntwort } from './nach-antwort';
 import { sichererRuecksprung } from './pfade';
 import { RepositoryFehler } from './repo/supabase/mapping';
+import { beendeSitzung } from './sitzung-beenden';
 import { DEMO_COOKIE, DEMO_COOKIE_OPTIONEN, ORG_COOKIE, ORG_COOKIE_OPTIONEN, heute, holeRepository, istDemoModus, leseSitzung } from './sitzung';
 
 function felder(formData: FormData, namen: readonly string[], mehrfach: readonly string[] = []): Record<string, unknown> {
@@ -193,10 +195,7 @@ export async function setzeDemoRolle(prev: ActionState, formData: FormData): Pro
 
 /** Supabase signOut (Modus supabase), Cookies rl_org und rl_demo_rolle löschen; redirect('/login'). */
 export async function abmelden(): Promise<void> {
-  await auth.abmeldenSupabase();
-  const jar = await cookies();
-  jar.delete({ name: DEMO_COOKIE, path: '/' });
-  jar.delete({ name: ORG_COOKIE, path: '/' });
+  await beendeSitzung();
   redirect('/api/sitzung/beendet'); // I5 (F-91): Clear-Site-Data, dann /login
 }
 
@@ -1098,7 +1097,11 @@ export async function mangelFotoNachreichen(prev: ActionState, formData: FormDat
   return { status: 'ok', id: r.ergebnis.mangelId, meldung: n === 1 ? '1 Foto hinzugefügt' : `${n} Fotos hinzugefügt` };
 }
 
-/** mangel.foto_entfernen; F-95. Felder fotoId, grund, bestaetigt. Meldung 'Foto entfernt'. */
+/**
+ * mangel.foto_entfernen; F-95. Felder fotoId, grund, bestaetigt. Meldung 'Foto entfernt'. Bleibt die Datei liegen
+ * (Löschen im Speicher gescheitert): status 'fehler' mit id (Zeile ist entfernt) und MANGEL_FOTO_TEXTE.dateiNichtGeloescht;
+ * die Mangelakte bietet dann den erneuten Versuch (mangelFotoDateiLoeschen).
+ */
 export async function mangelFotoEntfernen(prev: ActionState, formData: FormData): Promise<ActionState> {
   void prev;
   const r = await fuehreAus(
@@ -1110,7 +1113,27 @@ export async function mangelFotoEntfernen(prev: ActionState, formData: FormData)
   );
   if (!r.ok) return r.state;
   revalidatePath(`/maengel/${r.ergebnis.mangelId}`);
+  if (!r.ergebnis.dateiGeloescht) {
+    return { status: 'fehler', id: r.ergebnis.mangelId, meldung: `Foto entfernt. ${MANGEL_FOTO_TEXTE.dateiNichtGeloescht}` };
+  }
   return { status: 'ok', id: r.ergebnis.mangelId, meldung: 'Foto entfernt' };
+}
+
+/** mangel.foto_entfernen; F-95. Feld fotoId (entferntes Foto). Erneuter Versuch, die Datei zu löschen. */
+export async function mangelFotoDateiLoeschen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'mangel.foto_entfernen',
+    mangelFotoDateiLoeschenSchema,
+    felder(formData, ['fotoId']),
+    async (s, e) => mangelFotos.mangelFotoDateiLoeschen(s, await holeRepository(s), e, new Date()),
+    'mangelFotoDateiLoeschen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath(`/maengel/${r.ergebnis.mangelId}`);
+  return r.ergebnis.dateiGeloescht
+    ? { status: 'ok', id: r.ergebnis.mangelId, meldung: MANGEL_FOTO_TEXTE.dateiGeloescht }
+    : { status: 'fehler', id: r.ergebnis.mangelId, meldung: MANGEL_FOTO_TEXTE.dateiNichtGeloescht };
 }
 
 /** etikett.verwalten + Geltungsbereich, nicht ausgemustert; F-88. Felder geraetId, schreibgeschuetzt ('0'|'1'). */

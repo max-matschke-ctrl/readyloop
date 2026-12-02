@@ -3,6 +3,8 @@
 -- Grundsätze:
 --   * Mangel-Fotos sind unveränderlich. Einzige Änderung: einmaliges „Entfernen“ durch ADM über die RPC
 --     mangel_foto_entfernen (setzt entfernt_*; die Datei löscht der Server danach per service_role über die Storage-API).
+--     Danach markiert der Server (nur service_role, RPC mangel_foto_datei_geloescht) die gelöschte Datei
+--     (datei_geloescht_am); bis dahin sieht der ADM „Datei konnte nicht gelöscht werden“ und kann es erneut versuchen.
 --     Jede andere Änderung und jedes DELETE wird per Trigger abgewiesen, auch für service_role.
 --   * Sehen wie den Mangel (app.sieht_mangel spiegelt mangel_select): ADM, SIF, VER im Bereich, PRF über die
 --     zugewiesene Prüfart des Mangels. MA nie, anon nie. Entfernte Fotos: Zeile sichtbar (Grund), Datei nicht.
@@ -85,6 +87,7 @@ create table public.mangel_foto (
   entfernt_von uuid references auth.users (id),
   entfernt_von_name text,
   entfernt_grund text,
+  datei_geloescht_am timestamptz,
   foreign key (geraet_id, organisation_id) references public.geraet (id, organisation_id),
   constraint mangel_foto_megapixel check (breite::bigint * hoehe <= 40000000),
   constraint mangel_foto_pfad check (
@@ -95,7 +98,8 @@ create table public.mangel_foto (
     (entfernt_am is null) = (entfernt_grund is null)
     and (entfernt_am is null) = (entfernt_von_name is null)
     and (entfernt_grund is null or length(trim(entfernt_grund)) between 10 and 500)
-  )
+  ),
+  constraint mangel_foto_datei_geloescht check (datei_geloescht_am is null or entfernt_am is not null)
 );
 create index on public.mangel_foto (mangel_id);
 create index on public.mangel_foto (organisation_id, geraet_id);
@@ -135,6 +139,7 @@ begin
   new.entfernt_von := null;
   new.entfernt_von_name := null;
   new.entfernt_grund := null;
+  new.datei_geloescht_am := null;
   return new;
 end;
 $$;
@@ -142,29 +147,40 @@ $$;
 create trigger mangel_foto_pruefen before insert on public.mangel_foto
   for each row execute function app.mangel_foto_pruefen();
 
--- BEFORE UPDATE: nur der einmalige Übergang entfernt_* null → gesetzt aus der RPC (readyloop.kontext), sonst P0001 –
--- auch für service_role. Stempel aus der Sitzung, Grund aus dem Kontext.
+-- BEFORE UPDATE: nur zwei einmalige Übergänge, jeweils aus der zugehörigen RPC (readyloop.kontext), sonst P0001 –
+-- auch für service_role:
+--   (1) mangel_foto_entfernen: entfernt_* null → gesetzt. Stempel aus der Sitzung, Grund aus dem Kontext.
+--   (2) mangel_foto_datei_geloescht: datei_geloescht_am null → now(), nur bei entferntem Foto; sonst nichts.
 create or replace function app.mangel_foto_aenderung()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   k jsonb := app.kontext();
 begin
-  if k ->> 'rpc' is distinct from 'mangel_foto_entfernen' or old.entfernt_am is not null
-     or (k ->> 'fotoId') is distinct from old.id::text then
+  if (k ->> 'fotoId') is distinct from old.id::text
+     or (new.id, new.organisation_id, new.geraet_id, new.mangel_id, new.mime, new.groesse, new.sha256, new.breite,
+         new.hoehe, new.pfad, new.hochgeladen_von, new.hochgeladen_von_name, new.hochgeladen_am)
+        is distinct from
+        (old.id, old.organisation_id, old.geraet_id, old.mangel_id, old.mime, old.groesse, old.sha256, old.breite,
+         old.hoehe, old.pfad, old.hochgeladen_von, old.hochgeladen_von_name, old.hochgeladen_am) then
     raise exception 'Mangel-Fotos sind unveränderlich' using errcode = 'P0001';
   end if;
-  if (new.id, new.organisation_id, new.geraet_id, new.mangel_id, new.mime, new.groesse, new.sha256, new.breite,
-      new.hoehe, new.pfad, new.hochgeladen_von, new.hochgeladen_von_name, new.hochgeladen_am)
-     is distinct from
-     (old.id, old.organisation_id, old.geraet_id, old.mangel_id, old.mime, old.groesse, old.sha256, old.breite,
-      old.hoehe, old.pfad, old.hochgeladen_von, old.hochgeladen_von_name, old.hochgeladen_am) then
-    raise exception 'Mangel-Fotos sind unveränderlich' using errcode = 'P0001';
+  if k ->> 'rpc' = 'mangel_foto_entfernen' and old.entfernt_am is null then
+    new.entfernt_am := now();
+    new.entfernt_von := auth.uid();
+    new.entfernt_von_name := app.akteur_name(old.organisation_id);
+    new.entfernt_grund := k ->> 'grund';
+    new.datei_geloescht_am := null;
+    return new;
   end if;
-  new.entfernt_am := now();
-  new.entfernt_von := auth.uid();
-  new.entfernt_von_name := app.akteur_name(old.organisation_id);
-  new.entfernt_grund := k ->> 'grund';
-  return new;
+  if k ->> 'rpc' = 'mangel_foto_datei_geloescht' and old.entfernt_am is not null and old.datei_geloescht_am is null then
+    new.entfernt_am := old.entfernt_am;
+    new.entfernt_von := old.entfernt_von;
+    new.entfernt_von_name := old.entfernt_von_name;
+    new.entfernt_grund := old.entfernt_grund;
+    new.datei_geloescht_am := now();
+    return new;
+  end if;
+  raise exception 'Mangel-Fotos sind unveränderlich' using errcode = 'P0001';
 end;
 $$;
 
@@ -291,6 +307,34 @@ end;
 $$;
 
 -- =====================================================================
+-- RPC mangel_foto_datei_geloescht (F-95): nur service_role. Der Server ruft sie auf, nachdem er die Datei eines
+-- entfernten Fotos aus dem Bucket gelöscht hat. Einmalig; bei nicht entferntem Foto 23514. Kein Ereignis (das
+-- Entfernen ist bereits protokolliert).
+-- =====================================================================
+
+create or replace function public.mangel_foto_datei_geloescht(p_foto uuid)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  f public.mangel_foto;
+begin
+  select * into f from public.mangel_foto where id = p_foto for update;
+  if not found then
+    raise exception 'Foto nicht gefunden' using errcode = '23503';
+  end if;
+  if f.entfernt_am is null then
+    raise exception 'Das Foto ist nicht entfernt.' using errcode = '23514';
+  end if;
+  if f.datei_geloescht_am is not null then
+    return;
+  end if;
+  perform set_config('readyloop.kontext',
+    jsonb_build_object('rpc', 'mangel_foto_datei_geloescht', 'fotoId', f.id)::text, true);
+  update public.mangel_foto set datei_geloescht_am = now() where id = f.id;
+  perform set_config('readyloop.kontext', '', true);
+end;
+$$;
+
+-- =====================================================================
 -- RPC nfc_beschrieben_protokollieren (F-88, F-96, Q-118): ADM oder VER des Bereichs, Gerät nicht ausgemustert.
 -- Schreibt genau ein Ereignis nfc_beschrieben { schreibgeschuetzt } – ohne URL und ohne Token.
 -- =====================================================================
@@ -332,5 +376,7 @@ revoke execute on function public.mangel_foto_anlegen(jsonb) from public, anon;
 grant execute on function public.mangel_foto_anlegen(jsonb) to authenticated;
 revoke execute on function public.mangel_foto_entfernen(uuid, text) from public, anon;
 grant execute on function public.mangel_foto_entfernen(uuid, text) to authenticated;
+revoke execute on function public.mangel_foto_datei_geloescht(uuid) from public, anon, authenticated;
+grant execute on function public.mangel_foto_datei_geloescht(uuid) to service_role;
 revoke execute on function public.nfc_beschrieben_protokollieren(uuid, boolean) from public, anon;
 grant execute on function public.nfc_beschrieben_protokollieren(uuid, boolean) to authenticated;

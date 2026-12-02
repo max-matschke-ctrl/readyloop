@@ -88,9 +88,16 @@ export function offlineAbgelaufen(stand: IsoDateTime, jetzt: Date): boolean {
   return alterMs(stand, jetzt) > OFFLINE_ABLAUF_TAGE * 24 * STUNDE_MS;
 }
 
-/** Regel 4: älter als OFFLINE_FRISCH_STUNDEN (genau 12 h gilt noch als frisch). */
+/** Toleranz für Uhrabweichung: Ein Stand bis 5 min in der Zukunft gilt noch als frisch. */
+export const OFFLINE_ZUKUNFT_TOLERANZ_MS = 5 * 60 * 1000;
+
+/**
+ * Regel 4: älter als OFFLINE_FRISCH_STUNDEN (genau 12 h gilt noch als frisch). Ein Stand mehr als 5 min in der
+ * Zukunft (Gerätezeit zurückgestellt) ist ebenfalls veraltet – das Alter ist dann nicht verlässlich.
+ */
 export function offlineVeraltet(stand: IsoDateTime, jetzt: Date): boolean {
-  return alterMs(stand, jetzt) > OFFLINE_FRISCH_STUNDEN * STUNDE_MS;
+  const alter = alterMs(stand, jetzt);
+  return alter > OFFLINE_FRISCH_STUNDEN * STUNDE_MS || alter < -OFFLINE_ZUKUNFT_TOLERANZ_MS;
 }
 
 function uhrzeitBerlin(zeitpunkt: Date): string {

@@ -34,6 +34,7 @@ const zeile: m.MangelFotoZeile = {
   entfernt_am: null,
   entfernt_von_name: null,
   entfernt_grund: null,
+  datei_geloescht_am: null,
 };
 
 describe('Mapping MangelFoto', () => {
@@ -42,7 +43,7 @@ describe('Mapping MangelFoto', () => {
     expect(f).toEqual<MangelFoto>({
       id: FOTO, organisationId: ORG, geraetId: GERAET, mangelId: MANGEL, mime: 'image/png', groesse: 1234, sha256: 'a'.repeat(64),
       breite: 320, hoehe: 240, hochgeladenVon: zeile.hochgeladen_von!, hochgeladenVonName: 'Marco', hochgeladenAm: zeile.hochgeladen_am,
-      entferntAm: null, entferntVonName: null, entferntGrund: null,
+      entferntAm: null, entferntVonName: null, entferntGrund: null, dateiGeloeschtAm: null,
     });
     expect(m.mangelFotoPfad(f)).toBe(zeile.pfad);
     expect(m.mangelFotoPfad({ ...f, mime: 'image/jpeg' })).toMatch(/\.jpg$/);
@@ -50,6 +51,7 @@ describe('Mapping MangelFoto', () => {
     expect(m.vonMangelFotoRpc(f)).toEqual({ id: FOTO, mangelId: MANGEL, mime: 'image/png', groesse: 1234, sha256: 'a'.repeat(64), breite: 320, hoehe: 240 });
     const entfernt = m.zuMangelFoto({ ...zeile, entfernt_am: '2026-12-03T08:00:00Z', entfernt_von_name: 'Katrin', entfernt_grund: 'Person erkennbar' });
     expect(entfernt).toMatchObject({ entferntAm: '2026-12-03T08:00:00Z', entferntVonName: 'Katrin', entferntGrund: 'Person erkennbar' });
+    expect(m.zuMangelFoto({ ...zeile, entfernt_am: '2026-12-03T08:00:00Z', entfernt_von_name: 'K', entfernt_grund: 'Person erkennbar', datei_geloescht_am: '2026-12-03T08:00:01Z' }).dateiGeloeschtAm).toBe('2026-12-03T08:00:01Z');
     expect(m.SPALTEN_I5.foto.split(', ').sort()).toEqual(Object.keys(zeile).filter((k) => k !== 'entfernt_von').sort());
   });
 });
@@ -68,14 +70,25 @@ describe('Supabase-Repository I5', () => {
     expect(aufrufe[0].args).toEqual({ p_foto: m.vonMangelFotoRpc(m.zuMangelFoto(zeile)) });
   });
 
-  it('speichereMangelFoto: RPC-Fehler 42501 → RepositoryFehler (Datei verwaist, geloggt)', async () => {
+  it('speichereMangelFoto: RPC-Fehler 42501 → Datei wieder gelöscht, RepositoryFehler; Aufräumen scheitert → geloggt (verwaist)', async () => {
     const { client } = fakeSupabase(() => ({ error: { code: '42501', message: 'keine Berechtigung' } }));
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const repo = supabaseRepository(client, ORG, { fotoAblegen: async () => undefined });
+    const geloescht: string[] = [];
+    const repo = supabaseRepository(client, ORG, { fotoAblegen: async () => undefined, fotoLoeschen: async (p) => void geloescht.push(p) });
     await expect(repo.speichereMangelFoto(m.zuMangelFoto(zeile), new Uint8Array([1]), {} as never)).rejects.toMatchObject({
       meldung: 'Keine Berechtigung für diese Aktion.',
       code: '42501',
     });
+    expect(geloescht).toEqual([zeile.pfad]);
+    expect(log).not.toHaveBeenCalled();
+
+    const repo2 = supabaseRepository(client, ORG, {
+      fotoAblegen: async () => undefined,
+      fotoLoeschen: async () => {
+        throw new Error('Netz');
+      },
+    });
+    await expect(repo2.speichereMangelFoto(m.zuMangelFoto(zeile), new Uint8Array([1]), {} as never)).rejects.toMatchObject({ code: '42501' });
     expect(log.mock.calls[0][0]).toContain('verwaist');
     log.mockRestore();
   });
@@ -108,8 +121,9 @@ describe('Supabase-Repository I5', () => {
         if (fehlschlaege-- > 0) throw new Error('Netz');
         geloescht.push(pfad);
       },
+      fotoDateiMarkieren: async () => undefined,
     });
-    await repo.entferneMangelFoto({ fotoId: FOTO, grund: 'Person erkennbar', jetzt: new Date(), ereignis: {} as never });
+    expect(await repo.entferneMangelFoto({ fotoId: FOTO, grund: 'Person erkennbar', jetzt: new Date(), ereignis: {} as never })).toEqual({ dateiGeloescht: true });
     expect(aufrufe.filter((a) => a.art === 'rpc').map((a) => [a.name, a.args])).toEqual([['mangel_foto_entfernen', { p_foto: FOTO, p_grund: 'Person erkennbar' }]]);
     expect(geloescht).toEqual([zeile.pfad]);
 
@@ -118,6 +132,42 @@ describe('Supabase-Repository I5', () => {
     const repo2 = supabaseRepository(fehler.client, ORG, { fotoLoeschen: async (p) => void geloescht2.push(p) });
     await expect(repo2.entferneMangelFoto({ fotoId: FOTO, grund: 'Person erkennbar', jetzt: new Date(), ereignis: {} as never })).rejects.toMatchObject({ code: '42501' });
     expect(geloescht2).toEqual([]);
+    log.mockRestore();
+  });
+
+  it('entferneMangelFoto: Löschen scheitert zweimal → dateiGeloescht false, nicht markiert; erneuter Versuch löscht und markiert', async () => {
+    let aktuell: m.MangelFotoZeile = zeile;
+    const { client, aufrufe } = fakeSupabase((a) => (a.tabelle === 'mangel_foto' ? { data: aktuell } : { data: null }));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let speicherAus = true;
+    const geloescht: string[] = [];
+    const markiert: string[] = [];
+    const repo = supabaseRepository(client, ORG, {
+      fotoLoeschen: async (pfad) => {
+        if (speicherAus) throw new Error('Netz');
+        geloescht.push(pfad);
+      },
+      fotoDateiMarkieren: async (id) => void markiert.push(id),
+    });
+    expect(await repo.entferneMangelFoto({ fotoId: FOTO, grund: 'Person erkennbar', jetzt: new Date(), ereignis: {} as never })).toEqual({ dateiGeloescht: false });
+    expect(log).toHaveBeenCalledTimes(2);
+    expect(markiert).toEqual([]);
+
+    aktuell = { ...zeile, entfernt_am: '2026-12-03T08:00:00Z', entfernt_von_name: 'Katrin', entfernt_grund: 'Person erkennbar' };
+    expect(await repo.loescheEntfernteMangelFotoDatei(FOTO, new Date())).toBe(false);
+    speicherAus = false;
+    expect(await repo.loescheEntfernteMangelFotoDatei(FOTO, new Date())).toBe(true);
+    expect(geloescht).toEqual([zeile.pfad]);
+    expect(markiert).toEqual([FOTO]);
+    aktuell = { ...aktuell, datei_geloescht_am: '2026-12-03T09:00:00Z' };
+    expect(await repo.loescheEntfernteMangelFotoDatei(FOTO, new Date())).toBe(true);
+    expect(geloescht).toHaveLength(1); // bereits markiert: kein Storage-Aufruf
+    aktuell = zeile;
+    await expect(repo.loescheEntfernteMangelFotoDatei(FOTO, new Date())).rejects.toMatchObject({ meldung: 'Das Foto ist nicht entfernt.' });
+    // holeMangelFoto: nur die Zeile, kein Download
+    const vorher = aufrufe.length;
+    expect((await repo.holeMangelFoto(FOTO))?.id).toBe(FOTO);
+    expect(aufrufe.slice(vorher).map((a) => a.art)).not.toContain('download');
     log.mockRestore();
   });
 

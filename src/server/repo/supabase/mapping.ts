@@ -1299,7 +1299,7 @@ export const MANGEL_FOTO_BUCKET = 'mangel_fotos';
 
 export const SPALTEN_I5 = {
   foto:
-    'id, organisation_id, geraet_id, mangel_id, mime, groesse, sha256, breite, hoehe, pfad, hochgeladen_von, hochgeladen_von_name, hochgeladen_am, entfernt_am, entfernt_von_name, entfernt_grund',
+    'id, organisation_id, geraet_id, mangel_id, mime, groesse, sha256, breite, hoehe, pfad, hochgeladen_von, hochgeladen_von_name, hochgeladen_am, entfernt_am, entfernt_von_name, entfernt_grund, datei_geloescht_am',
 } as const;
 
 export interface MangelFotoZeile {
@@ -1319,6 +1319,7 @@ export interface MangelFotoZeile {
   entfernt_am: string | null;
   entfernt_von_name: string | null;
   entfernt_grund: string | null;
+  datei_geloescht_am: string | null;
 }
 
 const FOTO_ENDUNG: Record<MangelFotoMime, 'jpg' | 'png' | 'webp'> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -1343,6 +1344,7 @@ export const zuMangelFoto = (z: MangelFotoZeile): MangelFoto => ({
   entferntAm: z.entfernt_am ?? null,
   entferntVonName: z.entfernt_am ? (z.entfernt_von_name ?? '') : null,
   entferntGrund: z.entfernt_am ? (z.entfernt_grund ?? '') : null,
+  dateiGeloeschtAm: z.entfernt_am ? (z.datei_geloescht_am ?? null) : null,
 });
 
 /** p_foto der RPC mangel_foto_anlegen; Organisation, Gerät und Stempel setzt die Datenbank aus dem Mangel. */

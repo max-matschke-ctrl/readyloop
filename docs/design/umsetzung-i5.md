@@ -59,7 +59,7 @@ Arbeitsschritte in dieser Reihenfolge, jeder Schritt einzeln prüfbar:
 **Abnahme (zusätzlich zum Backlog):**
 - Install-Hinweis ist ohne `open`, die Summary ist ≥ 48 px hoch und enthält den Text „Als App auf dem Startbildschirm“. Inhalt: zwei Überschriften „Android (Chrome)“ und „iPhone (Safari)“ mit je einer `<ol>` aus zwei Schritten sowie der iPhone-Satz zur neuen Anmeldung. Kein `beforeinstallprompt`-Listener im Code.
 - Im installierten Modus (DevTools › Application › Manifest „Install“ oder `display-mode` emuliert) fehlt der Hinweis. Der Speicher-Hinweis bleibt.
-- „Mangel melden“ offline (DevTools offline, Seite vorher geladen): Fehlermeldung mit `role="alert"`, Text `keineVerbindung` und `gefahr`, Beschreibung, Schwere und gewählte Fotos bleiben erhalten, es wird kein Mangel angelegt. Mobil (360 px) ist die Meldung über der festen Leiste sichtbar.
+- „Mangel melden“ offline (DevTools offline, Seite vorher geladen): Fehlermeldung mit `role="alert"`, Text `verbindungUnterbrochen` und `gefahr`, Beschreibung, Schwere und gewählte Fotos bleiben erhalten, es wird kein Mangel angelegt. Mobil (360 px) ist die Meldung über der festen Leiste sichtbar.
 - „Gerät übernehmen“ und „Zurückgeben“ offline: dieselbe Meldung in `text` 16 am Ort der Aktion, keine Fehlerseite.
 - Büro-Formular offline (z. B. Mangel erfassen): dieselbe Meldung ohne Gefahrensatz.
 

@@ -11,7 +11,9 @@ import {
   finde,
   heic,
   jpeg,
+  jpegAlleMarker,
   jpegMarker,
+  jpegProgressiv,
   png,
   pngTypen,
   riff,
@@ -92,6 +94,38 @@ describe('entferneMetadaten JPEG', () => {
   it('ungültige Struktur → wirft', () => {
     expect(() => entferneMetadaten(roh.subarray(0, 30), 'jpeg')).toThrow();
     expect(() => entferneMetadaten(roh.subarray(0, roh.length - 2), 'jpeg')).toThrow(); // ohne EOI
+  });
+});
+
+describe('entferneMetadaten JPEG progressiv (Metadaten zwischen Scans)', () => {
+  const { datei: roh, scans } = jpegProgressiv();
+  const sauber = entferneMetadaten(roh, 'jpeg');
+
+  it('entfernt APPn außerhalb der Positivliste und COM überall bis EOI, auch zwischen den Scans', () => {
+    expect(jpegAlleMarker(roh)).toEqual([0xe0, 0xee, 0xe1, 0xe3, 0xdb, 0xc2, 0xc4, 0xda, 0xc4, 0xe1, 0xfe, 0xda, 0xed, 0xef, 0xda, 0xd9]);
+    expect(jpegAlleMarker(sauber)).toEqual([0xe0, 0xee, 0xdb, 0xc2, 0xc4, 0xda, 0xc4, 0xda, 0xda, 0xd9]);
+    for (const text of ['Exif\0\0', 'GPS', 'Hersteller', 'xmpmeta', 'Kommentar', 'Max Muster', 'Photoshop', 'Erika', 'Geheimer', 'Anhang']) {
+      expect(enthaelt(sauber, text), text).toBe(false);
+    }
+  });
+
+  it('APP0 und APP14 (Adobe) bleiben, alle drei Scans byte-gleich in Reihenfolge, endet mit EOI', () => {
+    expect(enthaelt(sauber, 'JFIF')).toBe(true);
+    expect(enthaelt(sauber, 'Adobe')).toBe(true);
+    let ab = 0;
+    for (const scan of scans) {
+      const i = finde(sauber.subarray(ab), scan);
+      expect(i).toBeGreaterThanOrEqual(0);
+      ab += i + scan.length;
+    }
+    expect(sauber.subarray(-2)).toEqual(new Uint8Array([0xff, 0xd9]));
+    expect(sauber.length).toBe(ab + 2);
+  });
+
+  it('Abmessungen aus SOF2, idempotent, ohne EOI → wirft', () => {
+    expect(bildAbmessungen(sauber, 'jpeg')).toEqual({ breite: 640, hoehe: 480 });
+    expect(entferneMetadaten(sauber, 'jpeg')).toEqual(sauber);
+    expect(() => entferneMetadaten(sauber.subarray(0, sauber.length - 2), 'jpeg')).toThrow();
   });
 });
 

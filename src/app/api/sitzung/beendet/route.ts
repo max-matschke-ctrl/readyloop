@@ -1,17 +1,11 @@
-// GET /api/sitzung/beendet (BE-64, F-91, Q-124): Ende des Abmeldens. Die Action `abmelden` hat Sitzung und Cookies
-// bereits gelöscht und leitet hierher. Die Antwort bittet den Browser, Caches und Speicher dieser Origin zu löschen
-// (Offline-Schnappschüsse, Service Worker – wo unterstützt) und leitet auf /login. Keine Sitzungsprüfung, keine
-// Parameter (kein offener Redirect), keine Daten im Body.
+// GET /api/sitzung/beendet (BE-64, F-91, Q-124): Ende des Abmeldens über die Action `abmelden` (Sitzung und Cookies
+// sind bereits gelöscht). Antwort wie POST /api/sitzung/abmelden: Clear-Site-Data, 303 auf /login. Keine
+// Sitzungsprüfung, keine Parameter (kein offener Redirect), keine Daten im Body.
+import { abgemeldetAntwort } from '@/server/sitzung-beenden';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export function GET(): Response {
-  return new Response(null, {
-    status: 303,
-    headers: {
-      Location: '/login',
-      'Clear-Site-Data': '"cache", "storage"',
-      'Cache-Control': 'no-store',
-    },
-  });
+  return abgemeldetAntwort();
 }

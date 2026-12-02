@@ -2,6 +2,7 @@ import { ImageOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { MangelFotoAnsicht } from '@/domain/types';
 import { tagVon } from './format';
+import { MangelFotoDateiLoeschenForm } from './MangelFotoDateiLoeschenForm';
 
 interface Props {
   fotos: MangelFotoAnsicht[];
@@ -65,7 +66,9 @@ export function MangelFotos({ fotos, mitNamen, entfernen }: Props) {
                     <time dateTime={f.hochgeladenAm} className="block font-mono text-xs text-ink">
                       {tagVon(f.hochgeladenAm)}
                     </time>
-                    {mitNamen && <span className="block text-xs text-steel [overflow-wrap:anywhere]">{f.hochgeladenVonName}</span>}
+                    {mitNamen && f.hochgeladenVonName && (
+                      <span className="block text-xs text-steel [overflow-wrap:anywhere]">{f.hochgeladenVonName}</span>
+                    )}
                   </>
                 )}
               </figcaption>
@@ -81,6 +84,11 @@ export function MangelFotos({ fotos, mitNamen, entfernen }: Props) {
               <li key={f.id} className="max-w-prose [overflow-wrap:anywhere]">
                 Foto {f.nr} entfernt am <span className="font-mono">{tagVon(f.entfernt.am)}</span> – {f.entfernt.grund}
                 {mitNamen && f.entfernt.vonName && <span className="text-steel"> (von {f.entfernt.vonName})</span>}
+                {f.entfernt.dateiNichtGeloescht && (
+                  <div className="mt-2">
+                    <MangelFotoDateiLoeschenForm fotoId={f.id} nr={f.nr} />
+                  </div>
+                )}
               </li>
             ) : null,
           )}

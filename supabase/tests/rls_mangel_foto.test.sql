@@ -2,7 +2,7 @@
 -- Lokal ohne pgTAP laufen dieselben Fälle (und mehr) über tests/sql/rls-szenario-i5.sql (RL_TEST_PG).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(30);
 
 -- Testdaten als Service (RLS umgangen)
 insert into auth.users (id, email) values
@@ -112,6 +112,9 @@ reset role;
 set local role service_role;
 select throws_ok($$update public.mangel_foto set sha256 = repeat('b', 64) where id = '00000000-0000-0000-0000-0000000e5005'$$, 'P0001', null, 'UPDATE als service_role → Fehler');
 select throws_ok($$delete from public.mangel_foto where id = '00000000-0000-0000-0000-0000000e5005'$$, '42501', null, 'DELETE als service_role → Fehler');
+select throws_ok($$update public.mangel_foto set datei_geloescht_am = now() where id = '00000000-0000-0000-0000-0000000e5004'$$, 'P0001', null, 'datei_geloescht_am direkt → Fehler');
+select lives_ok($$select public.mangel_foto_datei_geloescht('00000000-0000-0000-0000-0000000e5004')$$, 'service_role markiert gelöschte Datei');
+select ok((select datei_geloescht_am is not null from public.mangel_foto where id = '00000000-0000-0000-0000-0000000e5004'), 'Datei als gelöscht markiert');
 reset role;
 select is((select count(*)::int from public.ereignis where typ = 'mangel_foto_entfernt'), 1, 'Ereignis mangel_foto_entfernt');
 select is((select (daten ->> 'schreibgeschuetzt') from public.ereignis where typ = 'nfc_beschrieben'), 'true', 'Ereignis nfc_beschrieben ohne URL/Token');

@@ -166,6 +166,17 @@ describe('offlineAnzeige', () => {
     expect(JSON.stringify(a)).not.toMatch(/Verwendbar/);
   });
 
+  it('Stand in der Zukunft: bis 5 min Toleranz frisch, darüber veraltet (nie „Verwendbar“)', () => {
+    expect(offlineVeraltet(STAND, plus(-5 * MIN))).toBe(false);
+    expect(offlineAnzeige(eintrag(), STAND, plus(-5 * MIN))!.nutzung).toBe('verwendbar');
+    expect(offlineVeraltet(STAND, plus(-5 * MIN - 1000))).toBe(true);
+    const a = offlineAnzeige(eintrag(), STAND, plus(-3 * STD))!;
+    expect(a.veraltet).toBe(true);
+    expect(a.nutzung).toBe('unklar');
+    expect(a.nutzungGrund).toBe('veraltet');
+    expect(JSON.stringify(a)).not.toMatch(/Verwendbar/);
+  });
+
   it('Regel 2: nicht_verwenden bleibt auch nach 3 Tagen', () => {
     const e = eintrag({
       aussagen: { nutzung: 'nicht_verwenden', nutzungGrund: 'gefaehrlicher_mangel', pruefung: { art: 'geprueft_bis', datum: '2027-03-12' }, maengel: { art: 'gefaehrlich', anzahl: 1 } },

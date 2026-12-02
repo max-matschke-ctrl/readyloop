@@ -884,7 +884,7 @@ export class DemoRepository implements Repository {
     if (this.stand.mangelFotos.filter((f) => f.mangelId === m.id && f.entferntAm === null).length >= MANGEL_FOTO_MAX_JE_MANGEL) {
       throw new Error('Höchstens 3 Fotos je Mangel');
     }
-    this.stand.mangelFotos.push(kopie({ ...foto, geraetId: m.geraetId, entferntAm: null, entferntVonName: null, entferntGrund: null }));
+    this.stand.mangelFotos.push(kopie({ ...foto, geraetId: m.geraetId, entferntAm: null, entferntVonName: null, entferntGrund: null, dateiGeloeschtAm: null }));
     this.stand.mangelFotoInhalte.set(foto.id, new Uint8Array(inhalt));
     this.hochgeladeneFotos.push(foto.id);
     while (this.hochgeladeneFotos.length > this.maxPdfs) {
@@ -894,6 +894,11 @@ export class DemoRepository implements Repository {
     this.stand.ereignisse.push(kopie(ereignis));
   }
 
+  async holeMangelFoto(fotoId: Id): Promise<MangelFoto | null> {
+    const foto = this.stand.mangelFotos.find((f) => f.id === fotoId);
+    return foto ? kopie(foto) : null;
+  }
+
   async holeMangelFotoInhalt(fotoId: Id): Promise<{ foto: MangelFoto; inhalt: Uint8Array } | null> {
     const foto = this.stand.mangelFotos.find((f) => f.id === fotoId);
     const inhalt = this.stand.mangelFotoInhalte.get(fotoId);
@@ -901,7 +906,7 @@ export class DemoRepository implements Repository {
   }
 
   /** Wie RPC mangel_foto_entfernen: einmalig; Inhalt wird gelöscht, die Zeile bleibt mit Grund. */
-  async entferneMangelFoto({ fotoId, grund, jetzt, ereignis }: { fotoId: Id; grund: string; jetzt: Date; ereignis: Ereignis }): Promise<void> {
+  async entferneMangelFoto({ fotoId, grund, jetzt, ereignis }: { fotoId: Id; grund: string; jetzt: Date; ereignis: Ereignis }): Promise<{ dateiGeloescht: boolean }> {
     const foto = this.stand.mangelFotos.find((f) => f.id === fotoId);
     if (!foto) throw new Error('Foto nicht gefunden');
     if (foto.entferntAm !== null) throw new Error('Das Foto wurde bereits entfernt.');
@@ -910,8 +915,17 @@ export class DemoRepository implements Repository {
     foto.entferntAm = jetzt.toISOString();
     foto.entferntVonName = ereignis.akteurName;
     foto.entferntGrund = g;
-    this.stand.mangelFotoInhalte.delete(fotoId);
     this.stand.ereignisse.push(kopie(ereignis));
+    return { dateiGeloescht: await this.loescheEntfernteMangelFotoDatei(fotoId, jetzt) };
+  }
+
+  /** Wie Supabase: Datei löschen, danach markieren. Die Datei liegt im Prozess, das Löschen gelingt immer. */
+  async loescheEntfernteMangelFotoDatei(fotoId: Id, jetzt: Date): Promise<boolean> {
+    const foto = this.stand.mangelFotos.find((f) => f.id === fotoId);
+    if (!foto || foto.entferntAm === null) throw new Error('Das Foto ist nicht entfernt.');
+    this.stand.mangelFotoInhalte.delete(fotoId);
+    foto.dateiGeloeschtAm ??= jetzt.toISOString();
+    return true;
   }
 
   /** Wie RPC nfc_beschrieben_protokollieren: nicht bei ausgemusterten Geräten. */

@@ -19,6 +19,7 @@ import {
   DOKUMENT_BUCKET,
   MANGEL_FOTO_BUCKET,
   RepositoryFehler,
+  pgFehlerText,
   SPALTEN,
   SPALTEN_I3,
   vonErinnerungPosten,
@@ -402,4 +403,11 @@ export async function loescheMangelFotoDatei(pfad: string): Promise<void> {
   const { erzeugeSystemClient } = await import('../../supabase/system');
   const { error } = await erzeugeSystemClient().storage.from(MANGEL_FOTO_BUCKET).remove([pfad]);
   if (error) throw new RepositoryFehler('Die Fotodatei konnte nicht gelöscht werden.');
+}
+
+/** I5 (F-95): nach dem Löschen der Datei die Zeile markieren (RPC mangel_foto_datei_geloescht, nur service_role). */
+export async function markiereMangelFotoDateiGeloescht(fotoId: string): Promise<void> {
+  const { erzeugeSystemClient } = await import('../../supabase/system');
+  const { error } = await erzeugeSystemClient().rpc('mangel_foto_datei_geloescht', { p_foto: fotoId });
+  if (error) throw new RepositoryFehler(pgFehlerText(error.code, error.message), error.code);
 }
