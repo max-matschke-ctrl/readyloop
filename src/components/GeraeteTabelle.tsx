@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import type { GeraetListenEintrag } from '@/domain/types';
 import { BetriebsstatusBadge } from './BetriebsstatusBadge';
+import { PlaketteLeer } from './PlaketteGlyph';
 import { Pruefplakette } from './Pruefplakette';
 import { StatusAmpel } from './StatusAmpel';
-import { datum } from './format';
+import { datum, tagVon } from './format';
 
 /** Gestreckter Zeilenlink: die ganze Zeile ist klickbar, Tab springt pro Zeile genau einmal, Fokus umrahmt die Zeile. */
 const ZEILENLINK =
@@ -22,6 +23,47 @@ function Maengel({ anzahl }: { anzahl: number }) {
     </span>
   );
 }
+
+function istAusgemustert(e: GeraetListenEintrag): boolean {
+  return e.geraet.betriebsstatus === 'ausgemustert';
+}
+
+/** Plakettenspalte: ausgemustert → Leer-Plakette 40 (DS4 §5.3, E-19), sonst die Prüfplakette. */
+function Plakette({ e }: { e: GeraetListenEintrag }) {
+  return istAusgemustert(e) ? (
+    <PlaketteLeer groesse={40} />
+  ) : (
+    <Pruefplakette status={e.gesamtStatus} faelligAm={e.naechsteFaelligkeit} groesse={40} />
+  );
+}
+
+/** Status: ausgemustert → neutrale Marke mit „am {Datum}“ statt Ampel (DS4 §8.4a). */
+function Status({ e }: { e: GeraetListenEintrag }) {
+  if (istAusgemustert(e)) {
+    return (
+      <>
+        <BetriebsstatusBadge status="ausgemustert" />
+        {e.geraet.ausgemustertAm && (
+          <span className="text-xs text-steel">
+            am <span className="font-mono tabular-nums">{tagVon(e.geraet.ausgemustertAm)}</span>
+          </span>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <StatusAmpel status={e.gesamtStatus} kurz />
+      <BetriebsstatusBadge status={e.geraet.betriebsstatus} />
+    </>
+  );
+}
+
+const KEIN_TERMIN = (
+  <span aria-label="kein Termin" role="img">
+    –
+  </span>
+);
 
 /**
  * Geräteliste (§6.7): ab 640 px Tabelle mit Sticky-Kopf, darunter Liste ohne horizontales Scrollen.
@@ -60,7 +102,7 @@ export function GeraeteTabelle({ eintraege }: { eintraege: GeraetListenEintrag[]
                 className="relative align-middle hover:bg-steel-50 [&:not(:last-child)>td]:border-b [&>td]:border-steel-200 [&>td]:px-3 [&>td]:py-1"
               >
                 <td className="h-12">
-                  <Pruefplakette status={e.gesamtStatus} faelligAm={e.naechsteFaelligkeit} groesse={40} />
+                  <Plakette e={e} />
                 </td>
                 <td className="min-w-0">
                   <Link href={`/geraete/${e.geraet.id}`} className={ZEILENLINK}>
@@ -74,11 +116,12 @@ export function GeraeteTabelle({ eintraege }: { eintraege: GeraetListenEintrag[]
                 <td className="hidden md:table-cell">{e.bereichName}</td>
                 <td>
                   <span className="flex flex-wrap items-center gap-1">
-                    <StatusAmpel status={e.gesamtStatus} kurz />
-                    <BetriebsstatusBadge status={e.geraet.betriebsstatus} />
+                    <Status e={e} />
                   </span>
                 </td>
-                <td className="whitespace-nowrap font-mono tabular-nums">{datum(e.naechsteFaelligkeit)}</td>
+                <td className="whitespace-nowrap font-mono tabular-nums">
+                  {istAusgemustert(e) ? KEIN_TERMIN : datum(e.naechsteFaelligkeit)}
+                </td>
                 <td className="text-right">
                   <Maengel anzahl={e.offeneMaengel} />
                 </td>
@@ -98,7 +141,7 @@ export function GeraeteTabelle({ eintraege }: { eintraege: GeraetListenEintrag[]
       <ul aria-label="Geräte mit Prüfstatus, sortiert nach Dringlichkeit" className="karte divide-y divide-steel-200 sm:hidden">
         {eintraege.map((e) => (
           <li key={e.geraet.id} className="relative flex gap-3 px-3 py-3 hover:bg-steel-50">
-            <Pruefplakette status={e.gesamtStatus} faelligAm={e.naechsteFaelligkeit} groesse={40} />
+            <Plakette e={e} />
             <div className="min-w-0 flex-1 space-y-1 text-sm">
               <Link href={`/geraete/${e.geraet.id}`} className={`block [overflow-wrap:anywhere] ${ZEILENLINK}`}>
                 {e.geraet.bezeichnung}
@@ -107,12 +150,12 @@ export function GeraeteTabelle({ eintraege }: { eintraege: GeraetListenEintrag[]
                 <span className="font-mono">{e.geraet.inventarnummer ?? 'ohne Inventarnummer'}</span> · {e.bereichName}
               </p>
               <p className="flex flex-wrap items-center gap-1">
-                <StatusAmpel status={e.gesamtStatus} kurz />
-                <BetriebsstatusBadge status={e.geraet.betriebsstatus} />
+                <Status e={e} />
                 <Maengel anzahl={e.offeneMaengel} />
               </p>
               <p className="text-steel">
-                Nächste Prüfung <span className="font-mono text-ink">{datum(e.naechsteFaelligkeit)}</span>
+                Nächste Prüfung{' '}
+                <span className="font-mono text-ink">{istAusgemustert(e) ? KEIN_TERMIN : datum(e.naechsteFaelligkeit)}</span>
               </p>
             </div>
           </li>

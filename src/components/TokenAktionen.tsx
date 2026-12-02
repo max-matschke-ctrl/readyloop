@@ -10,6 +10,8 @@ import { Meldung } from './Meldung';
  * „Geräteakte öffnen“, bei fremder Organisation ein Hinweis. Rechte prüft der Server (holeTokenSeite, Actions).
  */
 export function TokenAktionen({ seite }: { seite: TokenSeite }) {
+  // I4e (F-80, DS4 §8.4a): Ausgemustert – keine Aktionen; das Band „Nicht verwenden – Ausgemustert“ genügt.
+  if (seite.ansicht.betriebsstatus === 'ausgemustert') return null;
   const rueck = `/g/${seite.token}`;
 
   if (!seite.angemeldet) {

@@ -138,6 +138,8 @@ export function MaAktionen({ kurz, zurueck }: Props) {
   const hinweis = !vonMir && !uebernehmbar && !kurz.zugeordnetMir ? kurz.uebernahmeHinweis : null;
   const mangelHref = `/mangel-melden/${kurz.geraetId}?zurueck=${encodeURIComponent(zurueck)}`;
   const mangelIstHaupt = !vonMir && !uebernehmbar;
+  // I4e (F-80): Am ausgemusterten Gerät gibt es nichts mehr zu melden; der Server lehnt es ebenfalls ab.
+  const mangelMeldbar = kurz.betriebsstatus !== 'ausgemustert';
   const unklar = kurz.nutzung === 'unklar' ? unklarSaetze(kurz) : null;
 
   return (
@@ -185,9 +187,11 @@ export function MaAktionen({ kurz, zurueck }: Props) {
             </AktionsButton>
           </form>
         )}
-        <Link href={mangelHref} className={`btn ${mangelIstHaupt ? 'btn-primaer btn-haupt' : 'btn-sekundaer btn-halle'}`}>
-          Mangel melden
-        </Link>
+        {mangelMeldbar && (
+          <Link href={mangelHref} className={`btn ${mangelIstHaupt ? 'btn-primaer btn-haupt' : 'btn-sekundaer btn-halle'}`}>
+            Mangel melden
+          </Link>
+        )}
       </div>
     </div>
   );

@@ -27,11 +27,12 @@ function alsStatus(wert: string | undefined): FristStatus | undefined {
   return FRIST_STATUS.find((s) => s === wert);
 }
 
-function geraeteHref(p: { bereich?: string; status?: FristStatus; q?: string }): string {
+function geraeteHref(p: { bereich?: string; status?: FristStatus; q?: string; ausgemustert?: boolean }): string {
   const sp = new URLSearchParams();
   if (p.bereich) sp.set('bereich', p.bereich);
   if (p.status) sp.set('status', p.status);
   if (p.q) sp.set('q', p.q);
+  if (p.ausgemustert) sp.set('ausgemustert', '1');
   const s = sp.toString();
   return s ? `/geraete?${s}` : '/geraete';
 }
@@ -44,32 +45,40 @@ export default async function GeraeteSeite({ searchParams }: { searchParams: Suc
   const bereich = einzeln(sp.bereich);
   const status = alsStatus(einzeln(sp.status));
   const q = einzeln(sp.q);
+  // I4e (F-80, DS4 §8.4a): Ausgemusterte nur mit ?ausgemustert=1, zusätzlich zu den geführten Geräten.
+  const ausgemustert = einzeln(sp.ausgemustert) === '1';
 
-  const basis: Filter = { bereichId: bereich, suche: q };
+  const basis: Filter = { bereichId: bereich, suche: q, ...(ausgemustert ? { ausgemustert: true } : {}) };
   const basisGefiltert = Boolean(bereich || q);
   const [bereiche, alle, ohneStatusGefiltert, geraete] = await Promise.all([
     listeBereiche(),
-    listeGeraete(),
+    listeGeraete(ausgemustert ? { ausgemustert: true } : undefined),
     basisGefiltert ? listeGeraete(basis) : Promise.resolve(null),
     status ? listeGeraete({ ...basis, status }) : Promise.resolve(null),
   ]);
   const ohneStatus = ohneStatusGefiltert ?? alle;
   const liste = geraete ?? ohneStatus;
 
+  // Zählerleiste und Jahresring zählen ohne Ausgemusterte (F-80), auch wenn die Liste sie zeigt.
+  const gefuehrt = (g: (typeof alle)[number]) => g.geraet.betriebsstatus !== 'ausgemustert';
+  const ohneStatusGefuehrt = ohneStatus.filter(gefuehrt);
   const zaehler = Object.fromEntries(FRIST_STATUS.map((s) => [s, 0])) as Record<FristStatus, number>;
-  for (const g of ohneStatus) zaehler[g.gesamtStatus] += 1;
+  for (const g of ohneStatusGefuehrt) zaehler[g.gesamtStatus] += 1;
 
   const darfAnlegen = can(sitzung.rolle, 'geraet.anlegen');
   const darfImportieren = can(sitzung.rolle, 'geraet.importieren');
-  const filterAktiv = Boolean(bereich || status || q);
+  const filterAktiv = Boolean(bereich || status || q || ausgemustert);
 
   const chips: FilterChip[] = [];
-  if (status) chips.push({ name: 'Status', wert: STATUS_KURZ[status], entfernenHref: geraeteHref({ bereich, q }) });
+  if (status) chips.push({ name: 'Status', wert: STATUS_KURZ[status], entfernenHref: geraeteHref({ bereich, q, ausgemustert }) });
   if (bereich) {
     const name = bereiche.find((b) => b.id === bereich)?.name ?? 'unbekannt';
-    chips.push({ name: 'Bereich', wert: name, entfernenHref: geraeteHref({ status, q }) });
+    chips.push({ name: 'Bereich', wert: name, entfernenHref: geraeteHref({ status, q, ausgemustert }) });
   }
-  if (q) chips.push({ name: 'Suche', wert: q, entfernenHref: geraeteHref({ bereich, status }) });
+  if (q) chips.push({ name: 'Suche', wert: q, entfernenHref: geraeteHref({ bereich, status, ausgemustert }) });
+  if (ausgemustert) {
+    chips.push({ name: 'Ausgemusterte', wert: 'ja', anzeige: 'Mit ausgemusterten', entfernenHref: geraeteHref({ bereich, status, q }) });
+  }
 
   const gesamt = alle.length;
 
@@ -100,22 +109,36 @@ export default async function GeraeteSeite({ searchParams }: { searchParams: Suc
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
           <div className="min-w-0 flex-1">
-            <StatusZaehler zaehler={zaehler} gesamt={ohneStatus.length} aktiv={status} params={{ bereich, q }} />
+            <StatusZaehler zaehler={zaehler} gesamt={ohneStatusGefuehrt.length} aktiv={status} params={{ bereich, q, ausgemustert }} />
           </div>
           {gesamt > 0 && (
             <section aria-label="Prüffälligkeiten im Jahresverlauf" className="shrink-0">
               {/* Fälligkeiten aller Prüfarten, nicht nur die nächste je Gerät (Review-Befund). */}
-              <Jahresring faelligkeiten={alle.flatMap((g) => g.pruefarten.map((p) => p.faelligAm))} heute={heute()} />
+              <Jahresring faelligkeiten={alle.filter(gefuehrt).flatMap((g) => g.pruefarten.map((p) => p.faelligAm))} heute={heute()} />
             </section>
           )}
         </div>
 
         <div className="space-y-3">
-          <GeraeteFilter key={`${bereich}|${status}|${q}`} bereiche={bereiche} bereich={bereich} status={status} q={q} />
+          <GeraeteFilter
+            key={`${bereich}|${status}|${q}|${ausgemustert}`}
+            bereiche={bereiche}
+            bereich={bereich}
+            status={status}
+            q={q}
+            ausgemustert={ausgemustert}
+          />
           <FilterChips chips={chips} zuruecksetzenHref="/geraete" />
-          <p className="text-sm text-steel" aria-live="polite">
-            {liste.length} von {gesamt} {gesamt === 1 ? 'Gerät' : 'Geräten'}
-          </p>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className="text-sm text-steel" aria-live="polite">
+              {liste.length} von {gesamt} {gesamt === 1 ? 'Gerät' : 'Geräten'}
+            </p>
+            {!ausgemustert && (
+              <Link href={geraeteHref({ bereich, status, q, ausgemustert: true })} className="link text-sm">
+                Ausgemusterte anzeigen
+              </Link>
+            )}
+          </div>
         </div>
 
         {liste.length > 0 ? (

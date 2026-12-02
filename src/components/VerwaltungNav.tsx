@@ -4,10 +4,12 @@ import Link from 'next/link';
  * Untertabs der Verwaltung (§8.10): Unterstrich-Tabs wie die Hauptnavigation, steel auf paper.
  * Nur Anzeige; die Seiten prüfen Rechte selbst.
  */
-export function VerwaltungNav({ aktiv, zeigeKi = false }: { aktiv: 'mitglieder' | 'bereiche' | 'ki'; zeigeKi?: boolean }) {
+export function VerwaltungNav({ aktiv, zeigeKi = false }: { aktiv: 'mitglieder' | 'bereiche' | 'aufbewahrung' | 'ki'; zeigeKi?: boolean }) {
   const eintraege = [
     { key: 'mitglieder', href: '/admin/mitglieder', label: 'Mitglieder' },
     { key: 'bereiche', href: '/admin/bereiche', label: 'Bereiche' },
+    // I4e (DS4 §8.30): feste Position vor dem bedingten KI-Tab. Alle Verwaltungsseiten sind nur ADM.
+    { key: 'aufbewahrung', href: '/admin/aufbewahrung', label: 'Aufbewahrung' },
     // I4b: Tab nur, wenn der KI-Import eingerichtet ist (kiModus() !== null).
     ...(zeigeKi ? ([{ key: 'ki', href: '/admin/ki', label: 'KI-Import' }] as const) : []),
   ];

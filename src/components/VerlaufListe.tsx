@@ -15,6 +15,10 @@ import {
   ROLLEN,
   EINSATZORT_LABEL,
   EINSATZORTE,
+  GERAETE_KATEGORIEN,
+  KATEGORIE_LABEL,
+  STAMMDATEN_FELD_LABEL,
+  STAMMDATEN_FELDER,
   type Ereignis,
   type Id,
   type Sitzung,
@@ -48,6 +52,20 @@ const RICHTUNG_TEXT: Record<string, string> = {
   laenger: 'länger',
   gleich: 'gleich',
 };
+
+/** Wert einer Stammdaten-Änderung lesbar: leer „–“, Kategorie/Einsatzort mit Label, leerer Einsatzort = „wie Bereich“. */
+function stammdatenWert(feld: (typeof STAMMDATEN_FELDER)[number], wert: unknown): string {
+  if (feld === 'kategorie') {
+    const k = aus(GERAETE_KATEGORIEN, wert);
+    return k ? KATEGORIE_LABEL[k] : '–';
+  }
+  if (feld === 'einsatzort') {
+    const o = aus(EINSATZORTE, wert);
+    return o ? EINSATZORT_LABEL[o] : 'wie Bereich';
+  }
+  if (typeof wert === 'number' && Number.isFinite(wert)) return String(wert);
+  return text(wert) ?? '–';
+}
 
 /** Ereignistext aus Typ und (untypisierten) Daten; unbekannte Felder werden ignoriert. */
 function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: string; details: string[]; importId?: Id } {
@@ -110,6 +128,16 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
     case 'betriebsstatus_geaendert': {
       const alt = aus(BETRIEBSSTATUS, d.alt);
       const neu = aus(BETRIEBSSTATUS, d.neu);
+      // I4e (DS4 FE-36): „Ausgemustert: {Begründung}“, darunter die Folgen, nur wenn true.
+      if (neu === 'ausgemustert') {
+        const folgen = [d.zuordnungGeloest === true ? 'Zuordnung gelöst' : null, d.uebernahmeBeendet === true ? 'Übernahme beendet' : null];
+        const grund = text(d.begruendung);
+        return { titel: grund ? `Ausgemustert: ${grund}` : 'Ausgemustert', details: folgen.filter((x): x is string => x !== null) };
+      }
+      if (alt === 'ausgemustert') {
+        const grund = text(d.begruendung);
+        return { titel: 'Ausmusterung zurückgenommen', details: [`${BETRIEBSSTATUS_LABEL.ausgemustert} → ${neu ? BETRIEBSSTATUS_LABEL[neu] : '?'}`, ...(grund ? [grund] : [])] };
+      }
       if (neu) details.push(alt ? `${BETRIEBSSTATUS_LABEL[alt]} → ${BETRIEBSSTATUS_LABEL[neu]}` : BETRIEBSSTATUS_LABEL[neu]);
       if (text(d.begruendung)) details.push(d.begruendung as string);
       return { titel, details };
@@ -172,10 +200,29 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
     // I4b (F-65, BE-36): ohne Gerätebezug, minimaler Fall
     case 'ki_import_eingestellt':
       return { titel: d.aktiv === true ? 'KI-Import eingeschaltet' : d.aktiv === false ? 'KI-Import ausgeschaltet' : titel, details };
+    // I4e (FE-37): „Stammdaten geändert: {Feld}: {alt} → {neu}“; mehrere Felder als Detailzeilen.
+    case 'stammdaten_geaendert': {
+      const aenderungen = Array.isArray(d.aenderungen) ? d.aenderungen.map(obj).filter((x): x is Record<string, unknown> => x !== null) : [];
+      const zeilen = aenderungen.flatMap((a) => {
+        const feld = aus(STAMMDATEN_FELDER, a.feld);
+        return feld ? [`${STAMMDATEN_FELD_LABEL[feld]}: ${stammdatenWert(feld, a.alt)} → ${stammdatenWert(feld, a.neu)}`] : [];
+      });
+      if (d.zuordnungGeloest === true) zeilen.push('Zuordnung gelöst');
+      if (d.uebernahmeBeendet === true) zeilen.push('Übernahme beendet');
+      if (zeilen.length === 1 && aenderungen.length === 1) return { titel: `${titel}: ${zeilen[0]}`, details };
+      return { titel, details: [...details, ...zeilen] };
+    }
+    // I4e (FE-38): „Betriebsanleitung hochgeladen: {Titel}“
+    case 'dokument_hochgeladen': {
+      const t = text(d.titel);
+      return { titel: t ? `${titel}: ${t}` : titel, details };
+    }
+    case 'aufbewahrung_eingestellt': {
+      const jahre = zahl(d.neu);
+      details.push(jahre === null ? 'unbegrenzt' : `${jahre} ${jahre === 1 ? 'Jahr' : 'Jahre'} nach der Ausmusterung`);
+      return { titel, details };
+    }
     case 'export_erstellt': // I4c (BE-42, Minimalfall): Export-Ereignisse haben geraetId null
-    case 'stammdaten_geaendert': // I4e (BE-52, Minimalfall; Details FE-37)
-    case 'aufbewahrung_eingestellt': // I4e (BE-52, Minimalfall)
-    case 'dokument_hochgeladen': // I4e (BE-52, Minimalfall; Details FE-38)
       return { titel, details };
   }
 }
