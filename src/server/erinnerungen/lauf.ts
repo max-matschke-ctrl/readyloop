@@ -6,9 +6,10 @@
 // Trockenlauf (F-33, Vorschau im Supabase-Modus): kein Lauf-Datensatz, keine Reservierung, kein Status – nur Rendern in den
 // Vorschau-Adapter.
 import { randomUUID } from 'node:crypto';
-import { istWerktag } from '@/domain/datum';
+import { addTage, istWerktag } from '@/domain/datum';
 import { kappePosten, planeErinnerungen, type DigestPlan } from '@/domain/erinnerungen';
 import {
+  MANGEL_SOFORT_NACHHOLEN_TAGE,
   VERSAND_MAX_VERSUCHE,
   type ErinnerungPosten,
   type Id,
@@ -24,6 +25,7 @@ import type { MailAdapter, MailSendeErgebnis } from '../mail/types';
 import { renderMail } from '../mail/vorlagen';
 import type { ErinnerungsSystemRepository } from '../repo/types';
 import { planEingabeAus } from './laufdaten';
+import { sendeMangelSofort } from './mangel-sofort';
 
 /** F-36: Zeitbudget je Aufruf. Route maxDuration 60 s; ein Versand kann mit Wiederholungen bis 35 s dauern (3 × 10 s + 1 s + 4 s), daher 20 s Budget. */
 export const LAUF_BUDGET_MS = 20_000;
@@ -170,6 +172,18 @@ export async function fuehreErinnerungslaufAus(
         break;
       }
       try {
+        // F-77/Q-96: Nachholung der Sofortmeldungen vor den Sammelmails (zählt zum Budget; ohne Melder-Prüfung).
+        const offen = await repo.offeneGefaehrlicheMaengel(organisationId, addTage(opt.heute, -MANGEL_SOFORT_NACHHOLEN_TAGE));
+        for (const mangelId of offen) {
+          if (budgetErschoepft()) {
+            teilweise = true;
+            break orgSchleife;
+          }
+          const r = await sendeMangelSofort(repo, adapter, { organisationId, mangelId, jetzt: opt.jetzt, heute: opt.heute, trockenlauf: trocken, warte });
+          mails += r.mails;
+          fehler += r.fehler;
+          if (r.limit) break; // Q-97: Rest im nächsten Lauf
+        }
         const daten = await repo.holeLaufDaten(organisationId, opt.heute);
         const digests = planeErinnerungen(planEingabeAus(daten, opt.heute));
         for (const digest of digests) {

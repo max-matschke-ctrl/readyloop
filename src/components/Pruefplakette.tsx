@@ -38,7 +38,10 @@ export function Pruefplakette({ status, faelligAm, groesse = 40, ohneFreigabe = 
     : status === 'gbu'
       ? 'GBU'
       : vorNutzung && !mitDatum ? '!' : status === 'unbekannt' || !mitDatum ? '?' : jahr;
-  const label = nichtFreigegeben
+  const label = druck && !mitDatum
+    ? // Auf Papier ohne Termin kein Statuswort (FE-15a/FE-33): der Status steht als Text daneben.
+      'Nächste Prüfung: kein Termin'
+    : nichtFreigegeben
     ? 'Keine freigegebene Frist: Vorschlag liegt zur Freigabe vor'
     : mitDatum
       ? // Auf Papier nur der Termin (§5.5): ein gedrucktes Statuswort wäre nach kurzer Zeit falsch.

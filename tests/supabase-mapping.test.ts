@@ -390,3 +390,133 @@ describe('Mapping und Repository I4b (BE-41)', () => {
     expect(ki.aufrufe()).toBe(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// BE-51: Supabase-System-Repository Sofortmeldung (F-75, F-77) gegen den Fake-Client
+// ---------------------------------------------------------------------------
+describe('I4d: Supabase-System-Repository Sofortmeldung (BE-51)', async () => {
+  const { erzeugeDemoStand, DEMO_ORG_ID, DEMO_BENUTZER_IDS } = await import('@/server/repo/demo/daten');
+  const { supabaseSystemRepository } = await import('@/server/repo/supabase/system-repository');
+  const m = await import('@/server/repo/supabase/mapping');
+  const st = erzeugeDemoStand('2026-11-30');
+  const ORG = DEMO_ORG_ID;
+  const mangel = st.maengel.find((x) => x.schwere === 'gefaehrlich' && x.organisationId === ORG)!; // P-004, Produktion, von Sabine
+  const geraet = st.geraete.find((g) => g.id === mangel.geraetId)!;
+  const bereich = st.bereiche.find((b) => b.id === geraet.bereichId)!;
+  const benutzer = new Map(st.benutzer.map((b) => [b.id, b]));
+  const mitglieder = st.mitgliedschaften.filter((x) => x.organisationId === ORG).map((x) => m.vonMitgliedschaft(x, benutzer.get(x.benutzerId)!));
+  const verantwortung = st.mitgliedschaften
+    .filter((x) => x.organisationId === ORG)
+    .flatMap((x) => x.bereichIds.map((b, i) => ({ id: `${x.id}-${i}`, mitgliedschaft_id: x.id, bereich_id: b })));
+  const einstellung = st.erinnerungEinstellungen.find((e) => e.bereichId === bereich.id)!;
+
+  const handler = (a: import('./hilfen/fake-supabase').Aufruf) => {
+    switch (a.tabelle) {
+      case 'mangel':
+        return { data: a.spalten?.startsWith('id, geraet_id') ? [{ id: mangel.id, geraet_id: geraet.id, erfasst_am: mangel.erfasstAm }] : [m.vonMangel(mangel)] };
+      case 'organisation':
+        return { data: [{ id: ORG, name: 'Elbtal Fördertechnik GmbH', bg: null }] };
+      case 'geraet':
+        return { data: a.spalten === 'id, betriebsstatus' ? [{ id: geraet.id, betriebsstatus: geraet.betriebsstatus }] : [m.vonGeraet(geraet)] };
+      case 'bereich':
+        return { data: [m.vonBereich(bereich)] };
+      case 'erinnerung_einstellung':
+        return { data: [m.vonErinnerungEinstellung(einstellung)] };
+      case 'mitgliedschaft':
+        return { data: mitglieder };
+      case 'bereich_verantwortung':
+        return { data: verantwortung };
+      case 'erinnerung_posten':
+        return { data: [{ id: 'p1', schluessel: `mangel:${mangel.id}:${DEMO_BENUTZER_IDS.jens}`, mail_versand: { status: 'versendet' } }] };
+      default:
+        return { data: [] };
+    }
+  };
+
+  it('holeMangelSofortDaten: Eingabe für planeMangelSofort, jede Abfrage mit organisation_id, nur lesend', async () => {
+    const { client, aufrufe } = fakeSupabase(handler);
+    const d = (await supabaseSystemRepository(client).holeMangelSofortDaten(ORG, mangel.id, '2026-11-30'))!;
+    expect(d.mangel).toMatchObject({ id: mangel.id, schwere: 'gefaehrlich', erfasstVon: mangel.erfasstVon });
+    expect(d.melderRolle).toBe('verantwortlicher');
+    expect(d.geraet).toEqual({ id: geraet.id, bezeichnung: geraet.bezeichnung, inventarnummer: geraet.inventarnummer, bereichId: bereich.id, betriebsstatus: geraet.betriebsstatus });
+    expect(d.bereich.name).toBe('Produktion');
+    expect(d.einstellung?.sifaInKopie).toBe(false);
+    expect(d.mitglieder.every((x) => x.email !== '')).toBe(true);
+    expect(d.mitglieder.find((x) => x.benutzerId === DEMO_BENUTZER_IDS.sabine)?.bereichIds).toEqual([bereich.id]);
+    expect(d.bisherigeErfolgreich).toEqual([`mangel:${mangel.id}:${DEMO_BENUTZER_IDS.jens}`]);
+    for (const a of aufrufe) {
+      expect(a.art, a.tabelle).toBe('from');
+      expect(a.op).toBe('select');
+      const orgFilter = a.filter.some(([op, s, w]) => op === 'eq' && (s === 'organisation_id' || (a.tabelle === 'organisation' && s === 'id')) && w === ORG);
+      expect(orgFilter, a.tabelle).toBe(true);
+    }
+    const posten = aufrufe.find((a) => a.tabelle === 'erinnerung_posten')!;
+    expect(posten.filter).toContainEqual(['eq', 'art', 'mangel_sofort']);
+    expect(posten.filter).toContainEqual(['in', 'mail_versand.status', ['vorbereitet', 'versendet', 'zugestellt', 'bounce', 'beschwerde']]);
+  });
+
+  it('holeMangelSofortDaten: fremder Mangel → null', async () => {
+    const { client } = fakeSupabase((a) => (a.tabelle === 'mangel' ? { data: [] } : handler(a)));
+    expect(await supabaseSystemRepository(client).holeMangelSofortDaten(ORG, mangel.id, '2026-11-30')).toBeNull();
+  });
+
+  it('offeneGefaehrlicheMaengel: Filter Schwere/Status/Zeitraum mit organisation_id, ausgemustert entfällt', async () => {
+    const { client, aufrufe } = fakeSupabase(handler);
+    const repo = supabaseSystemRepository(client);
+    expect(await repo.offeneGefaehrlicheMaengel(ORG, '2026-11-15')).toEqual([mangel.id]);
+    const q = aufrufe.find((a) => a.tabelle === 'mangel')!;
+    expect(q.filter).toEqual(
+      expect.arrayContaining([
+        ['eq', 'organisation_id', ORG],
+        ['eq', 'schwere', 'gefaehrlich'],
+        ['in', 'status', ['offen', 'in_bearbeitung']],
+        ['gte', 'erfasst_am', '2026-11-14T00:00:00Z'],
+      ]),
+    );
+    expect(aufrufe.find((a) => a.tabelle === 'geraet')!.filter).toContainEqual(['eq', 'organisation_id', ORG]);
+    // Meldedatum vor „seit“ (Berlin) → nicht enthalten
+    expect(await repo.offeneGefaehrlicheMaengel(ORG, '2026-11-30')).toEqual([]);
+    const { client: c2 } = fakeSupabase((a) => (a.tabelle === 'geraet' ? { data: [{ id: geraet.id, betriebsstatus: 'ausgemustert' }] } : handler(a)));
+    expect(await supabaseSystemRepository(c2).offeneGefaehrlicheMaengel(ORG, '2026-11-15')).toEqual([]);
+  });
+
+  it('reserviereMangelSofort → RPC mangel_sofort_reservieren; Mapping laufId null; Antwort geprüft', async () => {
+    const antwort = { wert: 'bereits' as unknown };
+    const { client, aufrufe } = fakeSupabase((a) => (a.art === 'rpc' ? { data: antwort.wert } : { data: [] }));
+    const repo = supabaseSystemRepository(client);
+    const versand = {
+      id: 'v1', organisationId: ORG, laufId: null, laufDatum: '2026-11-30', art: 'mangel_sofort' as const, empfaengerBenutzerId: DEMO_BENUTZER_IDS.marco,
+      status: 'vorbereitet' as const, versuche: 0, anbieterId: null, fehlerCode: null, postenAnzahl: 1, erstelltAm: '2026-11-30T08:00:00.000Z', versendetAm: null, statusAm: '2026-11-30T08:00:00.000Z',
+    };
+    const posten = [{
+      id: 'p1', organisationId: ORG, versandId: 'v1', schluessel: `mangel:${mangel.id}:${DEMO_BENUTZER_IDS.marco}`, art: 'mangel_sofort' as const, stufe: 'gefaehrlich',
+      geraetId: geraet.id, geraetPruefartId: null, bereichId: bereich.id, bezugDatum: '2026-11-30', rolle: 'zustaendig' as const, empfaengerBenutzerId: DEMO_BENUTZER_IDS.marco, inSumme: false, erstelltAm: '2026-11-30T08:00:00.000Z',
+    }];
+    expect(await repo.reserviereMangelSofort({ versand, posten })).toBe('bereits');
+    expect(aufrufe).toHaveLength(1);
+    expect(aufrufe[0]).toMatchObject({
+      art: 'rpc',
+      name: 'mangel_sofort_reservieren',
+      args: {
+        p_versand: { id: 'v1', organisation_id: ORG, lauf_id: null, lauf_datum: '2026-11-30', art: 'mangel_sofort', empfaenger_benutzer_id: DEMO_BENUTZER_IDS.marco },
+        p_posten: [{ id: 'p1', schluessel: posten[0].schluessel, geraet_id: geraet.id, geraet_pruefart_id: null, bereich_id: bereich.id, bezug_datum: '2026-11-30', rolle: 'zustaendig' }],
+      },
+    });
+    antwort.wert = 'ok';
+    expect(await repo.reserviereMangelSofort({ versand, posten })).toBe('ok');
+    antwort.wert = 'limit';
+    expect(await repo.reserviereMangelSofort({ versand, posten })).toBe('limit');
+    antwort.wert = true;
+    await expect(repo.reserviereMangelSofort({ versand, posten })).rejects.toThrow(m.RepositoryFehler);
+    expect(() => m.vonMangelSofortReservierung({ ...versand, laufId: 'l1' }, posten)).toThrow(m.RepositoryFehler);
+    expect(() => m.vonMangelSofortReservierung({ ...versand, art: 'frist_digest' }, posten)).toThrow(m.RepositoryFehler);
+  });
+
+  it('Mapping: laufId null und inSumme hin und zurück', () => {
+    const v = { ...st.mailVersand[0], laufId: null, art: 'mangel_sofort' as const };
+    expect(m.zuMailVersand(m.vonMailVersand(v))).toEqual(v);
+    const p = { ...st.erinnerungPosten[0], inSumme: true };
+    expect(m.zuErinnerungPosten(m.vonErinnerungPosten(p))).toEqual(p);
+    expect(m.zuErinnerungPosten({ ...m.vonErinnerungPosten(p), in_summe: undefined }).inSumme).toBe(false);
+  });
+});

@@ -35,6 +35,7 @@ import type {
   Standort,
   Uebernahme,
 } from '@/domain/types';
+import { MAIL_MAX_POSTEN } from '@/domain/types';
 import { PRUEFKATALOG_ENTWURF } from '@/server/katalog/pruefkatalog.entwurf';
 import { platzhalterPdf, sha256Hex } from '@/server/pdf';
 
@@ -722,6 +723,34 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
   versand(lauf(vor10, 'vercel_cron'), vor10, 'ma_hinweis', b.aylin, 'versendet', [
     { inv: 'P-003', art: 'ma_hinweis', stufe: 'nicht_verwenden', bezug: null, rolle: 'zustaendig', kennung: 'demo:beispiel' },
   ]);
+
+  // US-68 (R-I3-1): Sammelmail mit 51 Posten an die Sifa vor 20 Tagen; der 51. steht nur „in Summe genannt“ (MAIL_MAX_POSTEN).
+  {
+    const datum = addTage(heute, -20);
+    const id = uuid('e2000000', mailVersand.length + 1);
+    const alle = [...pruefartenVon.entries()].flatMap(([inv, ids]) => ids.map((pa) => ({ g: geraetVon.get(inv)!, pa })));
+    // Nach Prüfart sortiert und mit steigender Fälligkeit (40–90 Tage): die Reihenfolge im Protokoll (nach Schlüssel) ist
+    // dann gleich der Reihenfolge in der Mail (Fälligkeit), und der 51. – der späteste – ist der gekappte.
+    const posten = Array.from({ length: MAIL_MAX_POSTEN + 1 }, (_, i) => alle[i % alle.length])
+      .sort((a, b) => a.pa.localeCompare(b.pa))
+      .map(({ g, pa }, i) => {
+        const rest = 40 + i;
+        return { g, pa, stufe: rest > 60 ? 'v90' : 'v60', bezug: addTage(datum, rest), inSumme: i >= MAIL_MAX_POSTEN };
+      });
+    mailVersand.push({
+      id, organisationId: DEMO_ORG_ID, laufId: lauf(datum, 'vercel_cron'), laufDatum: datum, art: 'frist_digest', empfaengerBenutzerId: b.jens,
+      status: 'zugestellt', versuche: 1, anbieterId: `demo-${mailVersand.length + 1}`, fehlerCode: null, postenAnzahl: posten.length,
+      erstelltAm: zeit(datum, '06:00'), versendetAm: zeit(datum, '06:00'), statusAm: zeit(datum, '06:05'),
+    });
+    for (const p of posten) {
+      erinnerungPosten.push({
+        id: uuid('e3000000', erinnerungPosten.length + 1), organisationId: DEMO_ORG_ID, versandId: id,
+        schluessel: postenSchluessel({ art: 'frist', geraetPruefartId: p.pa, stufe: p.stufe, faelligAm: p.bezug, empfaengerId: b.jens }),
+        art: 'frist', stufe: p.stufe, geraetId: p.g.id, geraetPruefartId: p.pa, bereichId: p.g.bereichId, bezugDatum: p.bezug, rolle: 'kopie',
+        empfaengerBenutzerId: b.jens, inSumme: p.inSumme, erstelltAm: zeit(datum, '06:00'),
+      });
+    }
+  }
 
   return {
     organisationen,

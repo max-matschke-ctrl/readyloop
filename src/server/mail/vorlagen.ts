@@ -3,20 +3,26 @@
 // Keine Personennamen: digest.empfaenger.name wird hier bewusst nie gelesen (F-38).
 import { formatDatum, isoKalenderwoche } from '@/domain/datum';
 import { kappePosten, type DigestPlan, type PostenPlan } from '@/domain/erinnerungen';
+import type { MangelSofortMail } from '@/domain/mangel-sofort';
 import {
   DRINGLICHKEIT_LABEL,
   DRINGLICHKEITEN,
   FRIST_QUELLE_LABEL,
   MAIL_MAX_POSTEN,
+  MANGEL_SOFORT_BEGRUENDUNG,
+  MELDER_ROLLE_LABEL,
   PFLICHTMAIL_BEGRUENDUNG,
   POSTEN_ROLLE_LABEL,
   ROLLE_LABEL,
   STATUS_LABEL,
   type Dringlichkeit,
   type FristStatus,
+  type Id,
   type IsoDate,
+  type IsoDateTime,
   type LaufMailArt,
   type OeffentlicheFrist,
+  type Rolle,
 } from '@/domain/types';
 import type { GerenderteMail } from './types';
 
@@ -427,6 +433,30 @@ function maPostenText(p: PostenPlan): string[] {
   ];
 }
 
+// ---------------------------------------------------------------- Gerüst (§4)
+
+function geruest(t: { betreff: string; vorschau: string; betrieb: string; kopf: string; inhalt: string; fuss: string }): string {
+  return [
+    '<!DOCTYPE html><html lang="de" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">',
+    '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">',
+    `<title>${e(t.betreff)}</title><style>.m{font-family:Menlo,Consolas,'Courier New',monospace}</style>`,
+    "<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><style>table,td,div,p,a,span,b,h1,h2{font-family:'Segoe UI',Arial,sans-serif !important}.m{font-family:Consolas,'Courier New',monospace !important}</style><![endif]-->",
+    `</head><body style="margin:0;padding:0;background:${FARBE.paper};color:${FARBE.ink};-webkit-text-size-adjust:100%">`,
+    `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${FARBE.paper}">${e(t.vorschau)}${'&#847;&zwnj;&nbsp;'.repeat(20)}</div>`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${FARBE.paper}" style="background:${FARBE.paper}"><tr><td align="center" style="padding:16px 8px">`,
+    '<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->',
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;font-family:${SANS};font-size:14px;line-height:20px;color:${FARBE.ink};text-align:left">`,
+    `<tr><td bgcolor="${FARBE.steel}" style="background:${FARBE.steel};padding:14px 24px;border-radius:6px 6px 0 0;color:#ffffff">`,
+    `<div style="font-size:18px;line-height:24px;font-weight:700;color:#ffffff">Readyloop</div>`,
+    `<div style="font-size:14px;line-height:20px;color:#ffffff">${e(t.betrieb)}</div>`,
+    `<h1 style="margin:0;font-size:14px;line-height:20px;font-weight:400;color:#ffffff">${e(t.kopf)}</h1></td></tr>`,
+    `<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:24px;border:1px solid ${FARBE.steel200};border-top:0;border-radius:0 0 6px 6px">${t.inhalt}</td></tr>`,
+    `<tr><td style="padding:16px 24px 24px;font-size:13px;line-height:18px;color:${FARBE.steel}">${t.fuss}</td></tr>`,
+    '</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>',
+  ].join('');
+}
+
 // ---------------------------------------------------------------- renderMail
 
 export function renderMail(digest: DigestPlan, kontext: MailKontext): Pick<GerenderteMail, 'betreff' | 'text' | 'html' | 'kopfzeilen'> {
@@ -472,25 +502,7 @@ export function renderMail(digest: DigestPlan, kontext: MailKontext): Pick<Geren
   ].join('');
   const fuss =
     `<p style="margin:0 0 8px">${e(grund)}</p><p style="margin:0 0 8px">${pflichtOderAbmelden}</p>` + `<p style="margin:0">${e(schluss)}</p>`;
-  const html = [
-    '<!DOCTYPE html><html lang="de" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">',
-    '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">',
-    `<title>${e(betreff)}</title><style>.m{font-family:Menlo,Consolas,'Courier New',monospace}</style>`,
-    "<!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><style>table,td,div,p,a,span,b,h1,h2{font-family:'Segoe UI',Arial,sans-serif !important}.m{font-family:Consolas,'Courier New',monospace !important}</style><![endif]-->",
-    `</head><body style="margin:0;padding:0;background:${FARBE.paper};color:${FARBE.ink};-webkit-text-size-adjust:100%">`,
-    `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${FARBE.paper}">${e(vorschauzeile(digest, betrieb, kw))}${'&#847;&zwnj;&nbsp;'.repeat(20)}</div>`,
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${FARBE.paper}" style="background:${FARBE.paper}"><tr><td align="center" style="padding:16px 8px">`,
-    '<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->',
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;font-family:${SANS};font-size:14px;line-height:20px;color:${FARBE.ink};text-align:left">`,
-    `<tr><td bgcolor="${FARBE.steel}" style="background:${FARBE.steel};padding:14px 24px;border-radius:6px 6px 0 0;color:#ffffff">`,
-    `<div style="font-size:18px;line-height:24px;font-weight:700;color:#ffffff">Readyloop</div>`,
-    `<div style="font-size:14px;line-height:20px;color:#ffffff">${e(betrieb)}</div>`,
-    `<h1 style="margin:0;font-size:14px;line-height:20px;font-weight:400;color:#ffffff">${e(kopfzeile(art, kontext.laufDatum, kw))}</h1></td></tr>`,
-    `<tr><td bgcolor="#ffffff" style="background:#ffffff;padding:24px;border:1px solid ${FARBE.steel200};border-top:0;border-radius:0 0 6px 6px">${inhalt}</td></tr>`,
-    `<tr><td style="padding:16px 24px 24px;font-size:13px;line-height:18px;color:${FARBE.steel}">${fuss}</td></tr>`,
-    '</table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>',
-  ].join('');
+  const html = geruest({ betreff, vorschau: vorschauzeile(digest, betrieb, kw), betrieb, kopf: kopfzeile(art, kontext.laufDatum, kw), inhalt, fuss });
 
   // ---- Text
   const t: string[] = [...umbrechen(`Readyloop · ${betrieb}`), kopfzeile(art, kontext.laufDatum, kw), '', 'Guten Tag,', '', ...umbrechen(intro), ''];
@@ -533,4 +545,144 @@ export function renderMail(digest: DigestPlan, kontext: MailKontext): Pick<Geren
     kopfzeilen['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
   }
   return { betreff, text, html, kopfzeilen };
+}
+
+// ---------------------------------------------------------------- Sofortmeldung gefährlicher Mangel (BE-48, F-76, D-I4d)
+
+export interface MangelSofortKontext {
+  organisationName: string;
+  geraet: { id: Id; bezeichnung: string; inventarnummer: string | null };
+  bereichName: string;
+  pruefartBezeichnung: string | null;
+  mangelId: Id;
+  gemeldetAm: IsoDateTime;
+  melderRolle: Rolle;
+  siteUrl: string;
+  versandId: Id;
+}
+
+const SOFORT_HANDLUNG = 'Bitte sorgen Sie dafür, dass das Gerät nicht verwendet wird, und bearbeiten Sie den Mangel in Readyloop.';
+const SOFORT_DATENSCHUTZ = 'Beschreibung und meldende Person stehen aus Datenschutzgründen nur in Readyloop.';
+const SOFORT_SCHWERE = 'Gefährlich – Weiterbetrieb nicht zulässig';
+const SOFORT_BAND = 'Nicht verwenden';
+const SOFORT_BAND_UNTERZEILE = 'Gefährlicher Mangel gemeldet';
+const SOFORT_SUFFIX = ' nicht verwenden';
+
+const BERLIN = new Intl.DateTimeFormat('de-DE', {
+  timeZone: 'Europe/Berlin',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** 'TT.MM.JJJJ, HH:MM Uhr' in Europe/Berlin. */
+export function meldeZeitText(zeitpunkt: IsoDateTime): string {
+  const teile = Object.fromEntries(BERLIN.formatToParts(new Date(zeitpunkt)).map((p) => [p.type, p.value]));
+  return `${teile.day}.${teile.month}.${teile.year}, ${teile.hour}:${teile.minute} Uhr`;
+}
+
+/** F-76: Betrieb auf 60 Zeichen, Bezeichnung so, dass der Betreff ≤ 150 bleibt; „ nicht verwenden“ immer am Ende. */
+function sofortBetreff(betrieb: string, bezeichnung: string): string {
+  const kopf = `Readyloop · ${kuerze(einzeilig(betrieb), BETRIEB_MAX)}: Gefährlicher Mangel – `;
+  const rest = Math.max(BETREFF_MAX - kopf.length - SOFORT_SUFFIX.length, 1);
+  return einzeilig(`${kopf}${kuerze(einzeilig(bezeichnung), rest)}${SOFORT_SUFFIX}`);
+}
+
+/** F-76/D-I4d: Sofortmail ohne Personennamen und ohne Mängelbeschreibung; Pflichtmail ohne List-Unsubscribe. */
+export function renderMangelSofort(mail: MangelSofortMail, kontext: MangelSofortKontext): GerenderteMail {
+  const betrieb = einzeilig(kontext.organisationName);
+  const site = kontext.siteUrl.replace(/\/+$/, '');
+  const bezeichnung = einzeilig(kontext.geraet.bezeichnung);
+  const bereich = einzeilig(kontext.bereichName);
+  const inventar = kontext.geraet.inventarnummer ? einzeilig(kontext.geraet.inventarnummer) : null;
+  const pruefart = kontext.pruefartBezeichnung ? einzeilig(kontext.pruefartBezeichnung) : null;
+  const zeit = meldeZeitText(kontext.gemeldetAm);
+  const melder = MELDER_ROLLE_LABEL[kontext.melderRolle];
+  const betreff = sofortBetreff(betrieb, bezeichnung);
+  const vorschau = kuerze(
+    einzeilig(`${bezeichnung} (${bereich}): Gefährlicher Mangel gemeldet. Gerät nicht verwenden lassen und Mangel bearbeiten.`),
+    VORSCHAU_MAX,
+  );
+  const kopf = `Sofortmeldung gefährlicher Mangel vom ${zeit}`;
+  const intro = `an einem Gerät im Bereich ${bereich} wurde ein gefährlicher Mangel gemeldet.`;
+  const mangelUrl = `${site}/maengel/${encodeURIComponent(kontext.mangelId)}`;
+  const benachrichtigungenUrl = `${site}/einstellungen/benachrichtigungen`;
+  const grund = `Sie erhalten diese Mail als ${ROLLE_LABEL[mail.empfaenger.rolle]} bei ${betrieb}.`;
+  const schluss = `Readyloop – Prüffristen für Arbeitsmittel. Stand: Meldung vom ${zeit}. Den aktuellen Stand zeigt Readyloop.`;
+  const rolleText = POSTEN_ROLLE_LABEL[mail.rolle];
+
+  // ---- HTML (D-I4d)
+  const absatz = (t: string, unten: number) => `<p style="margin:0 0 ${unten}px;font-size:16px;line-height:24px">${e(t)}</p>`;
+  const rahmen = `border-top:1px solid ${FARBE.steel200};border-bottom:1px solid ${FARBE.steel200}`;
+  const ortZeile = [inventar ? `<span class="m">${e(inventar)}</span>` : null, e(bereich), pruefart ? e(pruefart) : null]
+    .filter((x): x is string => x !== null)
+    .join(' · ');
+  const rolleHtml = mail.rolle === 'zustaendig' ? `<b>${e(rolleText)}</b>` : e(rolleText);
+  const hinweisHtml = mail.hinweis ? ` · ${e(mail.hinweis)}` : '';
+  const inhalt = [
+    absatz('Guten Tag,', 12),
+    absatz(intro, 16),
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${FARBE.brick}" style="background:${FARBE.brick};border-radius:6px;padding:16px 20px;color:#ffffff"><p style="margin:0;font-size:22px;line-height:28px;font-weight:700;color:#ffffff">✕ ${e(SOFORT_BAND)}</p><p style="margin:4px 0 0;font-size:16px;line-height:24px;color:#ffffff">${e(SOFORT_BAND_UNTERZEILE)}</p></td></tr>${ABSTAND(16)}</table>`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
+      `<td width="56" valign="top" style="padding:12px 12px 12px 0;${rahmen}"><div style="width:40px;height:40px;border:2px solid ${FARBE.brick};border-radius:50%;background:${FARBE.brick50};text-align:center;font-size:20px;line-height:40px;font-weight:700;color:${FARBE.brick}">!</div></td>` +
+      `<td valign="top" style="padding:12px 0;${rahmen}"><b style="font-size:16px;line-height:24px">${e(bezeichnung)}</b><br>${ortZeile}<br><b>${e(SOFORT_SCHWERE)}</b><br>Gemeldet am: ${e(zeit)}<br>Gemeldet von: ${e(melder)}<br>${rolleHtml}${hinweisHtml}</td>` +
+      `</tr></table>`,
+    `<p style="margin:16px 0;font-size:16px;line-height:24px">${e(SOFORT_HANDLUNG)}</p>`,
+    button('Mangel öffnen', mangelUrl),
+    `<p style="margin:12px 0 0;font-size:14px;line-height:20px;color:${FARBE.steel}">Zum Öffnen ist eine Anmeldung nötig. ${e(SOFORT_DATENSCHUTZ)}</p>`,
+  ].join('');
+  const fuss =
+    `<p style="margin:0 0 8px">${e(grund)}</p>` +
+    `<p style="margin:0 0 8px">${e(MANGEL_SOFORT_BEGRUENDUNG)} <a href="${e(benachrichtigungenUrl)}" style="color:${FARBE.steel}">Ihre Benachrichtigungen</a></p>` +
+    `<p style="margin:0">${e(schluss)}</p>`;
+  const html = geruest({ betreff, vorschau, betrieb, kopf, inhalt, fuss });
+
+  // ---- Text (mail-vorlagen.md §8)
+  const sfeld = (label: string, wert: string) => umbrechen(wert, `  ${`${label}:`.padEnd(15)}`, ' '.repeat(17));
+  const kopfText = ['[!]', bezeichnung].join(' ') + (inventar ? ` · ${inventar}` : '') + ` · ${bereich}`;
+  const t: string[] = [
+    ...umbrechen(`Readyloop · ${betrieb}`),
+    ...umbrechen(kopf),
+    '',
+    'Guten Tag,',
+    '',
+    ...umbrechen(intro),
+    '',
+    `✕ ${SOFORT_BAND.toUpperCase()} – ${SOFORT_BAND_UNTERZEILE}`,
+    '',
+    ...umbrechen(kopfText, '', '  '),
+    ...(pruefart ? sfeld('Prüfung', pruefart) : []),
+    ...sfeld('Schwere', SOFORT_SCHWERE),
+    ...sfeld('Gemeldet am', zeit),
+    ...sfeld('Gemeldet von', melder),
+    ...sfeld('Rolle', [rolleText, ...(mail.hinweis ? [mail.hinweis] : [])].join(' · ')),
+    '',
+    ...umbrechen(SOFORT_HANDLUNG),
+    '',
+    'Mangel öffnen (Anmeldung nötig):',
+    mangelUrl,
+    '',
+    ...umbrechen(SOFORT_DATENSCHUTZ),
+    '',
+    '-'.repeat(TEXT_BREITE),
+    ...umbrechen(grund),
+    ...umbrechen(MANGEL_SOFORT_BEGRUENDUNG),
+    'Ihre Benachrichtigungen:',
+    benachrichtigungenUrl,
+    '',
+    ...umbrechen(schluss),
+  ];
+  const text = t.map((z) => z.trimEnd()).join('\n') + '\n';
+
+  return {
+    an: mail.empfaenger.email,
+    betreff,
+    text,
+    html,
+    kopfzeilen: { 'X-Readyloop-Art': 'mangel_sofort' },
+    idempotenzSchluessel: kontext.versandId,
+  };
 }

@@ -1117,7 +1117,7 @@ export interface ProtokollPosten {
   pruefartBezeichnung: string | null;
   stufe: string;
   stufeLabel: string; // stufeLabel()
-  faelligAm: IsoDate | null; // bezugDatum bei art 'frist'
+  faelligAm: IsoDate | null; // bezugDatum bei art 'frist'; bei 'mangel_sofort' das Meldedatum (Spaltenkopf „Gemeldet am“)
   rolle: PostenRolle;
   inSumme: boolean; // R-I3-1: Kennzeichen POSTEN_IN_SUMME_LABEL
 }

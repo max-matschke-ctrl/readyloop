@@ -103,7 +103,7 @@ describe('data.ts I3', () => {
   });
   it('Protokoll nur ADM/SIF (VER → notFound)', async () => {
     als('sifa');
-    expect((await listeMailProtokoll({})).gesamt).toBe(3);
+    expect((await listeMailProtokoll({})).gesamt).toBe(4); // I4d: + Sammelmail mit 51 Posten (US-68)
     als('verantwortlicher');
     expect(await fehlerVon(listeMailProtokoll({}))).toBe('NOT_FOUND');
   });

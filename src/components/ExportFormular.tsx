@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Download, FileArchive, Printer } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import { EXPORT_STICHTAG_UNGUELTIG, EXPORT_STICHTAG_ZUKUNFT, EXPORT_STICHTAG_ZU_ALT } from '@/domain/export';
 import type { ActionState, ExportKontext } from '@/domain/types';
 import {
@@ -16,6 +16,7 @@ import {
   type Feldfehler,
 } from './export-hilfen';
 import { Fehleruebersicht, FeldFehler, fehlerId } from './formular';
+import { ExportZip } from './ExportZip';
 import { Meldung } from './Meldung';
 import { PlaketteGlyph } from './PlaketteGlyph';
 
@@ -72,6 +73,8 @@ export function ExportFormular({ kontext, vorbelegung, feldfehler: startFehler =
   const [fehler, setFehler] = useState<Feldfehler>(startFehler);
   const [excel, setExcel] = useState<ExcelZustand>({ art: 'bereit' });
   const [hydriert, setHydriert] = useState(false);
+  const [zipAktiv, setZipAktiv] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const meldungRef = useRef<HTMLDivElement>(null);
   const hilfeStichtag = useId();
   useEffect(() => setHydriert(true), []);
@@ -128,6 +131,27 @@ export function ExportFormular({ kontext, vorbelegung, feldfehler: startFehler =
     }
   };
 
+  /** Formular prüfen (wie beim Absenden) und Abfrage für das ZIP-Manifest liefern; null bei Feldfehlern. */
+  const zipAuswahl = (): string | null => {
+    const form = formRef.current;
+    if (!form) return null;
+    const neu = pruefeEingaben(form, kontext);
+    setFehler(neu);
+    if (Object.keys(neu).length > 0) {
+      if (Object.keys(neu).length === 1) document.getElementById(FELD_LABEL[Object.keys(neu)[0]!]!.id)?.focus();
+      return null;
+    }
+    return exportQuery(new FormData(form).entries());
+  };
+
+  const zipFeldfehler = (ff: Feldfehler) => {
+    setFehler(ff);
+    if (Object.keys(ff).length === 1) {
+      const ziel = FELD_LABEL[Object.keys(ff)[0]!]?.id;
+      if (ziel) document.getElementById(ziel)?.focus();
+    }
+  };
+
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     const form = e.currentTarget;
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
@@ -142,17 +166,17 @@ export function ExportFormular({ kontext, vorbelegung, feldfehler: startFehler =
     // Bericht: normales Absenden in einen neuen Tab (E-16). Excel (auch Enter im Feld): per fetch.
     if (submitter?.dataset.format === 'bericht') return;
     e.preventDefault();
-    if (excel.art === 'laedt') return;
+    if (excel.art === 'laedt' || zipAktiv) return;
     void ladeExcel(form);
   };
 
   const laedt = excel.art === 'laedt';
 
   return (
-    <form method="get" action={EXCEL_URL} onSubmit={onSubmit} noValidate={hydriert} className="space-y-6">
+    <form ref={formRef} method="get" action={EXCEL_URL} onSubmit={onSubmit} noValidate={hydriert} className="space-y-6">
       <Fehleruebersicht state={state} felder={FELD_LABEL} />
 
-      <fieldset className="karte space-y-2 p-4">
+      <fieldset disabled={zipAktiv} className="karte space-y-2 p-4">
         <legend className="float-left mb-1 w-full font-semibold">Stichtag</legend>
         <p id={hilfeStichtag} className="clear-left text-xs text-steel">
           Stand am Ende dieses Tages. Bis zu 10 Jahre zurück.
@@ -190,6 +214,7 @@ export function ExportFormular({ kontext, vorbelegung, feldfehler: startFehler =
       <fieldset
         id="export-bereiche"
         tabIndex={-1}
+        disabled={zipAktiv}
         className="karte space-y-2 p-4"
         aria-invalid={hat('bereich') || undefined}
         aria-describedby={hat('bereich') ? fehlerId('bereich') : undefined}
@@ -232,7 +257,7 @@ export function ExportFormular({ kontext, vorbelegung, feldfehler: startFehler =
         </div>
       </fieldset>
 
-      <fieldset className="group/nachweise karte space-y-2 p-4">
+      <fieldset disabled={zipAktiv} className="group/nachweise karte space-y-2 p-4">
         <legend className="float-left mb-1 w-full font-semibold">Nachweise im ZIP</legend>
         <p className="clear-left text-xs text-steel">
           Gilt nur für das ZIP. Excel und Bericht nennen je Prüfart den letzten Nachweis.
@@ -291,7 +316,7 @@ export function ExportFormular({ kontext, vorbelegung, feldfehler: startFehler =
                 type="submit"
                 formAction={EXCEL_URL}
                 data-format="xlsx"
-                disabled={laedt}
+                disabled={laedt || zipAktiv}
                 aria-busy={laedt || undefined}
                 className="btn btn-primaer"
               >
@@ -329,6 +354,7 @@ export function ExportFormular({ kontext, vorbelegung, feldfehler: startFehler =
               formAction={BERICHT_URL}
               formTarget="_blank"
               data-format="bericht"
+              disabled={zipAktiv}
               className="btn btn-sekundaer"
             >
               <Printer aria-hidden="true" size={16} strokeWidth={1.75} />
@@ -340,17 +366,22 @@ export function ExportFormular({ kontext, vorbelegung, feldfehler: startFehler =
             </p>
           </li>
           <li className="space-y-2 p-4">
-            {/* Platz für FE-34 (ExportZip): ohne JavaScript nur diese Zeile, kein Knopf (§6.40). */}
-            <p className="flex items-center gap-1.5 text-sm text-steel">
-              <FileArchive aria-hidden="true" size={16} strokeWidth={1.75} />
-              ZIP mit Nachweisen erstellen (benötigt JavaScript)
-            </p>
-            <p className="text-sm text-steel">
-              Excel und Nachweis-PDFs in einer Datei, mit Prüfsummen. Entsteht in Ihrem Browser.{' '}
-              <span className="tabular-nums">
-                Bis {zahlText(kontext.grenzen.zipDateien)} PDFs und {zahlText(Math.round(kontext.grenzen.zipBytes / (1024 * 1024)))} MB.
-              </span>
-            </p>
+            {/* FE-34: ohne JavaScript rendert ExportZip nur die Zeile „(benötigt JavaScript)“, mit JavaScript den Knopf (§6.40). */}
+            <ExportZip
+              auswahl={zipAuswahl}
+              onAktiv={setZipAktiv}
+              onFeldfehler={zipFeldfehler}
+              maxBytes={kontext.grenzen.zipBytes}
+              erklaerung={
+                <p className="text-sm text-steel">
+                  Excel und Nachweis-PDFs in einer Datei, mit Prüfsummen. Entsteht in Ihrem Browser.{' '}
+                  <span className="tabular-nums">
+                    Bis {zahlText(kontext.grenzen.zipDateien)} PDFs und{' '}
+                    {zahlText(Math.round(kontext.grenzen.zipBytes / (1024 * 1024)))} MB.
+                  </span>
+                </p>
+              }
+            />
           </li>
         </ul>
       </section>

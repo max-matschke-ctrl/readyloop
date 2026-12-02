@@ -295,7 +295,7 @@ export async function listeMailProtokoll(
                   pruefartBezeichnung: p.geraetPruefartId ? (pruefart.get(p.geraetPruefartId) ?? null) : null,
                   stufe: p.stufe,
                   stufeLabel: stufeLabel(p.stufe),
-                  faelligAm: p.art === 'frist' ? p.bezugDatum : null,
+                  faelligAm: p.art === 'frist' || p.art === 'mangel_sofort' ? p.bezugDatum : null, // mangel_sofort: Meldedatum (FE: „Gemeldet am“)
                   rolle: p.rolle,
                   inSumme: p.inSumme, // R-I3-1
                 };

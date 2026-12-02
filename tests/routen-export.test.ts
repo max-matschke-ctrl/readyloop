@@ -22,7 +22,7 @@ vi.mock('next/navigation', () => ({
 import readExcelFile from 'read-excel-file/node';
 import * as manifestRoute from '@/app/api/export/manifest/route';
 import * as xlsxRoute from '@/app/api/export/xlsx/route';
-import { heuteBerlin } from '@/domain/datum';
+import { addMonate, heuteBerlin } from '@/domain/datum';
 import { EXPORT_SPALTEN_NACHWEISE } from '@/domain/export';
 import { EXPORT_ZIP_MAX_DATEIEN, type DemoRolle, type ExportManifest } from '@/domain/types';
 import { holeExportBericht, holeExportKontext } from '@/server/data';
@@ -139,7 +139,7 @@ describe('GET /api/export/manifest (US-58)', () => {
     const st = stand();
     const vorlage = st.nachweise.find((n) => n.organisationId === st.geraete[0].organisationId)!;
     for (let i = 0; i < EXPORT_ZIP_MAX_DATEIEN; i += 1) st.nachweise.push({ ...vorlage, id: `00000000-0000-4000-8000-${String(900000 + i).padStart(12, '0')}` });
-    const antwort = await manifestRoute.GET(anfrage(`/api/export/manifest?nachweise=zeitraum&von=2016-12-01`));
+    const antwort = await manifestRoute.GET(anfrage(`/api/export/manifest?nachweise=zeitraum&von=${addMonate(heuteBerlin(), -60)}`));
     expect(antwort.status).toBe(422);
     expect((await antwort.json()).meldung).toContain('Bitte Zeitraum oder Bereiche verkleinern.');
     expect(exporte()).toHaveLength(0);

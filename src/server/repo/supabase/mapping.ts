@@ -1151,3 +1151,36 @@ export class RepositoryFehler extends Error {
     this.name = 'RepositoryFehler';
   }
 }
+
+// ---------- I4d: Sofortmeldung (BE-51, RPC mangel_sofort_reservieren aus BE-50) ----------
+
+/** Argumente der RPC: Art/Stufe setzt die Datenbank selbst ('mangel_sofort'/'gefaehrlich'), lauf_id ist immer null. */
+export function vonMangelSofortReservierung(versand: MailVersand, posten: ErinnerungPosten[]): { p_versand: Record<string, unknown>; p_posten: Record<string, unknown>[] } {
+  if (versand.art !== 'mangel_sofort' || versand.laufId !== null) throw new RepositoryFehler('Nur Sofortmeldungen ohne Lauf.');
+  return {
+    p_versand: {
+      id: versand.id,
+      organisation_id: versand.organisationId,
+      lauf_id: null,
+      lauf_datum: versand.laufDatum,
+      art: 'mangel_sofort',
+      empfaenger_benutzer_id: versand.empfaengerBenutzerId,
+    },
+    p_posten: posten.map((p) => ({
+      id: p.id,
+      organisation_id: p.organisationId,
+      schluessel: p.schluessel,
+      geraet_id: p.geraetId,
+      geraet_pruefart_id: p.geraetPruefartId,
+      bereich_id: p.bereichId,
+      bezug_datum: p.bezugDatum,
+      rolle: p.rolle,
+    })),
+  };
+}
+
+const RESERVIERUNG_ERGEBNISSE = ['ok', 'bereits', 'limit'] as const;
+export function zuMangelSofortReservierung(wert: unknown): (typeof RESERVIERUNG_ERGEBNISSE)[number] {
+  if (typeof wert === 'string' && (RESERVIERUNG_ERGEBNISSE as readonly string[]).includes(wert)) return wert as (typeof RESERVIERUNG_ERGEBNISSE)[number];
+  throw new RepositoryFehler('Unerwartete Antwort der Sofort-Reservierung.');
+}

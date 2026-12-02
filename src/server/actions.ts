@@ -42,7 +42,7 @@ import {
   organisationWaehlenSchema,
   prueferZuweisenSchema,
 } from '@/domain/schemas';
-import { IMPORT_MAX_BYTES, KI_BILD_MAX_BYTES, KI_PDF_MAX_BYTES, type Aktion, type ActionState, type ImportDateiState, type ImportVorschauState, type Sitzung } from '@/domain/types';
+import { IMPORT_MAX_BYTES, KI_BILD_MAX_BYTES, KI_PDF_MAX_BYTES, MANGEL_GEMELDET_MIT_MAIL, type Aktion, type ActionState, type ImportDateiState, type ImportVorschauState, type Sitzung } from '@/domain/types';
 import * as auth from './auth';
 import * as dienste from './dienste';
 import * as erinnerungen from './dienste-erinnerungen';
@@ -54,9 +54,11 @@ import * as maengel from './dienste-maengel';
 import * as mitarbeiter from './dienste-mitarbeiter';
 import * as verwaltung from './dienste-verwaltung';
 import { fuehreErinnerungslaufAus } from './erinnerungen/lauf';
+import { sendeMangelSofort } from './erinnerungen/mangel-sofort';
 import { holeSystemRepository, istTrockenlauf } from './erinnerungen/system';
 import { holeKiAdapter } from './ki/index';
 import { holeMailAdapter, mailModus } from './mail/index';
+import { nachDerAntwort } from './nach-antwort';
 import { sichererRuecksprung } from './pfade';
 import { RepositoryFehler } from './repo/supabase/mapping';
 import { DEMO_COOKIE, DEMO_COOKIE_OPTIONEN, ORG_COOKIE, ORG_COOKIE_OPTIONEN, heute, holeRepository, istDemoModus, leseSitzung } from './sitzung';
@@ -123,6 +125,19 @@ async function fuehreAus<S extends z.ZodType, T extends object>(
 }
 
 const zeit = () => ({ heute: heute(), jetzt: new Date() });
+
+/** F-74/F-77: Sofortmeldung nach der Antwort; übergibt nur IDs, die Prüfung macht sendeMangelSofort (Service-Role). */
+function sofortmeldungNachDerAntwort(sitzung: Sitzung, mangelId: string, z: { heute: string; jetzt: Date }): void {
+  nachDerAntwort(async () =>
+    sendeMangelSofort(await holeSystemRepository(), holeMailAdapter(), {
+      organisationId: sitzung.organisation.id,
+      mangelId,
+      melderBenutzerId: sitzung.benutzer.id,
+      jetzt: z.jetzt,
+      heute: z.heute,
+    }),
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Sitzung und Anmeldung
@@ -374,14 +389,20 @@ export async function mangelErfassen(prev: ActionState, formData: FormData): Pro
   void prev;
   const s = await leseSitzung();
   if (s?.rolle === 'mitarbeiter') return KEIN_RECHT;
+  const z = zeit();
+  let gefaehrlich = false;
   const r = await fuehreAus(
     'mangel.erfassen',
     mangelErfassenSchema,
     felder(formData, ['geraetId', 'geraetPruefartId', 'nachweisId', 'beschreibung', 'schwere', 'termin', 'verantwortlichId', 'zurueck']),
-    async (s, e) => maengel.mangelErfassen(s, await holeRepository(s), e, zeit()),
+    async (s, e) => {
+      gefaehrlich = e.schwere === 'gefaehrlich';
+      return maengel.mangelErfassen(s, await holeRepository(s), e, z);
+    },
     'mangelErfassen',
   );
   if (!r.ok) return r.state;
+  if (gefaehrlich) sofortmeldungNachDerAntwort(r.sitzung, r.ergebnis.id, z);
   revalidatePath('/maengel');
   revalidatePath(`/geraete/${r.ergebnis.geraetId}`);
   revalidatePath('/geraete');
@@ -526,17 +547,25 @@ export async function geraetZurueckgeben(prev: ActionState, formData: FormData):
 /** mangel.erfassen + Rolle mitarbeiter; F-26. Erfolg: { status: 'ok', id: mangelId, meldung: MANGEL_GEMELDET }. */
 export async function mangelMelden(prev: ActionState, formData: FormData): Promise<ActionState> {
   void prev;
+  const z = zeit();
+  let gefaehrlich = false;
   const r = await fuehreAus(
     'mangel.erfassen',
     mangelMeldenSchema,
     felder(formData, ['geraetId', 'schwere', 'beschreibung']),
-    async (s, e) => mitarbeiter.mangelMelden(s, await holeRepository(s), e, zeit()),
+    async (s, e) => {
+      gefaehrlich = e.schwere === 'gefaehrlich';
+      return mitarbeiter.mangelMelden(s, await holeRepository(s), e, z);
+    },
     'mangelMelden',
   );
   if (!r.ok) return r.state;
   revalidiereNutzung(r.ergebnis.geraetId);
   revalidatePath('/maengel');
-  return { status: 'ok', id: r.ergebnis.id, meldung: 'Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.' };
+  if (gefaehrlich) sofortmeldungNachDerAntwort(r.sitzung, r.ergebnis.id, z);
+  // F-78: Hinweis auf die Mail nur, wenn überhaupt Mails versendet werden
+  const meldung = gefaehrlich && mailModus() !== 'aus' ? MANGEL_GEMELDET_MIT_MAIL : 'Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.';
+  return { status: 'ok', id: r.ergebnis.id, meldung };
 }
 
 /** geraet.zuordnen + Geltungsbereich; F-22. Erfolg: meldung 'Zuordnung gespeichert' | 'Zuordnung gelöst'. */
