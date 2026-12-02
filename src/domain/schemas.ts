@@ -24,6 +24,8 @@ import {
   KI_PDF_MAX_BYTES,
   KI_QUELLEN,
   MAIL_ARTEN,
+  MANGEL_FOTO_MAX_JE_MANGEL,
+  MANGEL_FOTO_TEXTE,
   MANGEL_SCHWEREN,
   PRUEF_ERGEBNISSE,
   PRUEFER_TYPEN,
@@ -223,6 +225,12 @@ export const anlassAufhebenSchema = z.object({ anlassId: pflichtId, grund: z.str
 export type AnlassAufhebenEingabe = z.infer<typeof anlassAufhebenSchema>;
 
 // Mängel
+/** I5: Leere Dateifelder (ohne Auswahl, Größe 0) werden vor der Prüfung entfernt. Inhalt prüft der Dienst (pruefeFotos). */
+export const fotosFeld = z.preprocess(
+  (v) => (Array.isArray(v) ? v : v == null ? [] : [v]).filter((f) => f instanceof File && f.size > 0),
+  z.array(z.file()).max(MANGEL_FOTO_MAX_JE_MANGEL, MANGEL_FOTO_TEXTE.zuViele),
+);
+
 export const mangelErfassenSchema = z.object({
   geraetId: pflichtId,
   geraetPruefartId: optId,
@@ -232,6 +240,7 @@ export const mangelErfassenSchema = z.object({
   termin: isoDate, // zusätzlich im Dienst: ≥ heute
   verantwortlichId: optId, // Prüfer: immer null
   zurueck: optText(300), // relativer Pfad für Redirect, sonst Default
+  fotos: fotosFeld, // I5
 });
 export type MangelErfassenEingabe = z.infer<typeof mangelErfassenSchema>;
 
@@ -255,6 +264,7 @@ export const mangelMeldenSchema = z.object({
   geraetId: pflichtId,
   schwere: z.enum(MANGEL_SCHWEREN),
   beschreibung: z.string().trim().min(5, 'Mindestens 5 Zeichen').max(1000),
+  fotos: fotosFeld, // I5
 });
 export type MangelMeldenEingabe = z.infer<typeof mangelMeldenSchema>;
 export const geraeteSucheSchema = z.object({ q: z.string().trim().min(2, 'Mindestens 2 Zeichen').max(80) });
@@ -576,3 +586,19 @@ export const dokumentHochladenSchema = z.object({
   datei: z.file({ error: DOKUMENT_FEHLT }).min(1, DOKUMENT_FEHLT).max(DOKUMENT_MAX_BYTES, DOKUMENT_ZU_GROSS),
 });
 export type DokumentHochladenEingabe = z.infer<typeof dokumentHochladenSchema>;
+
+// ---------- Inkrement 5 (§20.2) ----------
+// Actions übergeben fotos als formData.getAll('fotos') (nicht über felder()).
+export const mangelFotoNachreichenSchema = z.object({
+  mangelId: pflichtId,
+  fotos: fotosFeld.refine((a) => a.length >= 1, 'Bitte mindestens ein Foto wählen.'),
+});
+export type MangelFotoNachreichenEingabe = z.infer<typeof mangelFotoNachreichenSchema>;
+export const mangelFotoEntfernenSchema = z.object({
+  fotoId: pflichtId,
+  grund: z.string().trim().min(10, MANGEL_FOTO_TEXTE.entfernenGrund).max(500, MANGEL_FOTO_TEXTE.entfernenGrund),
+  bestaetigt: z.literal('on', { error: 'Bitte bestätigen, dass die Datei endgültig gelöscht wird.' }),
+});
+export type MangelFotoEntfernenEingabe = z.infer<typeof mangelFotoEntfernenSchema>;
+export const nfcBeschriebenSchema = z.object({ geraetId: pflichtId, schreibgeschuetzt: z.enum(['0', '1']).transform((v) => v === '1') });
+export type NfcBeschriebenEingabe = z.infer<typeof nfcBeschriebenSchema>;

@@ -98,3 +98,24 @@ export async function etikettErneuern(
   });
   return { ok: true, geraetId: geraet.id, token };
 }
+
+/**
+ * F-88, F-96 (I5): Ereignis nfc_beschrieben nach erfolgreichem Kontroll-Lesen im Browser. etikett.verwalten +
+ * Geltungsbereich, nicht ausgemustert. Daten nur { schreibgeschuetzt } – ohne URL und ohne Token (Q-118).
+ */
+export async function nfcBeschrieben(
+  sitzung: Sitzung,
+  repo: Repository,
+  e: { geraetId: Id; schreibgeschuetzt: boolean },
+  jetzt: Date,
+): Promise<DienstErgebnis<{ geraetId: Id; schreibgeschuetzt: boolean }>> {
+  if (!can(sitzung.rolle, 'etikett.verwalten')) return fehler('Keine Berechtigung, NFC-Aufkleber zu beschreiben.');
+  const geraet = await repo.holeGeraet(e.geraetId);
+  if (!geraet || !geraetImBereich(sitzung, geraet)) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
+  await repo.protokolliereNfcBeschrieben(
+    neuesEreignis(sitzung, geraet.id, 'nfc_beschrieben', { schreibgeschuetzt: e.schreibgeschuetzt }, jetzt),
+  );
+  return { ok: true, geraetId: geraet.id, schreibgeschuetzt: e.schreibgeschuetzt };
+}

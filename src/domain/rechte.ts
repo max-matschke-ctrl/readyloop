@@ -49,6 +49,7 @@ export const RECHTE: Record<Aktion, readonly Rolle[]> = {
   // Dokument lesen = 'geraet.lesen' + Geltungsbereich (PRF: Gerät mit zugewiesener Prüfart)
   'geraet.reaktivieren': ['admin'], // I4e (F-81)
   'aufbewahrung.einstellen': ['admin'], // I4e (F-82)
+  'mangel.foto_entfernen': ['admin'], // I5 (F-95)
 };
 
 export function can(rolle: Rolle, aktion: Aktion): boolean {

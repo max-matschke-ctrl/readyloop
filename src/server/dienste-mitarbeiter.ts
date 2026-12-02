@@ -31,7 +31,12 @@ import {
   type DienstErgebnis,
   type Zeit,
 } from './dienste-basis';
+import { fotosSpeichern, pruefeFotos } from './dienste-mangel-fotos';
 import type { Repository } from './repo/types';
+import type { HochgeladeneDatei } from './import/datei';
+
+/** I5: Dienst-Eingabe ohne Formular-`fotos`; Dateien bereits gelesen (Action). */
+export type MangelMeldenDienstEingabe = Omit<MangelMeldenEingabe, 'fotos'> & { dateien?: HochgeladeneDatei[] };
 
 const istMitarbeiter = (sitzung: Sitzung | null): sitzung is Sitzung => sitzung?.rolle === 'mitarbeiter';
 
@@ -276,9 +281,9 @@ export const MANGEL_GEMELDET = 'Mangel gemeldet. Er steht beim Verantwortlichen 
 export async function mangelMelden(
   sitzung: Sitzung,
   repo: Repository,
-  eingabe: MangelMeldenEingabe,
+  eingabe: MangelMeldenDienstEingabe,
   zeit: Zeit,
-): Promise<DienstErgebnis<{ id: Id; geraetId: Id }>> {
+): Promise<DienstErgebnis<{ id: Id; geraetId: Id; fotoFehler?: boolean }>> {
   if (!istMitarbeiter(sitzung) || !can(sitzung.rolle, 'mangel.erfassen')) return fehler('Keine Berechtigung, Mängel zu melden.');
   const beschreibung = eingabe.beschreibung.trim();
   if (beschreibung.length < 5) return fehler('Mindestens 5 Zeichen', 'beschreibung');
@@ -286,6 +291,9 @@ export async function mangelMelden(
   if (!k) return fehler('Gerät nicht gefunden.');
   const gesperrt = ausgemustertSperre(k); // F-80: kein Mangel melden am ausgemusterten Gerät
   if (gesperrt) return fehler(gesperrt);
+  // I5 (F-94): Fotos vor dem Speichern prüfen; ein Fehler → nichts gespeichert.
+  const geprueft = await pruefeFotos(eingabe.dateien ?? [], 0);
+  if (!geprueft.ok) return geprueft;
   const mangel: Mangel = {
     id: randomUUID(),
     organisationId: sitzung.organisation.id,
@@ -320,5 +328,8 @@ export async function mangelMelden(
       zeit.jetzt,
     ),
   });
-  return { ok: true, id: mangel.id, geraetId: k.geraetId };
+  if (geprueft.fotos.length === 0) return { ok: true, id: mangel.id, geraetId: k.geraetId };
+  // Akteur der Foto-Ereignisse ist die meldende Person (Q-37); Speicherfehler → Mangel bleibt (F-94).
+  const r = await fotosSpeichern(sitzung, repo, mangel, geprueft.fotos, zeit.jetzt);
+  return r.fehler ? { ok: true, id: mangel.id, geraetId: k.geraetId, fotoFehler: true } : { ok: true, id: mangel.id, geraetId: k.geraetId };
 }

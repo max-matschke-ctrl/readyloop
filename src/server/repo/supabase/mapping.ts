@@ -2,6 +2,8 @@
 import { istStandard } from '@/domain/erinnerungen';
 import { AUSGEMUSTERT_FEHLER } from '@/domain/types';
 import type {
+  MangelFoto,
+  MangelFotoMime,
   Anlass,
   AufbewahrungEinstellung,
   GeraetDokument,
@@ -1289,4 +1291,67 @@ export const vonStammdaten = (werte: Record<StammdatenFeld, string | number | nu
   baujahr: werte.baujahr,
   einsatzort: werte.einsatzort,
   kategorie: werte.kategorie,
+});
+
+// ---------- I5 Foto zum Mangel, NFC (BE-66)
+
+export const MANGEL_FOTO_BUCKET = 'mangel_fotos';
+
+export const SPALTEN_I5 = {
+  foto:
+    'id, organisation_id, geraet_id, mangel_id, mime, groesse, sha256, breite, hoehe, pfad, hochgeladen_von, hochgeladen_von_name, hochgeladen_am, entfernt_am, entfernt_von_name, entfernt_grund',
+} as const;
+
+export interface MangelFotoZeile {
+  id: string;
+  organisation_id: string;
+  geraet_id: string;
+  mangel_id: string;
+  mime: MangelFotoMime;
+  groesse: number;
+  sha256: string;
+  breite: number;
+  hoehe: number;
+  pfad: string;
+  hochgeladen_von: string | null;
+  hochgeladen_von_name: string;
+  hochgeladen_am: string;
+  entfernt_am: string | null;
+  entfernt_von_name: string | null;
+  entfernt_grund: string | null;
+}
+
+const FOTO_ENDUNG: Record<MangelFotoMime, 'jpg' | 'png' | 'webp'> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+/** Pfad im Bucket `mangel_fotos`: {organisation_id}/{geraet_id}/{mangel_id}/{foto_id}.{jpg|png|webp} (Check mangel_foto_pfad). */
+export const mangelFotoPfad = (f: Pick<MangelFoto, 'id' | 'organisationId' | 'geraetId' | 'mangelId' | 'mime'>): string =>
+  `${f.organisationId}/${f.geraetId}/${f.mangelId}/${f.id}.${FOTO_ENDUNG[f.mime]}`;
+
+export const zuMangelFoto = (z: MangelFotoZeile): MangelFoto => ({
+  id: z.id,
+  organisationId: z.organisation_id,
+  geraetId: z.geraet_id,
+  mangelId: z.mangel_id,
+  mime: z.mime,
+  groesse: Number(z.groesse),
+  sha256: z.sha256,
+  breite: Number(z.breite),
+  hoehe: Number(z.hoehe),
+  hochgeladenVon: z.hochgeladen_von ?? '',
+  hochgeladenVonName: z.hochgeladen_von_name,
+  hochgeladenAm: z.hochgeladen_am,
+  entferntAm: z.entfernt_am ?? null,
+  entferntVonName: z.entfernt_am ? (z.entfernt_von_name ?? '') : null,
+  entferntGrund: z.entfernt_am ? (z.entfernt_grund ?? '') : null,
+});
+
+/** p_foto der RPC mangel_foto_anlegen; Organisation, Gerät und Stempel setzt die Datenbank aus dem Mangel. */
+export const vonMangelFotoRpc = (f: MangelFoto): Record<string, string | number> => ({
+  id: f.id,
+  mangelId: f.mangelId,
+  mime: f.mime,
+  groesse: f.groesse,
+  sha256: f.sha256,
+  breite: f.breite,
+  hoehe: f.hoehe,
 });

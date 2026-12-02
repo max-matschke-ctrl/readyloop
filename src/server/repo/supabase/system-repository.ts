@@ -17,6 +17,7 @@ import {
 import type { ErinnerungsSystemRepository, LaufDaten, MangelSofortDaten } from '../types';
 import {
   DOKUMENT_BUCKET,
+  MANGEL_FOTO_BUCKET,
   RepositoryFehler,
   SPALTEN,
   SPALTEN_I3,
@@ -371,4 +372,34 @@ export async function legeDokumentDateiAb(pfad: string, inhalt: Uint8Array): Pro
     console.error('supabase dokument-upload', hoch.error.message);
     throw new RepositoryFehler('Die Datei konnte nicht gespeichert werden.');
   }
+}
+
+const UUID_MUSTER = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const FOTO_PFAD = new RegExp(`^${UUID_MUSTER}/${UUID_MUSTER}/${UUID_MUSTER}/${UUID_MUSTER}\\.(jpg|png|webp)$`);
+const FOTO_MIME: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+/**
+ * I5 (F-94, wie Q-104): Ablage eines serverseitig geprüften und bereinigten Mangel-Fotos im privaten Bucket
+ * `mangel_fotos` per Service-Role. authenticated hat dort kein INSERT (sonst ließe sich die Metadaten-Entfernung
+ * umgehen); die Zeile legt danach die RPC mangel_foto_anlegen mit dem Benutzer-Client an. Nie überschreibend.
+ */
+export async function legeMangelFotoAb(pfad: string, inhalt: Uint8Array): Promise<void> {
+  const treffer = FOTO_PFAD.exec(pfad);
+  if (!treffer) throw new RepositoryFehler('Ungültiger Fotopfad.');
+  const { erzeugeSystemClient } = await import('../../supabase/system');
+  const hoch = await erzeugeSystemClient()
+    .storage.from(MANGEL_FOTO_BUCKET)
+    .upload(pfad, inhalt, { contentType: FOTO_MIME[treffer[1]], upsert: false });
+  if (hoch.error) {
+    console.error('supabase mangel-foto-upload', hoch.error.message);
+    throw new RepositoryFehler('Das Foto konnte nicht gespeichert werden.');
+  }
+}
+
+/** I5 (F-95): Datei eines entfernten Fotos löschen (Service-Role; authenticated hat keine DELETE-Policy). */
+export async function loescheMangelFotoDatei(pfad: string): Promise<void> {
+  if (!FOTO_PFAD.test(pfad)) throw new RepositoryFehler('Ungültiger Fotopfad.');
+  const { erzeugeSystemClient } = await import('../../supabase/system');
+  const { error } = await erzeugeSystemClient().storage.from(MANGEL_FOTO_BUCKET).remove([pfad]);
+  if (error) throw new RepositoryFehler('Die Fotodatei konnte nicht gelöscht werden.');
 }

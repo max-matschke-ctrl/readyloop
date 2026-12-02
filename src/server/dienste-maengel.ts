@@ -31,7 +31,12 @@ import {
   type Kontext,
   type Zeit,
 } from './dienste-basis';
+import { fotosSpeichern, fotoTeilFuerAnsicht, pruefeFotos } from './dienste-mangel-fotos';
 import type { Repository } from './repo/types';
+import type { HochgeladeneDatei } from './import/datei';
+
+/** I5: Dienst-Eingabe ohne Formular-`fotos`; Dateien bereits gelesen (Action). */
+export type MangelErfassenDienstEingabe = Omit<MangelErfassenEingabe, 'fotos'> & { dateien?: HochgeladeneDatei[] };
 
 const VERANTWORTLICHE_ROLLEN = ['admin', 'sifa', 'verantwortlicher'] as const;
 
@@ -64,7 +69,10 @@ export async function holeMangel(sitzung: Sitzung, repo: Repository, heute: IsoD
   if (!can(sitzung.rolle, 'mangel.lesen')) return null;
   const ctx = await ladeKontext(sitzung, repo);
   const m = sichtbareMaengel(sitzung, ctx).find((x) => x.id === mangelId);
-  return m ? mangelAnsicht(m, ctx, heute) : null;
+  if (!m) return null;
+  const g = ctx.geraete.get(m.geraetId);
+  const fotoTeil = await fotoTeilFuerAnsicht(sitzung, repo, m, g !== undefined && geraetImBereich(sitzung, g)); // I5
+  return { ...mangelAnsicht(m, ctx, heute), ...fotoTeil };
 }
 
 /** mangel.bearbeiten (bzw. Erfassung durch SIF/VER): aktive Mitglieder mit Rolle admin, sifa, verantwortlicher; alphabetisch. */
@@ -122,9 +130,9 @@ export async function holeMangelFormular(
 export async function mangelErfassen(
   sitzung: Sitzung,
   repo: Repository,
-  eingabe: MangelErfassenEingabe,
+  eingabe: MangelErfassenDienstEingabe,
   zeit: Zeit,
-): Promise<DienstErgebnis<{ id: Id; geraetId: Id }>> {
+): Promise<DienstErgebnis<{ id: Id; geraetId: Id; fotoFehler?: boolean }>> {
   // MA melden Mängel nur über mangelMelden (F-26).
   if (!can(sitzung.rolle, 'mangel.erfassen') || sitzung.rolle === 'mitarbeiter') return fehler('Keine Berechtigung, Mängel zu erfassen.');
   const ctx = await ladeKontext(sitzung, repo);
@@ -161,6 +169,9 @@ export async function mangelErfassen(
       return fehler('Verantwortlich können nur aktive Admins, Sifas oder Verantwortliche sein.', 'verantwortlichId');
     }
   }
+  // I5 (F-94): Fotos vor dem Speichern prüfen; ein Fehler → nichts gespeichert.
+  const geprueft = await pruefeFotos(eingabe.dateien ?? [], 0);
+  if (!geprueft.ok) return geprueft;
 
   const zeitpunkt = zeit.jetzt.toISOString();
   const mangel: Mangel = {
@@ -197,7 +208,9 @@ export async function mangelErfassen(
       zeit.jetzt,
     ),
   });
-  return { ok: true, id: mangel.id, geraetId: geraet.id };
+  if (geprueft.fotos.length === 0) return { ok: true, id: mangel.id, geraetId: geraet.id };
+  const r = await fotosSpeichern(sitzung, repo, mangel, geprueft.fotos, zeit.jetzt);
+  return r.fehler ? { ok: true, id: mangel.id, geraetId: geraet.id, fotoFehler: true } : { ok: true, id: mangel.id, geraetId: geraet.id };
 }
 
 async function ladeMangelZumBearbeiten(sitzung: Sitzung, repo: Repository, mangelId: Id) {

@@ -16,7 +16,8 @@ describe('Migration Lebenszyklus (statisch)', () => {
   it('Ereignistyp-Check enthält genau EREIGNIS_TYPEN (inkl. export_erstellt und den I4e-Typen)', () => {
     const m = SQL.match(/add constraint ereignis_typ_check check \(typ in \(([^)]*)\)\)/);
     const werte = m ? [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]) : [];
-    expect(werte.sort()).toEqual([...EREIGNIS_TYPEN].sort());
+    const i5 = ['mangel_foto_hinzugefuegt', 'mangel_foto_entfernt', 'nfc_beschrieben']; // I5: eigene Migration (BE-65)
+    expect(werte.sort()).toEqual(EREIGNIS_TYPEN.filter((t) => !i5.includes(t)).sort());
     for (const t of ['export_erstellt', 'stammdaten_geaendert', 'aufbewahrung_eingestellt', 'dokument_hochgeladen']) expect(werte).toContain(t);
   });
 

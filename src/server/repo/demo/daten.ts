@@ -30,6 +30,7 @@ import type {
   AbbestellbareMailArt,
   MailVersand,
   Mangel,
+  MangelFoto,
   Mitgliedschaft,
   Nachweis,
   Organisation,
@@ -41,6 +42,8 @@ import type {
 import { MAIL_MAX_POSTEN } from '@/domain/types';
 import { PRUEFKATALOG_ENTWURF } from '@/server/katalog/pruefkatalog.entwurf';
 import { platzhalterPdf, sha256Hex } from '@/server/pdf';
+import { pruefeMangelFoto } from '@/server/bild';
+import { erzeugeDemoFotoPng } from './demo-foto';
 
 export interface DemoStand {
   organisationen: Organisation[];
@@ -73,6 +76,9 @@ export interface DemoStand {
   aufbewahrungen: AufbewahrungEinstellung[];
   dokumente: GeraetDokument[];
   dokumentInhalte: Map<Id, Uint8Array>;
+  // I5 (F-95, F-97): Fotos zum Mangel (inkl. entfernte) + Inhalte (bereinigt; entfernte ohne Inhalt)
+  mangelFotos: MangelFoto[];
+  mangelFotoInhalte: Map<Id, Uint8Array>;
   // F-76 (wie mangel.erfasst_rolle): Rolle des Melders zum Meldezeitpunkt je Mangel-ID; fehlt = unbekannt
   melderRollen?: Record<Id, Rolle>;
 }
@@ -582,6 +588,39 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
   mangel('L-003', { beschreibung: 'Anfahrschutz Stütze A3 lose', schwere: 'gering', termin: addTage(heute, -5),
     verantwortlichId: b.marco, nachweisId: null, erfasstTage: 40, erfasstVon: b.marco });
 
+  // ---- I5 (F-97): ein Demo-Foto am offenen Lager-Mangel L-003, bereinigt wie ein Upload (tEXt entfernt) ----
+  const mangelFotos: MangelFoto[] = [];
+  const mangelFotoInhalte = new Map<Id, Uint8Array>();
+  {
+    const m = maengel[maengel.length - 1];
+    const roh = erzeugeDemoFotoPng();
+    const geprueft = pruefeMangelFoto({ name: 'demo-foto.png', groesse: roh.length, inhalt: roh });
+    if (!geprueft.ok) throw new Error('Demo-Foto ungültig');
+    const foto: MangelFoto = {
+      id: uuid('b5000000', 1),
+      organisationId: m.organisationId,
+      geraetId: m.geraetId,
+      mangelId: m.id,
+      mime: geprueft.mime,
+      groesse: geprueft.inhalt.length,
+      sha256: geprueft.sha256,
+      breite: geprueft.breite,
+      hoehe: geprueft.hoehe,
+      hochgeladenVon: m.erfasstVon,
+      hochgeladenVonName: m.erfasstVonName,
+      hochgeladenAm: new Date(Date.parse(m.erfasstAm) + 5 * 60_000).toISOString(),
+      entferntAm: null,
+      entferntVonName: null,
+      entferntGrund: null,
+    };
+    mangelFotos.push(foto);
+    mangelFotoInhalte.set(foto.id, geprueft.inhalt);
+    ereignis(m.organisationId, {
+      geraetId: m.geraetId, typ: 'mangel_foto_hinzugefuegt', akteurId: foto.hochgeladenVon, akteurName: foto.hochgeladenVonName,
+      zeitpunkt: foto.hochgeladenAm, daten: { mangelId: m.id, fotoId: foto.id, groesse: foto.groesse },
+    });
+  }
+
   // ---- I4c (F-73): Fälle für den Export zum Stichtag; Statusverteilung von heute unverändert ----
   // (1) Frist-Neufestlegung P-003: Erstfreigabe 12 Monate, vor 150 Tagen auf 6 Monate verkürzt (älterer + neuerer Snapshot).
   const p003Pa = pruefarten.find((p) => p.id === pruefartenVon.get('P-003')![0])!;
@@ -790,6 +829,8 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
     aufbewahrungen: [],
     dokumente: [],
     dokumentInhalte: new Map(),
+    mangelFotos,
+    mangelFotoInhalte,
     melderRollen: Object.fromEntries(
       maengel.flatMap((m) => {
         const r = mitgliedschaften.find((x) => x.organisationId === m.organisationId && x.benutzerId === m.erfasstVon)?.rolle;

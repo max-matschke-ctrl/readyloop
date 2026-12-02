@@ -217,6 +217,10 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
       const t = text(d.titel);
       return { titel: t ? `${titel}: ${t}` : titel, details };
     }
+    case 'mangel_foto_hinzugefuegt':
+    case 'mangel_foto_entfernt':
+    case 'nfc_beschrieben':
+      return { titel, details }; // I5 (BE-60): Minimalfall, Texte in FE-43
     case 'aufbewahrung_eingestellt': {
       const jahre = zahl(d.neu);
       details.push(jahre === null ? 'unbegrenzt' : `${jahre} ${jahre === 1 ? 'Jahr' : 'Jahre'} nach der Ausmusterung`);

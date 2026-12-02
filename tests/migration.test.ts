@@ -34,7 +34,9 @@ import {
 } from '@/domain/types';
 
 /** I4e (BE-56): Ereignistypen aus 20261206000000_lebenszyklus.sql; ältere Checks kennen sie nicht. */
-const I4E_TYPEN: readonly string[] = ['stammdaten_geaendert', 'aufbewahrung_eingestellt', 'dokument_hochgeladen'];
+// I5-Typen ergänzt erst 20261208000000_inkrement5.sql (BE-65); hier wie die I4e-Typen ausgenommen.
+const I5_TYPEN: readonly string[] = ['mangel_foto_hinzugefuegt', 'mangel_foto_entfernt', 'nfc_beschrieben'];
+const I4E_TYPEN: readonly string[] = ['stammdaten_geaendert', 'aufbewahrung_eingestellt', 'dokument_hochgeladen', ...I5_TYPEN];
 
 const SQL = readFileSync(path.resolve(__dirname, '../supabase/migrations/20261119000000_init.sql'), 'utf8');
 const sqlOhneKommentare = SQL.replace(/--.*$/gm, '');
@@ -373,9 +375,9 @@ describe('Migration Inkrement I3M', () => {
   it('Migrationsversionen sind eindeutig (Zeitstempel-Präfix)', () => {
     const versionen = readdirSync(MIGRATIONEN).filter((f) => f.endsWith('.sql')).map((f) => f.split('_')[0]);
     expect(new Set(versionen).size).toBe(versionen.length);
-    // I4 (§16.0.1): Zeitstempel fest; neue Migrationen nur danach (BE-46, BE-50, …)
+    // I4 (§16.0.1): Zeitstempel fest; neue Migrationen nur danach (BE-46, BE-50, …; I5: BE-65)
     expect(versionen.indexOf('20261203000000')).toBeGreaterThanOrEqual(0);
-    expect(versionen.filter((v) => v > '20261203000000').every((v) => ['20261204000000', '20261205000000', '20261206000000', '20261207000000'].includes(v))).toBe(true);
+    expect(versionen.filter((v) => v > '20261203000000').every((v) => ['20261204000000', '20261205000000', '20261206000000', '20261207000000', '20261208000000'].includes(v))).toBe(true);
   });
 
   it('neue Tabellen geraet_token und uebernahme mit RLS und organisation_id', () => {

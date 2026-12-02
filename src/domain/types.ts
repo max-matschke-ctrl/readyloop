@@ -219,6 +219,9 @@ export const EREIGNIS_TYPEN = [
   'stammdaten_geaendert', // I4e (F-83)
   'aufbewahrung_eingestellt', // I4e (F-82)
   'dokument_hochgeladen', // I4e (F-84)
+  'mangel_foto_hinzugefuegt', // I5 (F-96)
+  'mangel_foto_entfernt', // I5 (F-96)
+  'nfc_beschrieben', // I5 (F-96)
 ] as const;
 export type EreignisTyp = (typeof EREIGNIS_TYPEN)[number];
 
@@ -246,6 +249,9 @@ export const EREIGNIS_LABEL: Record<EreignisTyp, string> = {
   stammdaten_geaendert: 'Stammdaten geändert',
   aufbewahrung_eingestellt: 'Aufbewahrung eingestellt',
   dokument_hochgeladen: 'Betriebsanleitung hochgeladen',
+  mangel_foto_hinzugefuegt: 'Foto zum Mangel hinzugefügt',
+  mangel_foto_entfernt: 'Foto zum Mangel entfernt',
+  nfc_beschrieben: 'NFC-Aufkleber beschrieben',
 };
 
 export const AKTIONEN = [
@@ -282,6 +288,7 @@ export const AKTIONEN = [
   'export.erstellen', // I4c: Export zum Stichtag (F-66); VER nur eigene Bereiche
   'geraet.reaktivieren', // I4e: Ausmusterung zurücknehmen (F-81), nur ADM
   'aufbewahrung.einstellen', // I4e: Aufbewahrungs-Nachfrist (F-82), nur ADM
+  'mangel.foto_entfernen', // I5: Foto zum Mangel entfernen (F-95), nur ADM
 ] as const;
 export type Aktion = (typeof AKTIONEN)[number];
 
@@ -532,6 +539,9 @@ export interface MangelAnsicht extends Mangel {
   pruefartBezeichnung: string | null;
   verantwortlichName: string | null;
   terminUeberschritten: boolean; // status ≠ behoben und termin < heute
+  fotos: MangelFotoAnsicht[]; // I5: nur mit mangel.lesen; sonst gibt es keine MangelAnsicht
+  darfFotoNachreichen: boolean; // I5: mangel.bearbeiten + Geltungsbereich, status ≠ 'behoben', < 3 nicht entfernte
+  darfFotoEntfernen: boolean; // I5: mangel.foto_entfernen
 }
 
 export interface MangelFilter {
@@ -1737,3 +1747,145 @@ export interface GeraetDokument {
   hochgeladenVonName: string;
   hochgeladenAm: IsoDateTime;
 }
+
+// ===================== Inkrement 5 =====================
+// ---------- Teil A: Foto zum Mangel (F-94, F-95) ----------
+export const MANGEL_FOTO_MAX_JE_MANGEL = 3;
+export const MANGEL_FOTO_MAX_BYTES = 4 * 1024 * 1024;
+export const MANGEL_FOTO_MAX_ANFRAGE_BYTES = 4 * 1024 * 1024;
+export const MANGEL_FOTO_MAX_KANTE = 1600; // Browser-Verkleinerung
+export const MANGEL_FOTO_JPEG_QUALITAET = [0.8, 0.7] as const; // zweite Stufe über MANGEL_FOTO_ZIEL_BYTES
+export const MANGEL_FOTO_ZIEL_BYTES = 1.5 * 1024 * 1024;
+export const MANGEL_FOTO_MIN_PX = 32;
+export const MANGEL_FOTO_MAX_PX = 10_000;
+export const MANGEL_FOTO_MAX_MEGAPIXEL = 40;
+export const MANGEL_FOTO_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type MangelFotoMime = (typeof MANGEL_FOTO_MIME)[number];
+export const MANGEL_FOTO_HINWEIS = 'Nur den Schaden fotografieren – keine Personen, Gesichter, Namensschilder oder Kennzeichen.';
+export const MANGEL_FOTO_TEXTE = {
+  format: 'Nur Fotos im Format JPEG, PNG oder WebP.',
+  heic: 'Dieses Fotoformat kann der Browser nicht öffnen. Bitte als JPEG aufnehmen (iPhone: Einstellungen › Kamera › Formate › Maximale Kompatibilität).',
+  beschaedigt: 'Das Foto ist beschädigt.',
+  abmessung: 'Das Foto ist zu klein oder zu groß (32 bis 10 000 Pixel je Seite).',
+  zuGross: 'Ein Foto ist größer als 4 MB. Bitte ein kleineres Foto wählen oder JavaScript aktivieren.',
+  anfrageZuGross: 'Die Fotos sind zusammen größer als 4 MB. Bitte weniger oder kleinere Fotos wählen.',
+  zuViele: 'Höchstens 3 Fotos.',
+  nichtGespeichert: 'Mangel gemeldet. Das Foto konnte nicht gespeichert werden.',
+  entfernenGrund: 'Bitte einen Grund mit 10 bis 500 Zeichen angeben.',
+} as const;
+
+export interface MangelFoto {
+  id: Id;
+  organisationId: Id;
+  geraetId: Id;
+  mangelId: Id;
+  mime: MangelFotoMime;
+  groesse: number; // Bytes nach Bereinigung
+  sha256: string;
+  breite: number;
+  hoehe: number;
+  hochgeladenVon: Id;
+  hochgeladenVonName: string;
+  hochgeladenAm: IsoDateTime;
+  entferntAm: IsoDateTime | null;
+  entferntVonName: string | null;
+  entferntGrund: string | null;
+}
+
+export interface MangelFotoAnsicht {
+  id: Id;
+  nr: number; // 1..n nach hochgeladenAm
+  url: string | null; // '/api/maengel/fotos/{id}', null wenn entfernt
+  breite: number;
+  hoehe: number;
+  hochgeladenAm: IsoDateTime;
+  hochgeladenVonName: string;
+  entfernt: { am: IsoDateTime; vonName: string; grund: string } | null;
+}
+
+// ---------- Teil B: PWA und Offline (F-89–F-93) ----------
+export const OFFLINE_ABLAUF_TAGE = 7;
+export const OFFLINE_FRISCH_STUNDEN = 12;
+export const OFFLINE_MAX_QR_SEITEN = 20;
+export const OFFLINE_NETZ_TIMEOUT_MS = 6_000;
+export const OFFLINE_CACHE_DATEN = 'readyloop-daten-v1';
+export const OFFLINE_CACHE_SHELL_PRAEFIX = 'readyloop-shell-';
+export const OFFLINE_SEITE = '/offline';
+/** Schlüssel-URLs der synthetischen Cache-Einträge: `${OFFLINE_DATEN_URL}meine-geraete`, `${OFFLINE_DATEN_URL}g/{token}`, `${OFFLINE_DATEN_URL}schluessel`. Nie vom Server ausgeliefert. */
+export const OFFLINE_DATEN_URL = '/__readyloop-offline/';
+
+export interface OfflineNachweis {
+  pruefart: string;
+  pruefdatum: IsoDate | null; // null = unbekannt
+  ergebnis: PruefErgebnis | null; // ohne Prüfername (Q-122)
+}
+
+export interface OfflineGeraet {
+  bezeichnung: string;
+  inventarnummer: string | null;
+  kategorie: GeraeteKategorie;
+  betriebsstatus: Betriebsstatus;
+  aussagen: KompaktAussagen; // aus kompaktAussagen(kern), unverändert
+  naechsteFaelligkeit: IsoDate | null;
+  nachweise: OfflineNachweis[];
+  bezug: 'zugeordnet' | 'uebernommen' | null; // nur art 'meine_geraete'
+}
+
+export interface OfflineSchnappschuss {
+  version: 1;
+  art: 'meine_geraete' | 'qr';
+  schluessel: string; // offlineSchluessel(sitzung)
+  token: string | null; // nur art 'qr'
+  stand: IsoDateTime; // Serverzeit der Berechnung
+  organisationName: string;
+  eintraege: OfflineGeraet[]; // art 'qr': genau 1
+}
+
+export type OfflineNutzungGrund = KompaktNutzungGrund | 'veraltet';
+
+export interface OfflineAnzeige {
+  nutzung: Nutzung; // nach F-92; nie 'verwendbar', wenn veraltet
+  nutzungGrund: OfflineNutzungGrund | null;
+  texte: KompaktTexte; // nutzung-Text enthält bei verwendbar „laut Stand HH:MM Uhr“
+  zusatz: string | null; // „Seitdem gemeldete Mängel sind nicht berücksichtigt.“ bzw. null
+  standText: string; // „Stand von 02.12.2026, 08:00 Uhr“
+  veraltet: boolean;
+  zeitlichUeberfaellig: boolean; // Regel 3
+}
+
+export const OFFLINE_TEXTE = {
+  band: 'Offline',
+  keineAktionen: 'Übernehmen, Zurückgeben und Mangel melden brauchen eine Verbindung.',
+  veraltet: 'Aktueller Stand unbekannt – vor Nutzung Verantwortlichen fragen',
+  seitdem: 'Seitdem gemeldete Mängel sind nicht berücksichtigt.',
+  ohneName: 'Prüfername und vollständiger Nachweis nur mit Verbindung.',
+  keineDatenQr:
+    'Für dieses Gerät liegen auf diesem Gerät keine gespeicherten Daten vor. Ohne Verbindung ist keine Aussage zur Verwendbarkeit möglich. Prüfplakette auf dem Aufkleber beachten; im Zweifel nicht verwenden und Verantwortlichen fragen.',
+  keineDatenMeine: 'Keine gespeicherten Daten. Bitte mit Verbindung öffnen.',
+  keineVerbindung: 'Keine Verbindung. Nichts wurde gespeichert. Bitte erneut senden, sobald Sie Netz haben.',
+  gefahr: 'Bei Gefahr: Gerät nicht verwenden und den Verantwortlichen sofort ansprechen.',
+} as const;
+
+// ---------- Teil C: NFC (F-86–F-88) ----------
+export const NFC_NTAG213_NUTZBYTES = 144;
+export const NFC_CSV_KOPF = ['Inventarnummer', 'Bezeichnung', 'URL'] as const;
+export const NFC_BESTELLHINWEIS: readonly string[] = [
+  'Chip NTAG213 genügt (144 Byte); NTAG215 oder NTAG216 gehen ebenfalls.',
+  'An Metallgeräten „On-Metal“-Aufkleber mit Ferritschicht verwenden.',
+  'Je Aufkleber ein NDEF-Datensatz vom Typ URI mit der URL aus der Liste.',
+  'Nach dem Beschreiben schreibschützen lassen.',
+  'QR-Code und Kurz-URL zusätzlich aufdrucken.',
+  'Beständigkeit gegen Öl, Reinigungsmittel, UV und Temperatur beim Lieferanten erfragen.',
+];
+export const NFC_PRUEF_ERGEBNISSE = ['passt', 'alte_adresse', 'fremd', 'leer'] as const;
+export type NfcPruefErgebnis = (typeof NFC_PRUEF_ERGEBNISSE)[number];
+export const NFC_PRUEF_TEXT: Record<NfcPruefErgebnis, string> = {
+  passt: 'Der Aufkleber gehört zu diesem Gerät.',
+  alte_adresse: 'Der Aufkleber zeigt auf eine alte oder andere Geräte-Adresse – neu beschreiben oder ersetzen.',
+  fremd: 'Kein Readyloop-Aufkleber.',
+  leer: 'Der Aufkleber ist leer.',
+};
+export const NFC_ERNEUERN_HINWEIS =
+  'Ein NFC-Aufkleber an diesem Gerät zeigt danach ebenfalls auf die alte Adresse und muss neu beschrieben oder – wenn schreibgeschützt – ersetzt werden.';
+export const NFC_OHNE_WEB_NFC =
+  'NFC-Aufkleber beschreiben Sie mit einer NFC-App oder lassen sie beim Lieferanten beschreiben (URL-Liste unter Etiketten).';

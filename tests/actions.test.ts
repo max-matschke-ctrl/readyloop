@@ -81,7 +81,7 @@ describe('Demo-Sitzung', () => {
 
   it('abmelden löscht Cookie', async () => {
     als('admin');
-    expect(await fehlerVon(abmelden())).toBe('REDIRECT:/login');
+    expect(await fehlerVon(abmelden())).toBe('REDIRECT:/api/sitzung/beendet'); // I5 (BE-64): weiter mit Clear-Site-Data auf /login
     expect(await holeSitzung()).toBeNull();
   });
 
