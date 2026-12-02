@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { terminVorschlag } from '@/domain/maengel';
-import { MANGEL_SCHWERE_LABEL, MANGEL_SCHWEREN, PRUEF_ERGEBNIS_LABEL, type MangelFormularKontext, type MangelSchwere } from '@/domain/types';
+import { MANGEL_FOTO_TEXTE, MANGEL_SCHWERE_LABEL, MANGEL_SCHWEREN, PRUEF_ERGEBNIS_LABEL, type MangelFormularKontext, type MangelSchwere } from '@/domain/types';
 import { mangelErfassen } from '@/server/actions';
+import { FotoAuswahl, fotoStandId } from './FotoAuswahl';
 import { Meldung } from './Meldung';
 import {
   AbsendenButton,
@@ -36,6 +37,7 @@ export function MangelForm({ kontext, zurueck, abbrechenHref }: Props) {
   const { state, formAction, pending, onSubmit } = useFormularAction(mangelErfassen);
   const [schwere, setSchwere] = useState<MangelSchwere | ''>('');
   const [termin, setTermin] = useState<string>('');
+  const [fotoSperre, setFotoSperre] = useState(false);
   const istPruefer = kontext.verantwortliche.length === 0;
   const { nachweis, heute } = kontext;
   const nachweisPruefart = nachweis ? kontext.pruefarten.find((p) => p.id === nachweis.geraetPruefartId) : undefined;
@@ -47,6 +49,22 @@ export function MangelForm({ kontext, zurueck, abbrechenHref }: Props) {
 
   const schwereFehler = feldProps(state, 'schwere');
 
+  // F-94: Mangel gespeichert, Foto nicht → keine Weiterleitung; Warnung statt Formular, damit nichts doppelt erfasst wird.
+  if (state.status === 'ok') {
+    return (
+      <div className="space-y-4">
+        <Meldung art={state.meldung === MANGEL_FOTO_TEXTE.nichtGespeichert ? 'warnung' : 'erfolg'}>
+          {state.meldung}
+        </Meldung>
+        {state.id && (
+          <Link href={`/maengel/${state.id}`} className="btn btn-primaer">
+            Zum Mangel
+          </Link>
+        )}
+      </div>
+    );
+  }
+
   return (
     <form action={formAction} onSubmit={onSubmit} className="space-y-6" noValidate>
       <input type="hidden" name="geraetId" value={kontext.geraet.id} />
@@ -57,6 +75,7 @@ export function MangelForm({ kontext, zurueck, abbrechenHref }: Props) {
         felder={{
           geraetPruefartId: { id: 'mangel-pruefart', label: 'Prüfart' },
           beschreibung: { id: 'mangel-beschreibung', label: 'Beschreibung' },
+          fotos: { id: 'mangel-fotos', label: 'Fotos' },
           schwere: { id: 'mangel-schwere-gefaehrlich', label: 'Schwere' },
           termin: { id: 'mangel-termin', label: 'Frist zur Behebung' },
           verantwortlichId: { id: 'mangel-verantwortlich', label: 'Verantwortlich' },
@@ -94,6 +113,9 @@ export function MangelForm({ kontext, zurueck, abbrechenHref }: Props) {
       <FeldGruppe id="mangel-beschreibung" feld="beschreibung" label="Beschreibung" hilfe="Ein Befund je Mangel: was, wo, wie stark." state={state}>
         {(p) => <textarea {...p} name="beschreibung" rows={3} required minLength={5} maxLength={1000} className="feld" />}
       </FeldGruppe>
+
+      {/* FE-42 (F-94, DS5 §6.50): nach der Beschreibung. */}
+      <FotoAuswahl id="mangel-fotos" groesse="buero" state={state} onSperre={setFotoSperre} />
 
       <fieldset aria-describedby={schwereFehler['aria-describedby']}>
         <legend className="label">Schwere</legend>
@@ -179,7 +201,12 @@ export function MangelForm({ kontext, zurueck, abbrechenHref }: Props) {
       <FeldFehler state={state} feld="nachweisId" />
       <ActionMeldung state={state} />
       <Aktionsleiste fest>
-        <AbsendenButton pending={pending} className="sm:min-h-10">
+        <AbsendenButton
+          pending={pending}
+          disabled={fotoSperre}
+          beschreibung={fotoSperre ? fotoStandId('mangel-fotos') : undefined}
+          className="sm:min-h-10"
+        >
           Mangel erfassen
         </AbsendenButton>
         <Link href={abbrechenHref} className="btn btn-still min-h-12 sm:min-h-10">

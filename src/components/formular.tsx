@@ -317,10 +317,12 @@ interface AbsendenProps {
   disabled?: boolean;
   name?: string;
   value?: string;
+  /** aria-describedby, z. B. auf die Zählerzeile der Fotoauswahl, solange sie den Knopf sperrt (DS5 §6.50). */
+  beschreibung?: string;
 }
 
 /** Absende-Button (§6.3): Text bleibt bei laufender Aktion, davor eine drehende Glyph-Plakette, aria-busy. */
-export function AbsendenButton({ pending, children, art = 'primaer', className = '', disabled, name, value }: AbsendenProps) {
+export function AbsendenButton({ pending, children, art = 'primaer', className = '', disabled, name, value, beschreibung }: AbsendenProps) {
   return (
     <button
       type="submit"
@@ -328,6 +330,7 @@ export function AbsendenButton({ pending, children, art = 'primaer', className =
       value={value}
       disabled={pending || disabled}
       aria-busy={pending || undefined}
+      aria-describedby={beschreibung}
       className={`btn btn-${art} ${className}`}
     >
       {pending && (

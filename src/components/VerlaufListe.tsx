@@ -217,10 +217,15 @@ function beschreibung(e: Ereignis, pruefartNamen: Map<Id, string>): { titel: str
       const t = text(d.titel);
       return { titel: t ? `${titel}: ${t}` : titel, details };
     }
+    // I5 (FE-43, DS5 §6.14): ohne Statusfarbe, ohne Foto.
     case 'mangel_foto_hinzugefuegt':
-    case 'mangel_foto_entfernt':
+      return { titel: 'Foto zum Mangel hinzugefügt', details };
+    case 'mangel_foto_entfernt': {
+      const grund = text(d.grund);
+      return { titel: grund ? `Foto zum Mangel entfernt: ${grund}` : 'Foto zum Mangel entfernt', details };
+    }
     case 'nfc_beschrieben':
-      return { titel, details }; // I5 (BE-60): Minimalfall, Texte in FE-43
+      return { titel: d.schreibgeschuetzt === true ? 'NFC-Aufkleber beschrieben (schreibgeschützt)' : 'NFC-Aufkleber beschrieben', details };
     case 'aufbewahrung_eingestellt': {
       const jahre = zahl(d.neu);
       details.push(jahre === null ? 'unbegrenzt' : `${jahre} ${jahre === 1 ? 'Jahr' : 'Jahre'} nach der Ausmusterung`);

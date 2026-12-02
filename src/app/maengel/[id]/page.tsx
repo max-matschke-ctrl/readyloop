@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AppHeader } from '@/components/AppHeader';
 import { MangelBehebenForm } from '@/components/MangelBehebenForm';
+import { MangelFotoEntfernenForm } from '@/components/MangelFotoEntfernenForm';
+import { MangelFotoNachreichenForm } from '@/components/MangelFotoNachreichenForm';
+import { MangelFotos } from '@/components/MangelFotos';
 import { MangelKenntnisForm } from '@/components/MangelKenntnisForm';
 import { MangelSchwereBadge, MangelStatusBadge } from '@/components/MangelStatusBadge';
 import { Pruefplakette } from '@/components/Pruefplakette';
@@ -10,7 +13,7 @@ import { Seitenkopf } from '@/components/Seitenkopf';
 import { Unteraufklapper } from '@/components/Unteraufklapper';
 import { datum, zeitpunkt } from '@/components/format';
 import { can } from '@/domain/rechte';
-import type { PersonOption } from '@/domain/types';
+import { MANGEL_FOTO_MAX_JE_MANGEL, type PersonOption } from '@/domain/types';
 import { erfordereSitzung, heute, holeGeraetDetail, holeMangel, listeMangelVerantwortliche } from '@/server/data';
 
 export const metadata: Metadata = { title: 'Mangel' };
@@ -59,7 +62,12 @@ export default async function MangelSeite({ params }: { params: Promise<{ id: st
   ]);
   const h = heute();
   const kurzTitel = mangel.beschreibung.length > 60 ? `${mangel.beschreibung.slice(0, 60)} …` : mangel.beschreibung;
-  const mitAktionen = darfBearbeiten && mangel.status !== 'behoben';
+  // I5 (F-94, F-95): Fotos. Namen nur für ADM, SIF, VER; nachreichen/entfernen nach den Rechten aus der Ansicht.
+  const fotoFrei = MANGEL_FOTO_MAX_JE_MANGEL - mangel.fotos.filter((f) => !f.entfernt).length;
+  const mitNamen = sitzung.rolle === 'admin' || sitzung.rolle === 'sifa' || sitzung.rolle === 'verantwortlicher';
+  // Bei 0 freien Plätzen bleibt das Formular stehen, damit die Erfolgsmeldung nach dem dritten Foto sichtbar ist.
+  const mitNachreichen = mangel.darfFotoNachreichen || (darfBearbeiten && mangel.status !== 'behoben' && fotoFrei <= 0 && mangel.fotos.length > 0);
+  const mitAktionen = (darfBearbeiten && mangel.status !== 'behoben') || mangel.darfFotoNachreichen;
 
   return (
     <>
@@ -82,6 +90,11 @@ export default async function MangelSeite({ params }: { params: Promise<{ id: st
                   </p>
                 )}
               </div>
+              <MangelFotos
+                fotos={mangel.fotos}
+                mitNamen={mitNamen}
+                entfernen={mangel.darfFotoEntfernen ? <MangelFotoEntfernenForm fotos={mangel.fotos.filter((f) => !f.entfernt)} /> : undefined}
+              />
               <Link
                 href={`/geraete/${mangel.geraetId}`}
                 className="flex items-center gap-3 border-b border-steel-200 px-4 py-3 hover:bg-steel-50 focus-visible:-outline-offset-2"
@@ -169,9 +182,12 @@ export default async function MangelSeite({ params }: { params: Promise<{ id: st
                   />
                 </Unteraufklapper>
               )}
-              <Unteraufklapper titel="Behebung eintragen" zusammenfassung="Datum, Person oder Firma, Maßnahme" offen={mangel.status === 'in_bearbeitung'}>
-                <MangelBehebenForm mangelId={mangel.id} heute={h} fruehestens={mangel.erfasstAm.slice(0, 10)} />
-              </Unteraufklapper>
+              {darfBearbeiten && mangel.status !== 'behoben' && (
+                <Unteraufklapper titel="Behebung eintragen" zusammenfassung="Datum, Person oder Firma, Maßnahme" offen={mangel.status === 'in_bearbeitung'}>
+                  <MangelBehebenForm mangelId={mangel.id} heute={h} fruehestens={mangel.erfasstAm.slice(0, 10)} />
+                </Unteraufklapper>
+              )}
+              {mitNachreichen && <MangelFotoNachreichenForm mangelId={mangel.id} frei={fotoFrei} />}
             </aside>
           )}
         </div>
