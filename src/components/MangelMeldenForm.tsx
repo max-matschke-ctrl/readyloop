@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { MANGEL_SCHWEREN, MANGEL_SCHWERE_LABEL, type MangelSchwere } from '@/domain/types';
+import { MANGEL_SCHWEREN, MANGEL_SCHWERE_LABEL, OFFLINE_TEXTE, type MangelSchwere } from '@/domain/types';
 import { mangelMelden } from '@/server/actions';
 import { AbsendenButton, ActionMeldung, Fehleruebersicht, FeldFehler, FeldGruppe, feldProps, useGeprueftesFormular } from './formular';
 import { Meldung } from './Meldung';
@@ -121,7 +121,8 @@ export function MangelMeldenForm({ geraetId, zurueck, zurueckLabel }: Props) {
         {(p) => <textarea {...p} name="beschreibung" rows={4} required minLength={5} maxLength={1000} className="feld min-h-32 py-2" />}
       </FeldGruppe>
 
-      <ActionMeldung state={state} />
+      {/* FE-41/FE-42: ohne Verbindung zusätzlich OFFLINE_TEXTE.gefahr als zweiter Satz (F-93, DS5 §6.49). */}
+      <ActionMeldung state={state} className="text-base!" offlineZusatz={OFFLINE_TEXTE.gefahr} />
 
       <div aria-hidden="true" className="h-20 sm:hidden" />
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-steel-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-pop sm:static sm:z-auto sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">

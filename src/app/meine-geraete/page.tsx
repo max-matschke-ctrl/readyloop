@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AppHeader } from '@/components/AppHeader';
+import { AppInstallHinweis } from '@/components/AppInstallHinweis';
 import { Leerzustand } from '@/components/Leerzustand';
 import { MaMeldungsBereich } from '@/components/MaAktionen';
 import { MeinGeraetKarte, geraetAnker } from '@/components/MeinGeraetKarte';
 import { Meldung } from '@/components/Meldung';
+import { OfflineSchnappschuss } from '@/components/OfflineSchnappschuss';
 import { Seitenkopf } from '@/components/Seitenkopf';
+import { offlineMeineGeraete } from '@/domain/offline';
 import type { MeinGeraet } from '@/domain/types';
 import { erfordereSitzung, listeMeineGeraete } from '@/server/data';
 
@@ -62,6 +65,8 @@ function NichtVerwendenMeldung({ geraete }: { geraete: MeinGeraet[] }) {
 /**
  * Meine Geräte (US-17, §8.13): „Von mir übernommen“ vor „Mir zugeordnet“, Sortierung vom Server.
  * Gleich am Handy und am Büro-PC (P-09): Karten, ab lg Zeilenkarten.
+ * I5 (FE-41): Offline-Schnappschuss nach dem Laden (F-91 (a), ohne Personennamen), Install-Hinweis eingeklappt
+ * unter den Listen (DS5 §6.48) und Speicher-Hinweis als Fußzeile (Leitsatz 16).
  */
 export default async function MeineGeraeteSeite() {
   const sitzung = await erfordereSitzung('meine_geraete.lesen');
@@ -69,6 +74,7 @@ export default async function MeineGeraeteSeite() {
   const uebernommen = geraete.filter((g) => g.bezug === 'uebernommen');
   const zugeordnet = geraete.filter((g) => g.bezug === 'zugeordnet');
   const nichtVerwenden = [...uebernommen, ...zugeordnet].filter((g) => g.nutzung === 'nicht_verwenden');
+  const schnappschuss = offlineMeineGeraete(sitzung, geraete, new Date());
 
   return (
     <>
@@ -109,6 +115,11 @@ export default async function MeineGeraeteSeite() {
             )}
           </div>
         </MaMeldungsBereich>
+        <AppInstallHinweis />
+        <footer className="border-t border-steel-200 pt-3 text-xs text-steel">
+          <p>Diese Liste wird auf diesem Handy gespeichert, damit Sie sie ohne Netz lesen können. Abmelden löscht sie.</p>
+        </footer>
+        <OfflineSchnappschuss schnappschuss={schnappschuss} />
       </main>
     </>
   );

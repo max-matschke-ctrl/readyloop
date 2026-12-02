@@ -13,6 +13,9 @@ import './globals.css';
 export const metadata: Metadata = {
   title: { default: 'Readyloop', template: '%s · Readyloop' },
   description: 'Prüffristen für Arbeitsmittel im Blick, Nachweise griffbereit.',
+  // F-89 (FE-40): als App auf dem iPhone; statusBarStyle 'default' (dunkler Text auf hellem Grund, DS5 §5.6).
+  appleWebApp: { capable: true, title: 'Readyloop', statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { INITIAL_ACTION_STATE, type ActionState } from '@/domain/types';
 import { Meldung } from './Meldung';
+import { mitVerbindung } from './formular';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -68,7 +69,8 @@ export function useAkteAktion(action: Action, opt: { zusatz?: ReactNode; onErfol
     const form = e.currentTarget;
     const fd = new FormData(form);
     startTransition(async () => {
-      const ergebnis = await action(INITIAL_ACTION_STATE, fd);
+      // I5 (F-93): ohne Verbindung Meldung am Ort statt Fehlerseite.
+      const ergebnis = await mitVerbindung(action)(INITIAL_ACTION_STATE, fd);
       startTransition(() => {
         if (ergebnis.status === 'ok' && ergebnis.meldung && melden) {
           melden(ergebnis.meldung, opt.zusatz);

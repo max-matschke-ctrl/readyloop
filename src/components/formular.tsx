@@ -12,26 +12,61 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { INITIAL_ACTION_STATE, type ActionState } from '@/domain/types';
+import { INITIAL_ACTION_STATE, OFFLINE_TEXTE, type ActionState } from '@/domain/types';
 import { Meldung } from './Meldung';
 import { PlaketteGlyph } from './PlaketteGlyph';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 type Feldfehler = NonNullable<ActionState['feldfehler']>;
 
+/** State mit Kennzeichen „keine Verbindung“ (F-93); FE-42 setzt damit in MangelMeldenForm den Gefahrensatz. */
+export type FormularState = ActionState & { offline?: true };
+
+/** F-93: Absenden ohne Verbindung. Ohne Feldfehler; Eingaben bleiben im Formular. */
+export const KEINE_VERBINDUNG_STATE: FormularState = {
+  status: 'fehler',
+  meldung: OFFLINE_TEXTE.keineVerbindung,
+  offline: true,
+};
+
+export function istOffline(state: ActionState | null | undefined): boolean {
+  return Boolean(state && ((state as FormularState).offline || state.meldung === OFFLINE_TEXTE.keineVerbindung));
+}
+
+/**
+ * Hüllt eine Server Action für Aufrufe mit JavaScript (F-93): `navigator.onLine === false` → nicht senden,
+ * Netzfehler (abgewiesenes fetch, TypeError) → KEINE_VERBINDUNG_STATE statt Fehlerseite. Andere Fehler,
+ * auch Weiterleitungen (redirect), werden unverändert weitergereicht.
+ */
+export function mitVerbindung(action: Action): Action {
+  return async (prev, formData) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return KEINE_VERBINDUNG_STATE;
+    try {
+      return await action(prev, formData);
+    } catch (fehler) {
+      if (fehler instanceof TypeError) return KEINE_VERBINDUNG_STATE;
+      throw fehler;
+    }
+  };
+}
+
 /**
  * useActionState mit eigenem Submit: verhindert, dass React 19 das Formular nach einem
- * Fehler zurücksetzt (Eingaben und gewählte PDF bleiben erhalten). `action` bleibt als Fallback ohne JS.
+ * Fehler zurücksetzt (Eingaben und gewählte PDF bleiben erhalten). `formAction` (Server Action) bleibt als
+ * Fallback ohne JS. Mit JavaScript läuft der Aufruf über mitVerbindung (F-93, I5).
  */
 export function useFormularAction(action: Action) {
-  const [state, formAction, pending] = useActionState(action, INITIAL_ACTION_STATE);
+  const [fallbackState, formAction, fallbackPending] = useActionState(action, INITIAL_ACTION_STATE);
+  const geschuetzt = useMemo(() => mitVerbindung(action), [action]);
+  const [jsState, jsAction, jsPending] = useActionState(geschuetzt, INITIAL_ACTION_STATE);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent).submitter;
     const fd = new FormData(e.currentTarget, submitter);
-    startTransition(() => formAction(fd));
+    startTransition(() => jsAction(fd));
   };
-  return { state, formAction, pending, onSubmit };
+  const state: FormularState = jsState.status !== 'idle' ? jsState : fallbackState;
+  return { state, formAction, pending: fallbackPending || jsPending, onSubmit };
 }
 
 type Pruefbar = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -320,16 +355,48 @@ export function Aktionsleiste({ fest = false, children }: { fest?: boolean; chil
   );
 }
 
-/** Meldung der Action (§6.11) als Live-Region. Ab 2 Feldfehlern spricht die Fehlerübersicht. */
-export function ActionMeldung({ state, erfolgSymbol }: { state: ActionState; erfolgSymbol?: ReactNode }) {
+/**
+ * Meldung der Action (§6.11) als Live-Region. Ab 2 Feldfehlern spricht die Fehlerübersicht.
+ * I5 (F-93, DS5 §6.49): ohne Verbindung Fehler mit role="alert", optional `offlineZusatz` als zweiter Satz
+ * (Mangel melden: OFFLINE_TEXTE.gefahr); die Meldung wird mittig ins Bild gerollt, damit eine feste
+ * Aktionsleiste sie nicht verdeckt. Der Fokus bleibt im Formular.
+ */
+export function ActionMeldung({
+  state,
+  erfolgSymbol,
+  offlineZusatz,
+  className = '',
+}: {
+  state: ActionState;
+  erfolgSymbol?: ReactNode;
+  offlineZusatz?: ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const offline = istOffline(state);
   const zeigen = state.status !== 'idle' && state.meldung && !(state.status === 'fehler' && anzahlFeldfehler(state) >= 2);
+
+  useEffect(() => {
+    if (offline) ref.current?.scrollIntoView?.({ block: 'center' });
+  }, [state, offline]);
+
   return (
-    <div aria-live="polite">
-      {zeigen && (
-        <Meldung art={state.status === 'ok' ? 'erfolg' : 'fehler'} symbol={state.status === 'ok' ? erfolgSymbol : undefined} live={false}>
-          {state.meldung}
-        </Meldung>
-      )}
+    <div ref={ref} aria-live={offline ? undefined : 'polite'}>
+      {zeigen &&
+        (offline ? (
+          <Meldung art="fehler" live className={className} text={offlineZusatz}>
+            {state.meldung}
+          </Meldung>
+        ) : (
+          <Meldung
+            art={state.status === 'ok' ? 'erfolg' : 'fehler'}
+            symbol={state.status === 'ok' ? erfolgSymbol : undefined}
+            live={false}
+            className={className}
+          >
+            {state.meldung}
+          </Meldung>
+        ))}
     </div>
   );
 }

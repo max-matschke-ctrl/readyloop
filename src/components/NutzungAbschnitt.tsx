@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { KATEGORIE_LABEL, type Geraet, type GeraetNutzung, type PersonOption } from '@/domain/types';
+import { istDemoModus } from '@/server/data';
 import { EtikettErneuernForm } from './EtikettErneuernForm';
+import { NfcAufkleber } from './NfcAufkleber';
 import { UebernahmeBeendenForm } from './UebernahmeBeendenForm';
 import { UebernahmeVerlauf } from './UebernahmeVerlauf';
 import { Unteraufklapper } from './Unteraufklapper';
@@ -100,6 +102,9 @@ export function NutzungAbschnitt({ geraet, nutzung, mitarbeiterOptionen, darfEin
             <Link href={`/etiketten?geraet=${geraet.id}`} className="btn btn-sekundaer">
               Etikett drucken
             </Link>
+            {geraet.betriebsstatus !== 'ausgemustert' && (
+              <NfcAufkleber geraetId={geraet.id} url={nutzung.etikett.url} demo={istDemoModus()} />
+            )}
             <Unteraufklapper titel="Aufkleber erneuern">
               <EtikettErneuernForm geraetId={geraet.id} />
             </Unteraufklapper>
