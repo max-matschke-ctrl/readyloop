@@ -7,8 +7,11 @@ import { EtikettenBogen, JE_BOGEN, anzahlBoegen } from '@/components/EtikettenBo
 import type { EtikettPlakette } from '@/components/Etikett';
 import { Leerzustand } from '@/components/Leerzustand';
 import { Meldung } from '@/components/Meldung';
+import { NfcListe } from '@/components/NfcListe';
+import { Unteraufklapper } from '@/components/Unteraufklapper';
+import { ndefNachrichtBytes } from '@/domain/nfc';
 import { Seitenkopf, type PfadEintrag } from '@/components/Seitenkopf';
-import { ETIKETTEN_MAX, GERAETE_KATEGORIEN, type GeraeteKategorie } from '@/domain/types';
+import { ETIKETTEN_MAX, GERAETE_KATEGORIEN, NFC_BESTELLHINWEIS, NFC_NTAG213_NUTZBYTES, type GeraeteKategorie } from '@/domain/types';
 import { erfordereSitzung, holeEtiketten, listeBereiche } from '@/server/data';
 import './druck.css';
 
@@ -117,6 +120,29 @@ export default async function EtikettenSeite({ searchParams }: { searchParams: S
               >
                 So drucken Sie richtig
               </Meldung>
+              <section aria-label="NFC-Aufkleber" className="print:hidden">
+                <Unteraufklapper titel="NFC-Aufkleber" zusammenfassung="URL-Liste und Bestellhinweis">
+                  <div className="max-w-[44rem] space-y-3">
+                    <p className="text-ink">
+                      NFC-Aufkleber tragen dieselbe Adresse wie der QR-Code. Ein Handy öffnet damit dieselbe Seite.
+                    </p>
+                    <h3 className="font-sans text-[1.0625rem] font-semibold leading-6 text-ink">Bestellhinweis</h3>
+                    <ul className="list-disc space-y-1 pl-5 text-sm text-ink">
+                      {NFC_BESTELLHINWEIS.map((h) => (
+                        <li key={h}>{h}</li>
+                      ))}
+                    </ul>
+                    {etiketten.some((e) => ndefNachrichtBytes(e.url) > NFC_NTAG213_NUTZBYTES) && (
+                      <Meldung art="warnung" live={false}>
+                        Für diese Adresse Aufkleber mit NTAG215 oder größer bestellen.
+                      </Meldung>
+                    )}
+                    <NfcListe
+                      etiketten={etiketten.map((e) => ({ inventarnummer: e.inventarnummer, bezeichnung: e.bezeichnung, url: e.url }))}
+                    />
+                  </div>
+                </Unteraufklapper>
+              </section>
             </>
           )}
         </div>

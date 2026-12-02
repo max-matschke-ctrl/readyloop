@@ -145,7 +145,7 @@ describe('Organisation wählen', () => {
     expect(await listePrueferAufgaben()).toHaveLength(2);
     const r = await waehleOrganisation(INITIAL_ACTION_STATE, form({ organisationId: '10000000-0000-4000-8000-000000000099' }));
     expect(r.feldfehler?.organisationId).toBeDefined();
-    expect(await fehlerVon(abmelden())).toBe('REDIRECT:/login');
+    expect(await fehlerVon(abmelden())).toBe('REDIRECT:/api/sitzung/beendet'); // I5 (BE-64): weiter mit Clear-Site-Data auf /login
     expect(cookieJar.has(ORG_COOKIE)).toBe(false);
     expect(cookieJar.has(DEMO_COOKIE)).toBe(false);
   });

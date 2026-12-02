@@ -8,6 +8,12 @@ import {
   aufbewahrungStandard,
   DOKUMENT_BUCKET,
   dokumentPfad,
+  MANGEL_FOTO_BUCKET,
+  mangelFotoPfad,
+  SPALTEN_I5,
+  vonMangelFotoRpc,
+  zuMangelFoto,
+  type MangelFotoZeile,
   SPALTEN_I4E,
   vonStammdaten,
   zuAufbewahrung,
@@ -106,6 +112,12 @@ export interface SupabaseRepositoryOptionen {
   einladen?: Repository['ladeBenutzerEin'];
   /** Ablage einer geprüften Dokument-PDF per Service-Role (Standard: legeDokumentDateiAb, Q-104); für Tests ersetzbar. */
   dokumentAblegen?: (pfad: string, inhalt: Uint8Array) => Promise<void>;
+  /** I5: Ablage eines geprüften, bereinigten Mangel-Fotos per Service-Role (Standard: legeMangelFotoAb); für Tests ersetzbar. */
+  fotoAblegen?: (pfad: string, inhalt: Uint8Array) => Promise<void>;
+  /** I5: Datei eines entfernten Fotos per Service-Role löschen (Standard: loescheMangelFotoDatei); für Tests ersetzbar. */
+  fotoLoeschen?: (pfad: string) => Promise<void>;
+  /** I5: gelöschte Datei an der Zeile markieren (RPC mangel_foto_datei_geloescht per Service-Role); für Tests ersetzbar. */
+  fotoDateiMarkieren?: (fotoId: string) => Promise<void>;
 }
 
 async function standardEinladen(daten: { email: string; name: string }) {
@@ -118,6 +130,21 @@ async function standardDokumentAblegen(pfad: string, inhalt: Uint8Array) {
   return legeDokumentDateiAb(pfad, inhalt);
 }
 
+async function standardFotoAblegen(pfad: string, inhalt: Uint8Array) {
+  const { legeMangelFotoAb } = await import('./system-repository');
+  return legeMangelFotoAb(pfad, inhalt);
+}
+
+async function standardFotoLoeschen(pfad: string) {
+  const { loescheMangelFotoDatei } = await import('./system-repository');
+  return loescheMangelFotoDatei(pfad);
+}
+
+async function standardFotoDateiMarkieren(fotoId: string) {
+  const { markiereMangelFotoDateiGeloescht } = await import('./system-repository');
+  return markiereMangelFotoDateiGeloescht(fotoId);
+}
+
 export function supabaseRepository(
   client: SupabaseClient,
   organisationId: Id | null,
@@ -125,6 +152,23 @@ export function supabaseRepository(
 ): Repository {
   const einladen = optionen.einladen ?? standardEinladen;
   const dokumentAblegen = optionen.dokumentAblegen ?? standardDokumentAblegen;
+  const fotoAblegen = optionen.fotoAblegen ?? standardFotoAblegen;
+  const fotoLoeschen = optionen.fotoLoeschen ?? standardFotoLoeschen;
+  const fotoDateiMarkieren = optionen.fotoDateiMarkieren ?? standardFotoDateiMarkieren;
+
+  /** Datei löschen (ein Wiederholversuch), danach markieren. false, wenn Löschen oder Markieren scheitert (geloggt). */
+  const fotoDateiEntsorgen = async (fotoId: string, pfad: string): Promise<boolean> => {
+    for (let versuch = 1; versuch <= 2; versuch++) {
+      try {
+        await fotoLoeschen(pfad);
+        await fotoDateiMarkieren(fotoId);
+        return true;
+      } catch (e) {
+        console.error('supabase mangel-foto: Datei nicht gelöscht', pfad, `Versuch ${versuch}`, e instanceof Error ? e.message : '');
+      }
+    }
+    return false;
+  };
   const liste = async <Z>(tabelle: string, spalten: string, filter: [string, unknown][] = []): Promise<Z[]> => {
     let q = client.from(tabelle).select(spalten);
     for (const [s, w] of filter) q = q.eq(s, w);
@@ -725,6 +769,79 @@ export function supabaseRepository(
         return null;
       }
       return { dokument: zuGeraetDokument(z), inhalt: new Uint8Array(await data.arrayBuffer()) };
+    },
+
+    // ---------- I5 (§20.6, BE-66) ----------
+    /** RLS app.sieht_mangel; inkl. entfernte, nach hochgeladen_am. */
+    async listeMangelFotos(mangelId) {
+      const zeilen = (pruefe(
+        await client.from('mangel_foto').select(SPALTEN_I5.foto).eq('mangel_id', mangelId).order('hochgeladen_am', { ascending: true }),
+        'mangel_foto lesen',
+      ) ?? []) as MangelFotoZeile[];
+      return zeilen.map(zuMangelFoto);
+    },
+    /**
+     * F-94: Datei (geprüft, bereinigt) per Service-Role ablegen, danach RPC mangel_foto_anlegen (Recht, ≤ 3, Datei mit
+     * Größe vorhanden; Ereignis per Trigger). Scheitert die RPC, wird die Datei ohne Zeile wieder gelöscht; gelingt
+     * auch das nicht, bleibt sie verwaist – unsichtbar, da Storage-SELECT die Zeile verlangt (G-5c) – und wird
+     * geloggt (Pfad, ohne Inhalt).
+     */
+    async speichereMangelFoto(foto, inhalt) {
+      const pfad = mangelFotoPfad(foto);
+      await fotoAblegen(pfad, inhalt);
+      const antwort = await client.rpc('mangel_foto_anlegen', { p_foto: vonMangelFotoRpc(foto) });
+      if (antwort.error) {
+        try {
+          await fotoLoeschen(pfad);
+        } catch (e) {
+          console.error('supabase mangel-foto: Datei verwaist', pfad, antwort.error.code, e instanceof Error ? e.message : '');
+        }
+        throw new RepositoryFehler(pgFehlerText(antwort.error.code, antwort.error.message), antwort.error.code);
+      }
+    },
+    /** Nur die Zeile per RLS (auch entfernte), ohne Download. */
+    async holeMangelFoto(fotoId) {
+      const z = await eine<MangelFotoZeile>('mangel_foto', SPALTEN_I5.foto, fotoId);
+      return z ? zuMangelFoto(z) : null;
+    },
+    /** Zeile per RLS, Datei über den Benutzer-Client (Storage-RLS: nicht entfernt, Sicht des Mangels). */
+    async holeMangelFotoInhalt(fotoId) {
+      const z = await eine<MangelFotoZeile>('mangel_foto', SPALTEN_I5.foto, fotoId);
+      if (!z || z.entfernt_am) return null;
+      const { data, error } = await client.storage.from(MANGEL_FOTO_BUCKET).download(z.pfad);
+      if (error || !data) {
+        console.error('supabase mangel-foto lesen', error?.message);
+        return null;
+      }
+      return { foto: zuMangelFoto(z), inhalt: new Uint8Array(await data.arrayBuffer()) };
+    },
+    /**
+     * F-95: RPC mangel_foto_entfernen (nur ADM), danach Datei per Service-Role löschen (ein Wiederholversuch) und
+     * markieren. dateiGeloescht = false: Zeile bleibt entfernt, die Mangelakte zeigt dem ADM den erneuten Versuch.
+     */
+    async entferneMangelFoto({ fotoId, grund }) {
+      const z = await eine<MangelFotoZeile>('mangel_foto', SPALTEN_I5.foto, fotoId);
+      pruefe(await client.rpc('mangel_foto_entfernen', { p_foto: fotoId, p_grund: grund }), 'mangel_foto_entfernen');
+      if (!z) return { dateiGeloescht: false };
+      return { dateiGeloescht: await fotoDateiEntsorgen(z.id, z.pfad) };
+    },
+    /** F-95: erneuter Versuch für ein entferntes Foto (Zeile per RLS); bereits markiert → true ohne Storage-Aufruf. */
+    async loescheEntfernteMangelFotoDatei(fotoId) {
+      const z = await eine<MangelFotoZeile>('mangel_foto', SPALTEN_I5.foto, fotoId);
+      if (!z || !z.entfernt_am) throw new RepositoryFehler('Das Foto ist nicht entfernt.');
+      if (z.datei_geloescht_am) return true;
+      return fotoDateiEntsorgen(z.id, z.pfad);
+    },
+    /** F-96: nur geraetId und schreibgeschuetzt gehen an die RPC (ohne URL, ohne Token). */
+    async protokolliereNfcBeschrieben(ereignis) {
+      if (!ereignis.geraetId) throw new RepositoryFehler('Gerät fehlt.');
+      pruefe(
+        await client.rpc('nfc_beschrieben_protokollieren', {
+          p_geraet: ereignis.geraetId,
+          p_schreibgeschuetzt: ereignis.daten.schreibgeschuetzt === true,
+        }),
+        'nfc_beschrieben_protokollieren',
+      );
     },
   };
 }

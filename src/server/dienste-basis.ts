@@ -191,6 +191,9 @@ export function mangelAnsicht(m: Mangel, ctx: Kontext, heute: IsoDate): MangelAn
       : null,
     verantwortlichName: m.verantwortlichId ? (ctx.benutzerName.get(m.verantwortlichId) ?? null) : null,
     terminUeberschritten: terminUeberschritten(m, heute),
+    fotos: [], // I5: holeMangel ergänzt Fotos und Rechte (BE-63)
+    darfFotoNachreichen: false,
+    darfFotoEntfernen: false,
   };
 }
 

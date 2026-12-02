@@ -13,25 +13,32 @@ import {
   type ReactNode,
 } from 'react';
 import { INITIAL_ACTION_STATE, type ActionState } from '@/domain/types';
+import { istOffline, mitVerbindung, type Action, type FormularState } from './verbindung';
 import { Meldung } from './Meldung';
 import { PlaketteGlyph } from './PlaketteGlyph';
 
-type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 type Feldfehler = NonNullable<ActionState['feldfehler']>;
+
+export type { FormularState } from './verbindung';
+export { istOffline, KEINE_VERBINDUNG_STATE, mitVerbindung, VERBINDUNG_UNTERBROCHEN_STATE } from './verbindung';
 
 /**
  * useActionState mit eigenem Submit: verhindert, dass React 19 das Formular nach einem
- * Fehler zurücksetzt (Eingaben und gewählte PDF bleiben erhalten). `action` bleibt als Fallback ohne JS.
+ * Fehler zurücksetzt (Eingaben und gewählte PDF bleiben erhalten). `formAction` (Server Action) bleibt als
+ * Fallback ohne JS. Mit JavaScript läuft der Aufruf über mitVerbindung (F-93, I5).
  */
 export function useFormularAction(action: Action) {
-  const [state, formAction, pending] = useActionState(action, INITIAL_ACTION_STATE);
+  const [fallbackState, formAction, fallbackPending] = useActionState(action, INITIAL_ACTION_STATE);
+  const geschuetzt = useMemo(() => mitVerbindung(action), [action]);
+  const [jsState, jsAction, jsPending] = useActionState(geschuetzt, INITIAL_ACTION_STATE);
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent).submitter;
     const fd = new FormData(e.currentTarget, submitter);
-    startTransition(() => formAction(fd));
+    startTransition(() => jsAction(fd));
   };
-  return { state, formAction, pending, onSubmit };
+  const state: FormularState = jsState.status !== 'idle' ? jsState : fallbackState;
+  return { state, formAction, pending: fallbackPending || jsPending, onSubmit };
 }
 
 type Pruefbar = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -282,10 +289,12 @@ interface AbsendenProps {
   disabled?: boolean;
   name?: string;
   value?: string;
+  /** aria-describedby, z. B. auf die Zählerzeile der Fotoauswahl, solange sie den Knopf sperrt (DS5 §6.50). */
+  beschreibung?: string;
 }
 
 /** Absende-Button (§6.3): Text bleibt bei laufender Aktion, davor eine drehende Glyph-Plakette, aria-busy. */
-export function AbsendenButton({ pending, children, art = 'primaer', className = '', disabled, name, value }: AbsendenProps) {
+export function AbsendenButton({ pending, children, art = 'primaer', className = '', disabled, name, value, beschreibung }: AbsendenProps) {
   return (
     <button
       type="submit"
@@ -293,6 +302,7 @@ export function AbsendenButton({ pending, children, art = 'primaer', className =
       value={value}
       disabled={pending || disabled}
       aria-busy={pending || undefined}
+      aria-describedby={beschreibung}
       className={`btn btn-${art} ${className}`}
     >
       {pending && (
@@ -320,16 +330,48 @@ export function Aktionsleiste({ fest = false, children }: { fest?: boolean; chil
   );
 }
 
-/** Meldung der Action (§6.11) als Live-Region. Ab 2 Feldfehlern spricht die Fehlerübersicht. */
-export function ActionMeldung({ state, erfolgSymbol }: { state: ActionState; erfolgSymbol?: ReactNode }) {
+/**
+ * Meldung der Action (§6.11) als Live-Region. Ab 2 Feldfehlern spricht die Fehlerübersicht.
+ * I5 (F-93, DS5 §6.49): ohne Verbindung Fehler mit role="alert", optional `offlineZusatz` als zweiter Satz
+ * (Mangel melden: OFFLINE_TEXTE.gefahr); die Meldung wird mittig ins Bild gerollt, damit eine feste
+ * Aktionsleiste sie nicht verdeckt. Der Fokus bleibt im Formular.
+ */
+export function ActionMeldung({
+  state,
+  erfolgSymbol,
+  offlineZusatz,
+  className = '',
+}: {
+  state: ActionState;
+  erfolgSymbol?: ReactNode;
+  offlineZusatz?: ReactNode;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const offline = istOffline(state);
   const zeigen = state.status !== 'idle' && state.meldung && !(state.status === 'fehler' && anzahlFeldfehler(state) >= 2);
+
+  useEffect(() => {
+    if (offline) ref.current?.scrollIntoView?.({ block: 'center' });
+  }, [state, offline]);
+
   return (
-    <div aria-live="polite">
-      {zeigen && (
-        <Meldung art={state.status === 'ok' ? 'erfolg' : 'fehler'} symbol={state.status === 'ok' ? erfolgSymbol : undefined} live={false}>
-          {state.meldung}
-        </Meldung>
-      )}
+    <div ref={ref} aria-live={offline ? undefined : 'polite'}>
+      {zeigen &&
+        (offline ? (
+          <Meldung art="fehler" live className={className} text={offlineZusatz}>
+            {state.meldung}
+          </Meldung>
+        ) : (
+          <Meldung
+            art={state.status === 'ok' ? 'erfolg' : 'fehler'}
+            symbol={state.status === 'ok' ? erfolgSymbol : undefined}
+            live={false}
+            className={className}
+          >
+            {state.meldung}
+          </Meldung>
+        ))}
     </div>
   );
 }

@@ -40,6 +40,10 @@ import {
   mangelErfassenSchema,
   mangelKenntnisSchema,
   mangelMeldenSchema,
+  mangelFotoDateiLoeschenSchema,
+  mangelFotoEntfernenSchema,
+  mangelFotoNachreichenSchema,
+  nfcBeschriebenSchema,
   mitarbeiterEinladenSchema,
   mitgliedAendernSchema,
   mitgliedEinladenSchema,
@@ -53,6 +57,7 @@ import {
   IMPORT_MAX_BYTES,
   KI_BILD_MAX_BYTES,
   KI_PDF_MAX_BYTES,
+  MANGEL_FOTO_TEXTE,
   MANGEL_GEMELDET_MIT_MAIL,
   type Aktion,
   type ActionState,
@@ -70,6 +75,8 @@ import * as importDienste from './dienste-import';
 import * as lebenszyklus from './dienste-lebenszyklus';
 import * as kiDienste from './dienste-ki';
 import * as maengel from './dienste-maengel';
+import * as mangelFotos from './dienste-mangel-fotos';
+import type { HochgeladeneDatei } from './import/datei';
 import * as mitarbeiter from './dienste-mitarbeiter';
 import * as verwaltung from './dienste-verwaltung';
 import { fuehreErinnerungslaufAus } from './erinnerungen/lauf';
@@ -80,6 +87,7 @@ import { holeMailAdapter, mailModus } from './mail/index';
 import { nachDerAntwort } from './nach-antwort';
 import { sichererRuecksprung } from './pfade';
 import { RepositoryFehler } from './repo/supabase/mapping';
+import { beendeSitzung } from './sitzung-beenden';
 import { DEMO_COOKIE, DEMO_COOKIE_OPTIONEN, ORG_COOKIE, ORG_COOKIE_OPTIONEN, heute, holeRepository, istDemoModus, leseSitzung } from './sitzung';
 
 function felder(formData: FormData, namen: readonly string[], mehrfach: readonly string[] = []): Record<string, unknown> {
@@ -145,6 +153,14 @@ async function fuehreAus<S extends z.ZodType, T extends object>(
 
 const zeit = () => ({ heute: heute(), jetzt: new Date() });
 
+/** I5: Dateifeld `fotos` (mehrfach) roh für das Schema; leere Felder filtert fotosFeld. */
+const fotosRoh = (formData: FormData): unknown[] => formData.getAll('fotos');
+
+/** I5: geprüfte File-Objekte → HochgeladeneDatei (Inhalt erst hier gelesen). */
+async function zuDateien(fotos: readonly File[]): Promise<HochgeladeneDatei[]> {
+  return Promise.all(fotos.map(async (f) => ({ name: f.name, groesse: f.size, inhalt: new Uint8Array(await f.arrayBuffer()) })));
+}
+
 /** F-74/F-77: Sofortmeldung nach der Antwort; übergibt nur IDs, die Prüfung macht sendeMangelSofort (Service-Role). */
 function sofortmeldungNachDerAntwort(sitzung: Sitzung, mangelId: string, z: { heute: string; jetzt: Date }): void {
   nachDerAntwort(async () =>
@@ -179,11 +195,8 @@ export async function setzeDemoRolle(prev: ActionState, formData: FormData): Pro
 
 /** Supabase signOut (Modus supabase), Cookies rl_org und rl_demo_rolle löschen; redirect('/login'). */
 export async function abmelden(): Promise<void> {
-  await auth.abmeldenSupabase();
-  const jar = await cookies();
-  jar.delete({ name: DEMO_COOKIE, path: '/' });
-  jar.delete({ name: ORG_COOKIE, path: '/' });
-  redirect('/login');
+  await beendeSitzung();
+  redirect('/api/sitzung/beendet'); // I5 (F-91): Clear-Site-Data, dann /login
 }
 
 /** Nur Modus supabase. Fehler immer 'E-Mail oder Passwort ist falsch.'. Erfolg: redirect(sichererRuecksprung(next, '/')). */
@@ -413,10 +426,14 @@ export async function mangelErfassen(prev: ActionState, formData: FormData): Pro
   const r = await fuehreAus(
     'mangel.erfassen',
     mangelErfassenSchema,
-    felder(formData, ['geraetId', 'geraetPruefartId', 'nachweisId', 'beschreibung', 'schwere', 'termin', 'verantwortlichId', 'zurueck']),
+    {
+      ...felder(formData, ['geraetId', 'geraetPruefartId', 'nachweisId', 'beschreibung', 'schwere', 'termin', 'verantwortlichId', 'zurueck']),
+      fotos: fotosRoh(formData),
+    },
     async (s, e) => {
       gefaehrlich = e.schwere === 'gefaehrlich';
-      return maengel.mangelErfassen(s, await holeRepository(s), e, z);
+      const { fotos, ...rest } = e;
+      return maengel.mangelErfassen(s, await holeRepository(s), { ...rest, dateien: await zuDateien(fotos) }, z);
     },
     'mangelErfassen',
   );
@@ -425,6 +442,8 @@ export async function mangelErfassen(prev: ActionState, formData: FormData): Pro
   revalidatePath('/maengel');
   revalidatePath(`/geraete/${r.ergebnis.geraetId}`);
   revalidatePath('/geraete');
+  // I5 (F-94): Mangel gespeichert, Foto nicht → Meldung statt Weiterleitung, damit sie sichtbar bleibt.
+  if (r.ergebnis.fotoFehler) return { status: 'ok', id: r.ergebnis.id, meldung: MANGEL_FOTO_TEXTE.nichtGespeichert };
   const standard = r.sitzung.rolle === 'pruefer' ? '/pruefer' : `/maengel/${r.ergebnis.id}`;
   redirect(sichererRuecksprung(formData.get('zurueck'), standard));
 }
@@ -571,10 +590,11 @@ export async function mangelMelden(prev: ActionState, formData: FormData): Promi
   const r = await fuehreAus(
     'mangel.erfassen',
     mangelMeldenSchema,
-    felder(formData, ['geraetId', 'schwere', 'beschreibung']),
+    { ...felder(formData, ['geraetId', 'schwere', 'beschreibung']), fotos: fotosRoh(formData) },
     async (s, e) => {
       gefaehrlich = e.schwere === 'gefaehrlich';
-      return mitarbeiter.mangelMelden(s, await holeRepository(s), e, z);
+      const { fotos, ...rest } = e;
+      return mitarbeiter.mangelMelden(s, await holeRepository(s), { ...rest, dateien: await zuDateien(fotos) }, z);
     },
     'mangelMelden',
   );
@@ -583,7 +603,11 @@ export async function mangelMelden(prev: ActionState, formData: FormData): Promi
   revalidatePath('/maengel');
   if (gefaehrlich) sofortmeldungNachDerAntwort(r.sitzung, r.ergebnis.id, z);
   // F-78: Hinweis auf die Mail nur, wenn überhaupt Mails versendet werden
-  const meldung = gefaehrlich && mailModus() !== 'aus' ? MANGEL_GEMELDET_MIT_MAIL : 'Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.';
+  const meldung = r.ergebnis.fotoFehler
+    ? MANGEL_FOTO_TEXTE.nichtGespeichert // I5 (F-94): Mangel ist gespeichert, das Foto nicht
+    : gefaehrlich && mailModus() !== 'aus'
+      ? MANGEL_GEMELDET_MIT_MAIL
+      : 'Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.';
   return { status: 'ok', id: r.ergebnis.id, meldung };
 }
 
@@ -1051,4 +1075,82 @@ export async function dokumentHochladen(prev: ActionState, formData: FormData): 
   if (!r.ok) return r.state;
   revalidatePath(`/geraete/${r.ergebnis.geraetId}`);
   return { status: 'ok', meldung: 'Betriebsanleitung gespeichert', id: r.ergebnis.id };
+}
+
+// ---------------------------------------------------------------------------
+// Inkrement 5 (§20.8)
+// ---------------------------------------------------------------------------
+
+/** mangel.bearbeiten + Geltungsbereich, nicht behoben; F-94. Felder mangelId, fotos. Meldung '{n} Foto(s) hinzugefügt'. */
+export async function mangelFotoNachreichen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'mangel.bearbeiten',
+    mangelFotoNachreichenSchema,
+    { ...felder(formData, ['mangelId']), fotos: fotosRoh(formData) },
+    async (s, e) => mangelFotos.mangelFotoNachreichen(s, await holeRepository(s), { mangelId: e.mangelId, dateien: await zuDateien(e.fotos) }, new Date()),
+    'mangelFotoNachreichen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath(`/maengel/${r.ergebnis.mangelId}`);
+  const n = r.ergebnis.anzahl;
+  return { status: 'ok', id: r.ergebnis.mangelId, meldung: n === 1 ? '1 Foto hinzugefügt' : `${n} Fotos hinzugefügt` };
+}
+
+/**
+ * mangel.foto_entfernen; F-95. Felder fotoId, grund, bestaetigt. Meldung 'Foto entfernt'. Bleibt die Datei liegen
+ * (Löschen im Speicher gescheitert): status 'fehler' mit id (Zeile ist entfernt) und MANGEL_FOTO_TEXTE.dateiNichtGeloescht;
+ * die Mangelakte bietet dann den erneuten Versuch (mangelFotoDateiLoeschen).
+ */
+export async function mangelFotoEntfernen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'mangel.foto_entfernen',
+    mangelFotoEntfernenSchema,
+    felder(formData, ['fotoId', 'grund', 'bestaetigt']),
+    async (s, e) => mangelFotos.mangelFotoEntfernen(s, await holeRepository(s), { fotoId: e.fotoId, grund: e.grund }, new Date()),
+    'mangelFotoEntfernen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath(`/maengel/${r.ergebnis.mangelId}`);
+  if (!r.ergebnis.dateiGeloescht) {
+    return { status: 'fehler', id: r.ergebnis.mangelId, meldung: `Foto entfernt. ${MANGEL_FOTO_TEXTE.dateiNichtGeloescht}` };
+  }
+  return { status: 'ok', id: r.ergebnis.mangelId, meldung: 'Foto entfernt' };
+}
+
+/** mangel.foto_entfernen; F-95. Feld fotoId (entferntes Foto). Erneuter Versuch, die Datei zu löschen. */
+export async function mangelFotoDateiLoeschen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'mangel.foto_entfernen',
+    mangelFotoDateiLoeschenSchema,
+    felder(formData, ['fotoId']),
+    async (s, e) => mangelFotos.mangelFotoDateiLoeschen(s, await holeRepository(s), e, new Date()),
+    'mangelFotoDateiLoeschen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath(`/maengel/${r.ergebnis.mangelId}`);
+  return r.ergebnis.dateiGeloescht
+    ? { status: 'ok', id: r.ergebnis.mangelId, meldung: MANGEL_FOTO_TEXTE.dateiGeloescht }
+    : { status: 'fehler', id: r.ergebnis.mangelId, meldung: MANGEL_FOTO_TEXTE.dateiNichtGeloescht };
+}
+
+/** etikett.verwalten + Geltungsbereich, nicht ausgemustert; F-88. Felder geraetId, schreibgeschuetzt ('0'|'1'). */
+export async function nfcBeschrieben(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'etikett.verwalten',
+    nfcBeschriebenSchema,
+    felder(formData, ['geraetId', 'schreibgeschuetzt']),
+    async (s, e) => etiketten.nfcBeschrieben(s, await holeRepository(s), e, new Date()),
+    'nfcBeschrieben',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath(`/geraete/${r.ergebnis.geraetId}`);
+  return {
+    status: 'ok',
+    id: r.ergebnis.geraetId,
+    meldung: r.ergebnis.schreibgeschuetzt ? 'NFC-Aufkleber beschrieben und schreibgeschützt.' : 'NFC-Aufkleber beschrieben.',
+  };
 }

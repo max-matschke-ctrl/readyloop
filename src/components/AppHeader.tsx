@@ -1,8 +1,10 @@
 import Link from 'next/link';
-import { Bell, ChevronDown, LogOut } from 'lucide-react';
+import { Bell, ChevronDown } from 'lucide-react';
+import { offlineSchluessel } from '@/domain/offline';
 import { can } from '@/domain/rechte';
 import { ROLLE_LABEL, type Sitzung } from '@/domain/types';
-import { abmelden } from '@/server/actions';
+import { AbmeldenKnopf } from './AbmeldenKnopf';
+import { OfflineAbgleich } from './OfflineAbgleich';
 import { PlaketteGlyph } from './PlaketteGlyph';
 
 export type NavSchluessel =
@@ -30,6 +32,8 @@ interface Props {
  * mitarbeiter.einladen ohne mitglied.verwalten (Admin lädt über die Verwaltung ein). Ziele mobil 48 px (§6.1).
  * I3 (E-8): ein Punkt „Erinnerungen“ bei erinnerung.protokoll; Ziel ADM /admin/erinnerungen, SIF /erinnerungen/protokoll.
  * Aktiv auf allen Unterseiten (Seiten übergeben aktiv="erinnerungen"). Menü: „Benachrichtigungen“ für alle Rollen.
+ * I5 (FE-41): OfflineAbgleich mit dem Schlüssel der Sitzung (Rollen-/Organisationswechsel löscht Offline-Daten,
+ * registriert den Service Worker); Abmelden löscht die Offline-Daten vor dem Absenden.
  * I4c (E-20): „Export“ bei export.erstellen nach „Mängel“, vor „Etiketten“; aktiv auf /export und /export/bericht.
  */
 export function AppHeader({ sitzung, aktiv }: Props) {
@@ -72,6 +76,7 @@ export function AppHeader({ sitzung, aktiv }: Props) {
 
   return (
     <header className="bg-steel text-white [&_:focus-visible]:outline-white">
+      <OfflineAbgleich schluessel={offlineSchluessel(sitzung)} />
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 md:px-6 xl:px-8">
         <Link
           href="/"
@@ -140,15 +145,7 @@ export function AppHeader({ sitzung, aktiv }: Props) {
                   Benachrichtigungen
                 </Link>
               )}
-              <form action={abmelden}>
-                <button
-                  type="submit"
-                  className="flex min-h-12 w-full items-center gap-2 rounded-feld px-3 text-left hover:bg-steel-50"
-                >
-                  <LogOut aria-hidden="true" size={16} strokeWidth={1.75} />
-                  Abmelden
-                </button>
-              </form>
+              <AbmeldenKnopf />
             </div>
           </details>
         </div>

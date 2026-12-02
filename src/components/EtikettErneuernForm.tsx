@@ -1,5 +1,6 @@
 'use client';
 
+import { NFC_ERNEUERN_HINWEIS } from '@/domain/types';
 import { etikettErneuern } from '@/server/actions';
 import { Meldung } from './Meldung';
 import { AbsendenButton, ActionMeldung, FeldFehler, feldProps, useFormularAction } from './formular';
@@ -15,7 +16,16 @@ export function EtikettErneuernForm({ geraetId }: { geraetId: string }) {
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate className="space-y-3">
       <input type="hidden" name="geraetId" value={geraetId} />
-      <Meldung art="warnung" live={false} text="Drucken Sie danach ein neues Etikett und kleben Sie es über den alten.">
+      <Meldung
+        art="warnung"
+        live={false}
+        text={
+          <>
+            <p>Drucken Sie danach ein neues Etikett und kleben Sie es über den alten.</p>
+            <p className="mt-1">{NFC_ERNEUERN_HINWEIS}</p>
+          </>
+        }
+      >
         Der alte Aufkleber wird sofort ungültig.
       </Meldung>
       <div>

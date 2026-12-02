@@ -23,6 +23,7 @@ import { kompaktAussagen, kompaktTexte, unklarHinweis } from '@/domain/kompakt';
 import { geraetUebernehmen, geraetZurueckgeben } from '@/server/actions';
 import { Meldung } from './Meldung';
 import { PlaketteGlyph } from './PlaketteGlyph';
+import { mitVerbindung } from './formular';
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -123,7 +124,8 @@ export function MaAktionen({ kurz, zurueck }: Props) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     startTransition(async () => {
-      const ergebnis = await action(INITIAL_ACTION_STATE, fd);
+      // I5 (F-93): ohne Verbindung Meldung am Ort statt Fehlerseite.
+      const ergebnis = await mitVerbindung(action)(INITIAL_ACTION_STATE, fd);
       startTransition(() => {
         // /meine-geraete: Die Karte verschwindet nach „Zurückgeben“, die Meldung steht oben (§8.13).
         if (melden && ergebnis.status === 'ok') melden(ergebnis, kurz.bezeichnung);

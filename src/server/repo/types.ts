@@ -20,6 +20,7 @@ import type {
   GbuDokument,
   Geraet,
   GeraetDokument,
+  MangelFoto,
   GeraetImport,
   GeraetPruefart,
   GeraetToken,
@@ -360,4 +361,24 @@ export interface Repository {
    *  Ereignis). Demo: speichert Inhalt im Prozess und `ereignis`. */
   speichereDokument(dokument: GeraetDokument, inhalt: Uint8Array, ereignis: Ereignis): Promise<void>;
   holeDokumentInhalt(dokumentId: Id): Promise<{ dokument: GeraetDokument; inhalt: Uint8Array } | null>;
+
+  // I5 (§20.6, F-94–F-96)
+  /** Fotos eines Mangels inkl. entfernte, nach hochgeladenAm. Supabase: RLS app.sieht_mangel. */
+  listeMangelFotos(mangelId: Id): Promise<MangelFoto[]>;
+  /** Supabase: Upload in Bucket `mangel_fotos` ({org}/{geraet}/{mangel}/{id}.{endung}), danach RPC mangel_foto_anlegen
+   *  (Trigger: Stempel, ≤ 3, Ereignis; `ereignis` ignoriert). Demo: speichert Inhalt im Prozess und `ereignis`. */
+  speichereMangelFoto(foto: MangelFoto, inhalt: Uint8Array, ereignis: Ereignis): Promise<void>;
+  /** Nur Metadaten (ohne Datei), auch entfernte. Supabase: RLS app.sieht_mangel. */
+  holeMangelFoto(fotoId: Id): Promise<MangelFoto | null>;
+  /** null auch bei entferntem Foto. */
+  holeMangelFotoInhalt(fotoId: Id): Promise<{ foto: MangelFoto; inhalt: Uint8Array } | null>;
+  /**
+   * Supabase: RPC mangel_foto_entfernen (nur ADM), danach Datei per Service-Rolle löschen und als gelöscht markieren.
+   * Demo: Inhalt löschen, entfernt_* setzen. dateiGeloescht = false: Zeile entfernt, Datei noch vorhanden.
+   */
+  entferneMangelFoto(daten: { fotoId: Id; grund: string; jetzt: Date; ereignis: Ereignis }): Promise<{ dateiGeloescht: boolean }>;
+  /** Erneuter Versuch, die Datei eines entfernten Fotos zu löschen (F-95). true = gelöscht (auch: war schon gelöscht). */
+  loescheEntfernteMangelFotoDatei(fotoId: Id, jetzt: Date): Promise<boolean>;
+  /** Supabase: RPC nfc_beschrieben_protokollieren (`ereignis` → nur geraetId/schreibgeschuetzt). Demo: speichert `ereignis`. */
+  protokolliereNfcBeschrieben(ereignis: Ereignis): Promise<void>;
 }

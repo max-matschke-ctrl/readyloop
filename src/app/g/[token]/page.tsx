@@ -4,7 +4,9 @@ import { cache } from 'react';
 import { AppHeader } from '@/components/AppHeader';
 import { OeffentlicheGeraeteansicht } from '@/components/OeffentlicheGeraeteansicht';
 import { OeffentlicheKopfleiste } from '@/components/OeffentlicheKopfleiste';
+import { OfflineSchnappschuss } from '@/components/OfflineSchnappschuss';
 import { TokenAktionen } from '@/components/TokenAktionen';
+import { offlineQr } from '@/domain/offline';
 import type { Nutzung } from '@/domain/types';
 import { holeSitzung, holeTokenSeite } from '@/server/data';
 
@@ -32,12 +34,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 /**
  * Öffentliche QR-Seite (F-24, US-18, §8.12): ohne Login lesbar. Ohne Sitzung öffentliche Kopfleiste,
  * mit Sitzung die normale. Ungültiger, unbekannter oder ersetzter Token → not-found (404).
+ * I5 (FE-41, F-91 (b)): Offline-Schnappschuss nur mit Sitzung derselben Organisation (offlineQr → sonst null).
  */
 export default async function TokenSeite({ params }: { params: Params }) {
   const { token } = await params;
   const seite = await ladeSeite(token);
   if (!seite) notFound();
   const sitzung = seite.angemeldet ? await holeSitzung() : null;
+  const schnappschuss = offlineQr(sitzung, seite, new Date());
 
   return (
     <>
@@ -48,6 +52,7 @@ export default async function TokenSeite({ params }: { params: Params }) {
       )}
       <main className="mx-auto max-w-[40rem] px-4 py-4 sm:py-6 md:px-6">
         <OeffentlicheGeraeteansicht ansicht={seite.ansicht} aktionen={<TokenAktionen seite={seite} />} />
+        <OfflineSchnappschuss schnappschuss={schnappschuss} />
       </main>
     </>
   );

@@ -34,6 +34,7 @@ import type {
   MangelAnsicht,
   MangelFilter,
   MangelFormularKontext,
+  MangelFotoMime,
   MeinGeraet,
   MitgliedAnsicht,
   OrganisationOption,
@@ -56,6 +57,7 @@ import * as lebenszyklus from './dienste-lebenszyklus';
 import * as importDienste from './dienste-import';
 import * as kiDienste from './dienste-ki';
 import * as maengel from './dienste-maengel';
+import * as mangelFotoDienste from './dienste-mangel-fotos';
 import * as mitarbeiter from './dienste-mitarbeiter';
 import * as verwaltung from './dienste-verwaltung';
 import {
@@ -395,4 +397,15 @@ export async function holeDokumentPdf(id: Id): Promise<{ dateiname: string; inha
   if (!sitzung) return null;
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;
   return dokumentDienste.holeDokumentPdf(sitzung, await holeRepository(sitzung), id);
+}
+
+// --- I5 (§20.7) ---
+
+/** Nur für src/app/api/maengel/fotos/[id]/route.ts. mangel.lesen + Sichtbarkeit des Mangels, nicht entfernt,
+ *  Signatur/SHA-256 passend; sonst null (auch ohne Sitzung). */
+export async function holeMangelFoto(id: Id): Promise<{ mime: MangelFotoMime; dateiname: string; inhalt: Uint8Array } | null> {
+  const sitzung = await leseSitzung();
+  if (!sitzung) return null;
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return mangelFotoDienste.holeMangelFoto(sitzung, await holeRepository(sitzung), id);
 }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { DemoRollenWahl, LoginForm } from '@/components/LoginForm';
 import { Meldung } from '@/components/Meldung';
+import { OfflineAbgleich } from '@/components/OfflineAbgleich';
 import { PlaketteLive } from '@/components/PlaketteLive';
 import { betriebsmodus, heute, holeAnmeldestatus } from '@/server/data';
 import { sichererRuecksprung } from '@/server/pfade';
@@ -36,6 +37,8 @@ export default async function LoginSeite({ searchParams }: { searchParams: SuchP
 
   return (
     <main className="lg:grid lg:min-h-[calc(100dvh-2.125rem)] lg:grid-cols-2">
+      {/* I5 (FE-41, F-91): ohne Sitzung keine Offline-Daten. */}
+      <OfflineAbgleich schluessel={null} />
       <section aria-labelledby="login-marke" className="bg-steel text-white">
         <div className="mx-auto flex max-w-[26rem] items-center gap-4 px-4 py-5 lg:h-full lg:max-w-none lg:flex-col lg:justify-center lg:gap-6 lg:py-16">
           <span className="lg:hidden">

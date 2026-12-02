@@ -8,6 +8,7 @@ import {
   AUFBEWAHRUNG_MAX_JAHRE,
   AUSGEMUSTERT_FEHLER,
   DOKUMENT_MAX_JE_GERAET,
+  MANGEL_FOTO_MAX_JE_MANGEL,
   IMPORT_MAX_ZEILEN,
   KI_MAX_AUFRUFE_TAG,
   PROTOKOLL_PRO_SEITE,
@@ -27,6 +28,7 @@ import {
   type KiEinstellung,
   type KiQuelle,
   type Mangel,
+  type MangelFoto,
   type Nachweis,
   type Uebernahme,
 } from '@/domain/types';
@@ -59,6 +61,8 @@ export class DemoRepository implements Repository {
   private readonly hochgeladen: Id[] = [];
   /** I4e: Reihenfolge der hochgeladenen Betriebsanleitungen (älteste zuerst), gleiche Höchstzahl wie Nachweise. */
   private readonly hochgeladeneDokumente: Id[] = [];
+  /** I5: Reihenfolge der hochgeladenen Mangel-Fotos (älteste zuerst), gleiche Höchstzahl; Demo-Foto bleibt erhalten. */
+  private readonly hochgeladeneFotos: Id[] = [];
 
   constructor(
     private readonly stand: DemoStand,
@@ -860,6 +864,75 @@ export class DemoRepository implements Repository {
     const dokument = this.stand.dokumente.find((d) => d.id === dokumentId);
     const inhalt = this.stand.dokumentInhalte.get(dokumentId);
     return dokument && inhalt ? { dokument: kopie(dokument), inhalt: new Uint8Array(inhalt) } : null;
+  }
+
+  // ---------- I5 (§20.6, F-94–F-97) ----------
+  /** Inkl. entfernte, nach hochgeladenAm. */
+  async listeMangelFotos(mangelId: Id): Promise<MangelFoto[]> {
+    return kopie(
+      this.stand.mangelFotos
+        .filter((f) => f.mangelId === mangelId)
+        .sort((a, b) => a.hochgeladenAm.localeCompare(b.hochgeladenAm) || a.id.localeCompare(b.id)),
+    );
+  }
+
+  /** Wie RPC mangel_foto_anlegen + Trigger: Mangel der Organisation, ≤ 3 nicht entfernte, Gerät aus dem Mangel, unveränderlich. */
+  async speichereMangelFoto(foto: MangelFoto, inhalt: Uint8Array, ereignis: Ereignis): Promise<void> {
+    const m = this.stand.maengel.find((x) => x.id === foto.mangelId);
+    if (!m || m.organisationId !== foto.organisationId) throw new Error('Mangel nicht gefunden');
+    if (this.stand.mangelFotos.some((f) => f.id === foto.id)) throw new Error('Foto existiert bereits');
+    if (this.stand.mangelFotos.filter((f) => f.mangelId === m.id && f.entferntAm === null).length >= MANGEL_FOTO_MAX_JE_MANGEL) {
+      throw new Error('Höchstens 3 Fotos je Mangel');
+    }
+    this.stand.mangelFotos.push(kopie({ ...foto, geraetId: m.geraetId, entferntAm: null, entferntVonName: null, entferntGrund: null, dateiGeloeschtAm: null }));
+    this.stand.mangelFotoInhalte.set(foto.id, new Uint8Array(inhalt));
+    this.hochgeladeneFotos.push(foto.id);
+    while (this.hochgeladeneFotos.length > this.maxPdfs) {
+      const aeltestes = this.hochgeladeneFotos.shift();
+      if (aeltestes !== undefined) this.stand.mangelFotoInhalte.delete(aeltestes);
+    }
+    this.stand.ereignisse.push(kopie(ereignis));
+  }
+
+  async holeMangelFoto(fotoId: Id): Promise<MangelFoto | null> {
+    const foto = this.stand.mangelFotos.find((f) => f.id === fotoId);
+    return foto ? kopie(foto) : null;
+  }
+
+  async holeMangelFotoInhalt(fotoId: Id): Promise<{ foto: MangelFoto; inhalt: Uint8Array } | null> {
+    const foto = this.stand.mangelFotos.find((f) => f.id === fotoId);
+    const inhalt = this.stand.mangelFotoInhalte.get(fotoId);
+    return foto && foto.entferntAm === null && inhalt ? { foto: kopie(foto), inhalt: new Uint8Array(inhalt) } : null;
+  }
+
+  /** Wie RPC mangel_foto_entfernen: einmalig; Inhalt wird gelöscht, die Zeile bleibt mit Grund. */
+  async entferneMangelFoto({ fotoId, grund, jetzt, ereignis }: { fotoId: Id; grund: string; jetzt: Date; ereignis: Ereignis }): Promise<{ dateiGeloescht: boolean }> {
+    const foto = this.stand.mangelFotos.find((f) => f.id === fotoId);
+    if (!foto) throw new Error('Foto nicht gefunden');
+    if (foto.entferntAm !== null) throw new Error('Das Foto wurde bereits entfernt.');
+    const g = grund.trim();
+    if (g.length < 10 || g.length > 500) throw new Error('Grund 10 bis 500 Zeichen');
+    foto.entferntAm = jetzt.toISOString();
+    foto.entferntVonName = ereignis.akteurName;
+    foto.entferntGrund = g;
+    this.stand.ereignisse.push(kopie(ereignis));
+    return { dateiGeloescht: await this.loescheEntfernteMangelFotoDatei(fotoId, jetzt) };
+  }
+
+  /** Wie Supabase: Datei löschen, danach markieren. Die Datei liegt im Prozess, das Löschen gelingt immer. */
+  async loescheEntfernteMangelFotoDatei(fotoId: Id, jetzt: Date): Promise<boolean> {
+    const foto = this.stand.mangelFotos.find((f) => f.id === fotoId);
+    if (!foto || foto.entferntAm === null) throw new Error('Das Foto ist nicht entfernt.');
+    this.stand.mangelFotoInhalte.delete(fotoId);
+    foto.dateiGeloeschtAm ??= jetzt.toISOString();
+    return true;
+  }
+
+  /** Wie RPC nfc_beschrieben_protokollieren: nicht bei ausgemusterten Geräten. */
+  async protokolliereNfcBeschrieben(ereignis: Ereignis): Promise<void> {
+    if (ereignis.typ !== 'nfc_beschrieben' || ereignis.geraetId === null) throw new Error('Ungültiges Ereignis');
+    this.nichtAusgemustert(ereignis.geraetId);
+    this.stand.ereignisse.push(kopie(ereignis));
   }
 }
 

@@ -1,6 +1,6 @@
 # Backlog Readyloop
 
-Stand 01.12.2026, zweite Runde (I3M, I3, I3K, I4a, I4b erledigt, main b7c6833; Branch `inkrement-4`. **Geplant (Max 01.12.2026): I4c Export zuerst, dann I4d Sofortmeldung, I4e Gerätelebenszyklus**; dazu FE-15a (freigegeben) und Rest R-I3-1. Pakete §16, Vertrag §17; spätere Inkremente §18. Offen: Gates G-4/G-5/G-5a/G-6/G-7, neu G-5b) · Anforderungen: `docs/requirements.md` (IDs R-xx, P-xx, F-x, US-xx, Q-x)
+Stand 02.12.2026: I1–I4 erledigt (main 2217b6d). **Geplant (Freigabe Max 02.12.2026): Inkrement 5** – NFC, PWA, Offline-Lesen, Foto zum Mangel auf Branch `inkrement-5`; Pakete §19, Vertrag §20, neues Gate G-5c. Vorher: Stand 01.12.2026, zweite Runde (I3M, I3, I3K, I4a, I4b erledigt, main b7c6833; Branch `inkrement-4`. **Geplant (Max 01.12.2026): I4c Export zuerst, dann I4d Sofortmeldung, I4e Gerätelebenszyklus**; dazu FE-15a (freigegeben) und Rest R-I3-1. Pakete §16, Vertrag §17; spätere Inkremente §18. Offen: Gates G-4/G-5/G-5a/G-6/G-7, neu G-5b) · Anforderungen: `docs/requirements.md` (IDs R-xx, P-xx, F-x, US-xx, Q-x)
 
 ## 1. Inkremente
 
@@ -16,11 +16,11 @@ Stand 01.12.2026, zweite Runde (I3M, I3, I3K, I4a, I4b erledigt, main b7c6833; B
 | **I4c** | **Export zum Stichtag (als Nächstes, Kern des Kaufgrunds):** Excel (4 Blätter), Prüfbericht als Druckseite („Als PDF speichern“), ZIP im Browser mit Excel und Nachweis-PDFs, Stichtag rückwirkend bis 10 Jahre (Rekonstruktion aus Ereignissen), Protokoll `export_erstellt`, Grenzen; dazu **FE-15a** einfarbige Plakette (freigegeben) | R-25, R-20, P-13; F-66–F-73; US-15, US-55–US-59, US-67; Q-85–Q-91, Q-106 | Pakete §16.1, Vertrag §17 |
 | **I4d** | **Sofortmeldung gefährlicher Mangel:** Mail sofort an VER des Bereichs, Sifa in Kopie (Ersatzregel wie F-33), Pflichtmail, datensparsam (Rolle statt Name, ohne Beschreibung), Idempotenz, Nachholung im Erinnerungslauf, Versandprotokoll; dazu Rest **R-I3-1** („in Summe genannt“) | R-12, R-17, R-45, P-14; F-74–F-78; US-60, US-61, US-68; Q-92–Q-97 | Pakete §16.2, Vertrag §17 |
 | **I4e** | **Gerätelebenszyklus:** Ausmustern (löst Zuordnung/Übernahme, nichts gelöscht) und Rücknahme, Sperren für ausgemusterte Geräte, Stammdaten und Kategorie ändern, Aufbewahrungs-Nachfrist (ohne Löschung), Betriebsanleitung als PDF je Gerät | R-02, R-08, R-18, R-22; F-79–F-85; US-62–US-66; Q-98–Q-105; Gate G-5b | Pakete §16.3, Vertrag §17 |
-| I5 | NFC (gleicher Token wie QR), PWA-Manifest, Offline-Lesen, Foto zum Mangel | R-03 (NFC), R-20 (NFC), R-21, R-38 (PWA) | |
+| **I5** | **NFC, PWA, Offline-Lesen, Foto zum Mangel (freigegeben Max 02.12.2026):** NFC-Aufkleber mit derselben URL wie QR (extern beschrieben, URL-Liste + Bestellhinweis, Web NFC auf Android als Komfort), Web-App-Manifest und Icons, Service Worker nur für Offline-Lesen von „Meine Geräte“ und zuletzt geöffneten QR-Seiten (Stand-Hinweis, kein „Verwendbar“ bei veralteten Daten, Löschen bei Abmelden/Rollenwechsel, 7 Tage), keine Offline-Schreibvorgänge, bis 3 Fotos je Mangel (im Browser verkleinert, serverseitig geprüft, ohne EXIF/GPS, privat, Entfernen durch ADM) | R-03 (NFC, Offline), R-12 (Foto), R-20 (NFC), R-21 (nur Lesen), R-38 (PWA), R-45, P-15, P-16; F-86–F-97; US-69–US-78; Q-107–Q-124; Gate G-5c | Pakete §19, Vertrag §20 |
 | I6 | Sammelupload Prüfdienstleister, Import Prüfgeräte-Dateien | R-28, R-29 | KI-Import nach I4b verschoben |
 | I7 | Should/Could-Rest: überwachungsbedürftige Anlagen, ISO-Berichte, Kontrollen, Elektro-Messwerte, API, Mehrsprachigkeit | R-13, R-14, R-15, R-26, R-33, R-41 | |
 
-Pilot-Gates G-1 bis G-7 (inkl. G-5a für den Import, G-5b für I4c–I4e) siehe `docs/requirements.md` §4.
+Pilot-Gates G-1 bis G-7 (inkl. G-5a für den Import, G-5b für I4c–I4e, G-5c für I5) siehe `docs/requirements.md` §4.
 
 ## 2. Inkrement 1 – Pakete (erledigt, auf main)
 
@@ -6131,8 +6131,504 @@ Keine neuen. Mail wie I3 (`RESEND_*`, `MAIL_*`, `NEXT_PUBLIC_SITE_URL`); die Sof
 
 **I4 Rest** – in §16 geplant (I4c, I4d, I4e). Kandidaten danach: Sammel-Freigabe von GBU-Fristen nach einem Import (Q-69); signierter Direkt-Upload/-Download für Nachweise und Dokumente (Q-104, abhängig vom G-5b-Befund); Liste „Exporte“ für ADM (Q-91); Löschfunktion nach Nachfrist (Q-100, nach Juristen-Klärung); Prüfart nachträglich hinzufügen (Q-101).
 
-**I5 NFC, PWA, Offline** – BE: NFC-Tags mit derselben Token-URL wie QR. FE: PWA-Manifest, Service Worker (Offline-Lesen „Meine Geräte“ und zuletzt geöffnete QR-Seiten), Foto zum Mangel.
+**I5 NFC, PWA, Offline** – in §19 geplant (Pakete), Vertrag §20. Kandidaten danach: Offline-Erfassung (Q-107), Schalter „Offline verfügbar machen“ (Q-110), serverseitiges Neukodieren von Fotos (Q-113), Fotos im Export (Q-116), Fotosymbol in der Mängelliste (Q-121).
 
 **I6 Prüfdienstleister** – BE: Sammelupload; Import Prüfgeräte-CSV/XML über Inventarnummer (nutzt die Import-Strecke aus I4a). FE: Upload, Prüf- und Bestätigungsmaske. (KI-Import nach I4b vorgezogen.)
 
 **I7 Should/Could-Rest** – nach Pilotfeedback priorisieren.
+
+## 19. Inkrement 5 – NFC, PWA, Offline-Lesen, Foto zum Mangel – Pakete
+
+Fachregeln F-86 bis F-97, User Stories US-69 bis US-78, P-15/P-16, Rechte-Matrix (Zeilen I5), RLS I5, Datenmodell (`mangel_foto`, Offline-Schnappschuss), Datenkatalog §6a, offene Fragen Q-107 bis Q-124, Gate G-5c: `docs/requirements.md`. Vertrag: §20 unten. Freigabe Max 02.12.2026.
+
+**Reihenfolge der Teile:** Vertrag (BE-60) → drei unabhängige Stränge, die parallel laufen dürfen: **A Foto zum Mangel** (BE-62 → BE-63 → FE-42 → FE-43), **B PWA/Offline** (BE-61 → FE-40 → FE-41, dazu BE-64 für das Abmelden), **C NFC** (BE-61 → FE-44, Ereignis über BE-64). Migration BE-65 parallel ab BE-60; BE-66 am Ende. Ein QA-Lauf QA-9, dann Commit.
+
+**Nicht in dieser Runde:** Offline-Schreibvorgänge/Synchronisierung, Push, Background Sync, eigener NFC-Token, Scan-Zählung, Fotos an Nachweisen/Anlässen, Fotos für MA/QR-Seite/Mails/Export, serverseitiges Neukodieren (`sharp`), signierter Direkt-Upload (Q-104), neue npm-Abhängigkeiten.
+
+### 19.0 Code-Stand (geprüft 02.12.2026, main 2217b6d)
+
+| Thema | Befund | Folge |
+|---|---|---|
+| Token/URL | `src/server/token.ts`: `neuerToken()` 16 Byte base64url, `tokenUrl()` = `{NEXT_PUBLIC_SITE_URL ∣∣ http://localhost:3000}/g/{token}`, `kurzUrl()` | NFC nutzt exakt `Etikett.url` bzw. `GeraetNutzung.etikett.url`; **kein** neuer Token, keine Migration für NFC außer Ereignistyp |
+| QR-Seite | `src/app/g/[token]/page.tsx` dynamisch, `holeTokenSeite` → `TokenSeite { ansicht, angemeldet, andereOrganisation, kurz, akteUrl }`; Middleware setzt `Cache-Control: no-store` für `/g/*` (`src/server/kopfzeilen.ts`) | SW speichert kein HTML (F-90); Schnappschuss schreibt die Seite selbst aus `seite.ansicht` (F-91). `OeffentlicheGeraeteansicht.pruefarten[].letzterNachweis.prueferName` muss beim Schnappschuss wegfallen |
+| Meine Geräte | `src/app/meine-geraete/page.tsx` → `listeMeineGeraete()` → `MeinGeraet[]` (`GeraetStatusKern` + `bezug`) | Schnappschuss über `offlineMeineGeraete(sitzung, geraete, jetzt)` (rein) |
+| Kompakt | `src/domain/kompakt.ts`: `kompaktAussagen(kern)`, `kompaktTexte(a)`, `unklarHinweis(a)` | Offline-Anzeige baut darauf auf, keine zweite Statuslogik |
+| Etiketten | `/etiketten` → `holeEtiketten` → `EtikettenErgebnis { etiketten: Etikett[] }` mit `url`; Druck-CSS `src/app/etiketten/druck.css` | CSV im Browser aus `etiketten` (F-87), Abschnitt `print:hidden` |
+| Geräteakte Etikett | `src/components/NutzungAbschnitt.tsx` zeigt `nutzung.etikett` und bindet `EtikettErneuernForm` ein | NFC-Abschnitt dort (FE-44) |
+| Mangel melden | `MangelMeldenForm` (Client, `useGeprueftesFormular(mangelMelden)`), Action `mangelMelden` liest `felder(formData, ['geraetId','schwere','beschreibung'])`; Büro: `MangelForm` + `mangelErfassen` | `fotos` per `formData.getAll('fotos')` (mehrere Dateien), leere Dateien (Größe 0) verwerfen |
+| Datei-Upload | `dokumentHochladen` (Action + `src/server/dienste-dokumente.ts`): `z.file()`, Magic Bytes, SHA-256 (`src/server/pdf.ts` `sha256Hex`), `HOSTING_UPLOAD_GRENZE_BYTES` 4,5 MB bei `VERCEL=1`; Route `/api/dokumente/[id]` mit `private, no-store`, `nosniff`, `sandbox` | Fotos nach demselben Muster; Grenze 4 MB je Anfrage |
+| Abmelden | `abmelden()` in `src/server/actions.ts` → `redirect('/login')`; Demo-Rolle über `setzeDemoRolle` | `abmelden` → `redirect('/api/sitzung/beendet')` (BE-64) |
+| PWA | kein Manifest, kein Service Worker, nur `src/app/icon.svg`; `viewport.themeColor` `#44546a` in `layout.tsx` | FE-40 |
+| Tests | `vitest` mit `environment: node`, Muster `tests/**/*.test.ts` und `src/**/*.test.ts` | FE-Tests als `.ts` mit Attrappen (Cache API, `NDEFReader`, Service-Worker-`self`) |
+| Ereignisse | `EREIGNIS_TYPEN` endet mit `dokument_hochgeladen`; `VerlaufListe.beschreibung()` erschöpfender `switch` | BE-60 ergänzt drei minimale `case`-Zweige (wie BE-42/BE-52) |
+
+### 19.0.1 Dateibesitz
+
+| Besitzer | Dateien |
+|---|---|
+| backend-dev | `src/domain/**` (neu `offline.ts`, `nfc.ts`), `src/server/**` (neu `bild.ts`, `dienste-mangel-fotos.ts`), `src/app/api/**` (neu `api/maengel/fotos/[id]/route.ts`, `api/sitzung/beendet/route.ts`), `supabase/**`, `tests/**`; **ausnahmsweise** die minimalen `case`-Zweige in `src/components/VerlaufListe.tsx` nur in BE-60 |
+| frontend-dev | FE-40: `src/app/manifest.ts`, `src/app/apple-icon.tsx`, `src/app/pwa-icon/[variante]/route.tsx`, `src/app/layout.tsx`, `public/sw.js`, `src/app/offline/page.tsx`, `src/components/OfflineAnsicht.tsx`, `src/components/offline-speicher.ts`, `src/components/offline-speicher.test.ts`, `src/components/sw.test.ts` (alle neu außer `layout.tsx`) · FE-41: `src/components/{OfflineAbgleich,OfflineSchnappschuss,AppInstallHinweis}.tsx` (neu), `src/components/AppHeader.tsx`, `src/components/OeffentlicheKopfleiste.tsx`, `src/components/AbmeldenForm.tsx`, `src/components/formular.tsx`, `src/app/login/page.tsx`, `src/app/meine-geraete/page.tsx`, `src/app/g/[token]/page.tsx` · FE-42: `src/components/FotoAuswahl.tsx`, `src/components/bild-verkleinern.ts`, `src/components/bild-verkleinern.test.ts` (neu), `src/components/MangelMeldenForm.tsx`, `src/components/MangelForm.tsx` · FE-43: `src/app/maengel/[id]/page.tsx`, `src/components/{MangelFotos,MangelFotoNachreichenForm,MangelFotoEntfernenForm}.tsx` (neu), `src/components/VerlaufListe.tsx` · FE-44: `src/components/NfcAufkleber.tsx`, `src/components/nfc-web.ts`, `src/components/nfc-web.test.ts`, `src/components/NfcListe.tsx` (neu), `src/components/NutzungAbschnitt.tsx`, `src/components/EtikettErneuernForm.tsx`, `src/app/etiketten/page.tsx` |
+| designer | `docs/design/**` (neu `designsystem-i5.md`, `umsetzung-i5.md`) |
+| niemand ohne Absprache | `package.json` + Lockfile (**keine** neue Abhängigkeit in I5), `next.config.*`, `tsconfig.json`, `eslint.config.*`, `src/middleware.ts`, `src/app/globals.css`, `vercel.json`, `.env.example` (keine neuen Variablen) |
+
+- **Parallel möglich (keine gemeinsamen Dateien):** BE-61, BE-62, BE-65 nach BE-60 untereinander; FE-40, FE-42, FE-44 untereinander (nach BE-60 und D-I5); FE-43 zu FE-40/FE-41/FE-44; Backend-Strang zu Frontend-Strang jederzeit nach BE-60.
+- **Nacheinander:** BE-63 nach BE-62 · BE-64 nach BE-63 (gemeinsame `actions.ts`, Demo-Repository) · BE-66 nach BE-64 und BE-65 · FE-41 nach FE-40 (`offline-speicher.ts`) · FE-43 nach FE-42 (`FotoAuswahl.tsx`) · FE-40-Anzeige mit echter Logik ab BE-61 (vorher Stubs, Typecheck grün) · FE-43/FE-42 mit Daten ab BE-63 · FE-44 Ereignis ab BE-64.
+- Migration (Zeitstempel fest): `20261208000000_inkrement5.sql` (BE-65). Ersetzt den `ereignis.typ`-Check und enthält alle bisherigen Typen plus `mangel_foto_hinzugefuegt`, `mangel_foto_entfernt`, `nfc_beschrieben`. Statischer Test in eigener Datei `tests/migration-inkrement5.test.ts`; `tests/migration.test.ts` bleibt unverändert grün (`grant … to anon` weiterhin genau einmal).
+
+### 19.0.2 Designer zuerst (D-I5)
+
+Der designer liefert `docs/design/designsystem-i5.md` und `docs/design/umsetzung-i5.md` (Pakete D-I5a PWA/Offline, D-I5b Foto, D-I5c NFC). Ohne Lieferung gelten die Defaults rechts. Erkennungszeichen bleibt die Prüfplakette (`docs/design/corporate-design.md`).
+
+| Paket | Designer vorher? | Was der designer liefert | Default ohne Lieferung |
+|---|---|---|---|
+| FE-40 Icons, Manifest, Offline-Seite | ja (D-I5a) | App-Icon aus der Prüfplakette (Varianten `any` und maskable mit Sicherheitszone 80 %, 180 px Apple), `theme_color`/`background_color`; Offline-Seite: Band „Offline – Stand von …“ (Farbe, Symbol, nicht nur Farbe), Gerätekarte offline (drei Aussagen wie I3K, Zusatzzeile „laut Stand“), Zustand „veraltet“, Leerzustände, Knopf „Erneut laden“ | Icon = Plakette `icon.svg` auf `paper`, Band im Stil `Meldung art="warnung"`, Karten wie `MeinGeraetKarte` ohne Aktionen |
+| FE-41 Install-Hinweis, Offline-Meldung in Formularen | ja, klein (D-I5a) | eingeklappter Hinweis „Als App auf dem Startbildschirm“ (zwei kurze Anleitungen); Fehlermeldung „Keine Verbindung …“ | `Unteraufklapper`; `Meldung art="fehler"` |
+| FE-42 Fotoauswahl | ja (D-I5b) | Feld „Fotos (optional, bis 3)“ mit Hinweis „keine Personen“, Knopf ≥ 48 px, Miniaturen 72 px mit „Entfernen“, Verarbeitungszustand, Fehlerzeilen je Foto, Platz im MA-Formular über der festen Aktionsleiste | `FeldGruppe` + Raster aus Miniaturen |
+| FE-43 Fotos in der Mangelakte | ja, klein (D-I5b) | Galerie im Mangelkopf (Miniaturen 96 px, Link auf Bild), entfernte Fotos als Platzhalter mit Grund, Disclosures „Foto nachreichen“ und „Foto entfernen“ (ADM, Begründung) | `Unteraufklapper` wie „Behebung eintragen“ |
+| FE-44 NFC | ja, klein (D-I5c) | Abschnitt in der Geräteakte unter „Aufkleber“: zwei Aktionen, Wartezustand „Aufkleber an die Rückseite des Handys halten“, Ergebnisse `passt`/`alte_adresse`/`fremd`/`leer`; Abschnitt „NFC-Aufkleber“ auf `/etiketten` (Bestellhinweis als Liste, CSV-Knopf) | Disclosure-Muster E-5 („Aufkleber erneuern“), `Meldung` für Ergebnisse |
+
+### 19.0.3 Reihenfolge
+
+```
+BE-60 ──┬── BE-62 ── BE-63 ── BE-64 ──┐
+        ├── BE-61 ──────────────────────┼── BE-66 ──┐
+        └── BE-65 ──────────────────────┘           │
+D-I5 ──┬── FE-40 ── FE-41 ─────────────────────────┤
+       ├── FE-42 ── FE-43 ─────────────────────────┼── QA-9 ── Commit
+       └── FE-44 ──────────────────────────────────┘
+(FE kompiliert gegen die Stubs aus BE-60; Offline-Logik ab BE-61, Foto-Daten ab BE-63, NFC-Ereignis und Abmelden ab BE-64)
+```
+
+| Paket | Besitzer | Inhalt | Hängt ab von | Parallel |
+|---|---|---|---|---|
+| BE-60 | backend-dev | Vertrag I5: Typen, Schemas, Rechte, Stubs `offline.ts`/`nfc.ts`/`bild.ts`, Repository-Interfaces + Stubs, `data.ts`/`actions.ts`-Stubs, `VerlaufListe`-Minimalfälle | – | – |
+| BE-61 | backend-dev | Domäne Offline (Schnappschuss, Anzeige, Schlüssel) und NFC (Prüfen, CSV, NDEF-Länge) + Tests | BE-60 | ja (BE-62, BE-65, alle FE) |
+| BE-62 | backend-dev | Bildprüfung: Signatur, Abmessungen, Metadaten entfernen (JPEG/PNG/WebP), HEIC erkennen + Tests | BE-60 | ja (BE-61, BE-65) |
+| BE-63 | backend-dev | Foto-Dienste (anhängen beim Melden/Erfassen, nachreichen, entfernen, ausliefern), Demo-Speicher und Demo-Foto, `holeMangel` mit Fotos, Actions, Route `/api/maengel/fotos/[id]` + Tests | BE-62 | ja (BE-61, BE-65) |
+| BE-64 | backend-dev | Abmelden über `/api/sitzung/beendet` (Clear-Site-Data), Action/Dienst `nfcBeschrieben`, Demo-Ereignis + Tests | BE-63 | ja (BE-65) |
+| BE-65 | backend-dev | Migration I5: `mangel_foto`, Hilfsfunktionen, RPCs, Bucket `mangel_fotos` + Policies, Ereignistypen, pgTAP, statischer Test | BE-60 | ja (BE-61–BE-64) |
+| BE-66 | backend-dev | Supabase-Repository I5 + Mapping (Fotos mit Storage, Entfernen mit Service-Rolle, NFC-RPC) | BE-64, BE-65 | – |
+| D-I5 | designer | D-I5a, D-I5b, D-I5c nach 19.0.2 | – | ja |
+| FE-40 | frontend-dev | Manifest, Icons, `layout`-Metadaten, `public/sw.js`, Offline-Seite, Cache-Helfer + Tests | BE-60, D-I5a | ja (FE-42, FE-44) |
+| FE-41 | frontend-dev | SW-Registrierung, Schlüssel-Abgleich, Schnappschüsse schreiben, Abmelden löscht, Install-Hinweis, Offline-Meldung in Formularen | FE-40 | ja (FE-42–FE-44) |
+| FE-42 | frontend-dev | Fotoauswahl mit Verkleinerung im Browser in „Mangel melden“ und „Mangel erfassen“ | BE-60, D-I5b | ja (FE-40, FE-41, FE-44) |
+| FE-43 | frontend-dev | Fotos in der Mangelakte, nachreichen, entfernen; Verlaufstexte I5 | FE-42 | ja (FE-40, FE-41, FE-44) |
+| FE-44 | frontend-dev | NFC: Web NFC beschreiben/prüfen in der Akte, URL-Liste + Bestellhinweis auf `/etiketten`, Hinweis beim Erneuern | BE-60, D-I5c | ja (FE-40–FE-43) |
+| QA-9 | test-runner | typecheck, lint, test, build; Demo-Durchlauf US-69–US-78 im Produktionsbuild | alle | – |
+
+---
+
+#### BE-60 Vertrag I5
+
+Dateien: `src/domain/types.ts` (§20.1), `src/domain/schemas.ts` (§20.2), `src/domain/rechte.ts` (§20.3: `mangel.foto_entfernen` → `['admin']`), `src/domain/offline.ts` und `src/domain/nfc.ts` (§20.4: Konstanten, Texte und Typen fertig; Funktionen `throw new Error('nicht implementiert (BE-61)')`), `src/server/bild.ts` (§20.5, Stubs `… (BE-62)`), `src/server/repo/types.ts` (§20.6), Demo- und Supabase-Repository (neue Methoden `throw … (BE-63/BE-64/BE-66)`), `src/server/data.ts` (§20.7: `holeMangelFoto` Stub; `holeMangel` liefert vorerst `fotos: []`, `darfFotoNachreichen: false`, `darfFotoEntfernen: false`), `src/server/actions.ts` (§20.8: neue Actions als Stubs mit `{ status: 'fehler', meldung: 'Noch nicht verfügbar.' }`), `src/components/VerlaufListe.tsx` (nur `case 'mangel_foto_hinzugefuegt' | 'mangel_foto_entfernt' | 'nfc_beschrieben'` mit Titel aus `EREIGNIS_LABEL`), `tests/rechte.test.ts`; Literal-Objekte von `MangelAnsicht` in Tests/Demo um die drei neuen Felder ergänzen.
+
+Abnahme: `npm run typecheck` im ganzen Projekt grün; bestehende Tests grün; Rechte-Test: `mangel.foto_entfernen` nur ADM; `can(r, 'mangel.lesen')` unverändert (Foto-Sicht hängt daran).
+
+#### BE-61 Domäne Offline und NFC
+
+Dateien: `src/domain/offline.ts`, `src/domain/nfc.ts`, `tests/offline.test.ts`, `tests/nfc.test.ts`. Rein, kein `Date.now()`, kein `window`; Datumslogik über die bestehenden Hilfen in `src/domain/datum.ts` (Europe/Berlin).
+
+- `offlineSchluessel(sitzung)` = `v1:{benutzer.id}:{organisation.id}:{rolle}`.
+- `offlineEintrag(kern, bezug)` aus `GeraetStatusKern`: `aussagen = kompaktAussagen(kern)`, `nachweise` je Prüfart `{ pruefart, pruefdatum, ergebnis }` **ohne** `prueferName`; keine IDs, kein Bereich.
+- `offlineMeineGeraete(sitzung, geraete, jetzt)` und `offlineQr(sitzung, seite, jetzt)` (→ `null`, wenn `!seite.angemeldet || seite.andereOrganisation`).
+- `offlineAnzeige(eintrag, stand, jetzt)` nach F-92 (Regeln 1–5), Texte über `kompaktTexte` + `OFFLINE_TEXTE`; `offlineAbgelaufen(stand, jetzt)`; `offlineStandText(stand)` → „Stand von 02.12.2026, 08:00 Uhr“.
+- `nfcPruefen(gelesen, aktuelleUrl)`; `ndefNachrichtBytes(url)` (URI-Präfixcodes `https://`=0x04, `http://`=0x03; Kurzdatensatz-Kopf 4 Byte + Präfix 1 Byte + Rest; TLV 2 Byte + Terminator 1 Byte); `nfcCsv(etiketten)` nach F-87; `nfcCsvDateiname(heute)`.
+
+Abnahme (je Fall ein Test):
+- Schnappschuss aus allen Demo-MA-Geräten: `JSON.stringify` enthält keinen Prüfernamen aus den Demo-Nachweisen, keinen Halter-/Melder-Namen, keine Mängelbeschreibung, keine Geräte-ID (UUID-Regex), keinen Bereichsnamen, kein „Stufe“/„Quelle“.
+- `offlineAnzeige` mit `stand` 2026-12-02T07:00Z: `jetzt` +2 h, verwendbar → `verwendbar`, Text enthält „laut Stand 08:00 Uhr“; +12 h exakt → noch frisch; +12 h + 1 min → `unklar`/`veraltet`, kein Text „Verwendbar“; `nicht_verwenden` + 3 Tage → bleibt „Nicht verwenden – …“; `naechsteFaelligkeit` 2026-12-02, `jetzt` 2026-12-03T06:00Z (Berlin 07:00) → „Nicht verwenden – Prüfung überfällig“, „Prüfung überfällig seit 03.12.2026“; 7 Tage exakt → angezeigt, 7 Tage + 1 min → `null`.
+- `offlineQr`: anonym → `null`; andere Organisation → `null`; sonst `token` gesetzt.
+- `nfcPruefen`: gleiche URL → `passt`; gleiche Origin `/g/{anderer22}` → `alte_adresse`; `https://example.org` → `fremd`; `null`/leer → `leer`; abschließender Schrägstrich oder Großschreibung der Domain → `passt` (URL-Normalisierung).
+- `ndefNachrichtBytes('https://app.readyloop.de/g/' + 22 Zeichen)` < 60 und ≤ 144; 200 Zeichen → > 144.
+- `nfcCsv`: BOM, Kopf, `;`, Anführungszeichen-Escaping (`"` → `""`), Formel-Präfix `'`, Zeilenende `\r\n`.
+
+#### BE-62 Bildprüfung und Metadaten
+
+Dateien: `src/server/bild.ts`, `tests/bild.test.ts`, `tests/fixtures/bilder.ts` (Bytes im Code erzeugt: minimales JPEG mit APP1-EXIF inkl. GPS-IFD, APP13 und COM; PNG mit `tEXt`/`eXIf`; WebP `VP8X` mit `EXIF`/`XMP `; HEIC-`ftyp`-Kopf; abgeschnittene Dateien). Nur `node:crypto`, keine neue Abhängigkeit, kein Logging von Inhalten.
+
+- `erkenneBildTyp(bytes)`: `jpeg` (`FF D8 FF`), `png` (8-Byte-Signatur), `webp` (`RIFF….WEBP`), `heic` (`ftyp` mit `heic`/`heix`/`hevc`/`heif`/`mif1`/`msf1`), sonst `null`.
+- `bildAbmessungen(bytes, typ)`: JPEG aus SOF0–SOF15 (außer DHT/JPG/DAC), PNG aus `IHDR`, WebP aus `VP8 `/`VP8L`/`VP8X`.
+- `entferneMetadaten(bytes, typ)`: nach F-94; JPEG-Segmente bis SOS durchlaufen, danach Rest unverändert; PNG-Chunks mit CRC unverändert übernehmen; WebP RIFF-Größe neu berechnen, `VP8X`-Flags für EXIF/XMP löschen. Ungültige Struktur → Fehler.
+- `pruefeMangelFoto(datei)`: Reihenfolge leer → Größe → Typ (HEIC eigene Meldung) → Abmessungen → Metadaten → SHA-256; Ergebnis `BildPruefung` (§20.5).
+
+Abnahme: EXIF-JPEG → Ergebnis enthält kein `Exif\0\0`, kein `http://ns.adobe.com/xap`, kein APP13, kein COM; Bilddaten nach SOS byte-gleich; APP0 und APP2 (ICC) bleiben. PNG ohne `tEXt`/`eXIf`, `IHDR`/`IDAT`/`IEND` byte-gleich. WebP ohne `EXIF`/`XMP `, RIFF-Größe stimmt. HEIC → `code: 'heic'`; PDF → `code: 'format'`; abgeschnittenes JPEG → `code: 'beschaedigt'`; 10 001 px → `code: 'abmessung'`; 4 MB + 1 → `code: 'groesse'`. Idempotent: zweimal bereinigen = einmal. 3 MB-JPEG < 50 ms.
+
+#### BE-63 Foto-Dienste, Demo, Datenzugriff, Route
+
+Dateien: `src/server/dienste-mangel-fotos.ts` (neu, §20.9), `src/server/dienste-mitarbeiter.ts` (`mangelMelden` + Fotos), `src/server/dienste-maengel.ts` (`mangelErfassen` + Fotos; Mangelansicht mit `fotos`, `darfFotoNachreichen`, `darfFotoEntfernen`), `src/server/repo/demo/repository.ts` (Foto-Speicher im Prozess), `src/server/repo/demo/daten.ts` (ein Demo-Foto an einem offenen Lager-Mangel, F-97), `src/server/data.ts` (`holeMangel`, `holeMangelFoto`), `src/server/actions.ts` (`mangelMelden`, `mangelErfassen` lesen `formData.getAll('fotos')`; `mangelFotoNachreichen`, `mangelFotoEntfernen`), `src/app/api/maengel/fotos/[id]/route.ts` (neu, Muster `/api/dokumente/[id]`), `tests/dienste-mangel-fotos.test.ts`, `tests/routen-mangel-fotos.test.ts`, bestehende Tests zu `mangelMelden`/`mangelErfassen` ergänzt.
+
+- `pruefeFotos(dateien)` vor jedem Schreiben: Anzahl ≤ 3 (bzw. Rest bis 3 beim Nachreichen), Summe ≤ `MANGEL_FOTO_MAX_ANFRAGE_BYTES`, je Datei `pruefeMangelFoto`; erster Fehler → Feldfehler `fotos`, nichts gespeichert. Bei `VERCEL=1` und Summe > Grenze dieselbe Meldung.
+- Melden/Erfassen: bestehende Prüfungen → `pruefeFotos` → Mangel speichern (wie bisher, inkl. Sofortmeldung) → je Foto `repo.speichereMangelFoto` mit Ereignis `mangel_foto_hinzugefuegt`; Speicherfehler → Ergebnis `{ ok: true, id, fotoFehler: true }`, Action-Meldung `MANGEL_FOTO_TEXTE.nichtGespeichert`.
+- Nachreichen: `mangel.bearbeiten`, Geltungsbereich, Mangel nicht `behoben`. Entfernen: `mangel.foto_entfernen`, Foto der Organisation, nicht bereits entfernt, Grund 10–500; Demo löscht den Inhalt und setzt `entfernt_*`.
+- `holeMangelFoto(sitzung, repo, id)`: `mangel.lesen` + Sichtbarkeit des Mangels wie `holeMangel`; entfernt → `null`; Signatur/SHA-256 passen nicht → `null`.
+- Route: `runtime = 'nodejs'`, `dynamic = 'force-dynamic'`; 200 mit Kopfzeilen nach F-95, sonst 404 ohne Details.
+
+Abnahme: US-77 und US-78 als Dienst-, Action- und Routentests (Demo, `heute` injiziert): MA meldet mit 1 Foto → 2 Ereignisse; 4 Fotos/PDF/HEIC/zu groß → kein Mangel; Speicherfehler-Attrappe → Mangel da, Meldung; VER Produktion/MA/PRF ohne Zuweisung → Route 404; ADM entfernt → Route 404, `entferntGrund` sichtbar; Nachreichen bei `behoben` → Fehler; Kopfzeilen; `npm run build` ohne Env grün.
+
+#### BE-64 Abmelden mit Clear-Site-Data, NFC-Ereignis
+
+Dateien: `src/app/api/sitzung/beendet/route.ts` (neu), `src/server/actions.ts` (`abmelden` → `redirect('/api/sitzung/beendet')`; `nfcBeschrieben`), `src/server/dienste-etiketten.ts` (`nfcBeschrieben`), `src/server/repo/demo/repository.ts` (`protokolliereNfcBeschrieben`), `tests/sitzung-beendet.test.ts`, `tests/dienste-nfc.test.ts`.
+
+- Route `GET /api/sitzung/beendet`: ohne Sitzungsprüfung (Abmelden ist schon passiert), Antwort 303 `Location: /login`, `Clear-Site-Data: "cache", "storage"`, `Cache-Control: no-store`. Löscht keine Cookies (das macht `abmelden`), liest keine Parameter (kein offener Redirect).
+- `nfcBeschrieben`: `etikett.verwalten` + Geltungsbereich, nicht ausgemustert (`ausgemustertSperre`), Ereignis `nfc_beschrieben` `{ schreibgeschuetzt }`. Erfolg-Meldung „NFC-Aufkleber beschrieben.“ bzw. „NFC-Aufkleber beschrieben und schreibgeschützt.“
+
+Abnahme: Routentest (Status, Kopfzeilen, kein Body mit Daten); `abmelden` leitet auf die Route; Demo: `nfcBeschrieben` VER Lager → Ereignis, VER Produktion/SIF/MA → Fehler, ausgemustertes L-008 → `AUSGEMUSTERT_FEHLER`.
+
+#### BE-65 Migration I5
+
+Dateien: `supabase/migrations/20261208000000_inkrement5.sql`, `supabase/tests/rls_mangel_foto.test.sql`, `tests/sql/rls-szenario-i5.sql`, `tests/migration-inkrement5.test.ts` (neu).
+
+- Tabelle `public.mangel_foto` nach requirements §5 (Checks: `mime in (…)`, `groesse between 1 and 4194304`, `sha256 ~ '^[0-9a-f]{64}$'`, `breite`/`hoehe between 32 and 10000`, `entfernt_grund` 10–500 ⇔ `entfernt_am is not null`), RLS an.
+- `app.sieht_mangel(p_mangel)` (spiegelt `mangel_select`), `app.darf_mangel_foto_anhaengen(p_mangel)` (F-94/§5: `mangel.bearbeiten`-Rollen mit Sicht und nicht behoben **oder** `erfasst_von = auth.uid()` und `erfasst_am ≥ now() - interval '15 minutes'`), beide `security definer`, `search_path` gesetzt, `revoke … from public, anon`.
+- RPC `mangel_foto_anlegen(p_foto jsonb) returns uuid` (prüft Recht, ≤ 3 nicht entfernte, Pfadschema `{org}/{geraet}/{mangel}/{id}.(jpg|png|webp)` passend zu Mime und Zeile, Existenz in `storage.objects` Bucket `mangel_fotos`); RPC `mangel_foto_entfernen(p_foto uuid, p_grund text)` (nur `app.hat_rolle(org, '{admin}')`); RPC `nfc_beschrieben_protokollieren(p_geraet uuid, p_schreibgeschuetzt boolean)` (ADM oder VER des Bereichs, nicht ausgemustert). Alle `security definer`, `grant … to authenticated`, `revoke … from public, anon`.
+- Trigger: BEFORE INSERT stempelt `hochgeladen_*`, setzt `geraet_id` aus dem Mangel; BEFORE UPDATE erlaubt nur den Übergang `entfernt_* null → gesetzt` über den RPC-Kontext (`readyloop.kontext`), sonst `P0001`, auch für `service_role`; BEFORE DELETE verbietet immer. AFTER INSERT/UPDATE schreiben `mangel_foto_hinzugefuegt`/`mangel_foto_entfernt`.
+- Storage: Bucket `mangel_fotos` (`public = false`, `file_size_limit` 4194304, `allowed_mime_types` die drei); Policies INSERT/SELECT nach requirements „RLS I5“; keine UPDATE-Policy; keine DELETE-Policy für `authenticated`.
+- `ereignis.typ`-Check: alle bisherigen + 3 neue.
+
+Abnahme: statisch – RLS an, keine INSERT/UPDATE/DELETE-Policy auf `mangel_foto` für `authenticated`, Bucket privat, neue Funktionen ohne `anon`, Check enthält alle Typen. pgTAP: MA meldet Mangel und legt binnen 15 min ein Foto an → ok + Ereignis; MA nach 16 min oder an fremdem Mangel → 42501; MA SELECT → 0 Zeilen; VER Lager liest Lager-Foto, VER Produktion 0 Zeilen; PRF mit/ohne Zuweisung; viertes Foto → Fehler; behobener Mangel, VER nachreichen → 42501; SIF `mangel_foto_entfernen` → 42501, ADM ok; zweites Entfernen → Fehler; direktes UPDATE/DELETE auch als `service_role` → Fehler; `nfc_beschrieben_protokollieren` VER fremder Bereich bzw. ausgemustert → Fehler.
+
+#### BE-66 Supabase-Repository I5
+
+Dateien: `src/server/repo/supabase/repository.ts`, `src/server/repo/supabase/mapping.ts`, `tests/supabase-mapping.test.ts` (erweitert).
+
+- `speichereMangelFoto`: Upload in `mangel_fotos` unter neuem Pfad (`upsert: false`, `contentType`), danach RPC `mangel_foto_anlegen`; scheitert der RPC, bleibt eine verwaiste Datei ohne Zeile (unsichtbar, da SELECT die Zeile verlangt) – in G-5c dokumentiert, kein DELETE durch `authenticated`.
+- `listeMangelFotos`, `holeMangelFotoInhalt` (Zeile per RLS, Download aus Storage; entfernt → `null`).
+- `entferneMangelFoto`: RPC `mangel_foto_entfernen`, danach Datei mit dem Service-Client (`src/server/supabase/admin.ts`) entfernen; Fehler beim Entfernen der Datei wird protokolliert (ohne Inhalt) und erneut versucht; die Route liefert entfernte Fotos ohnehin nicht.
+- `protokolliereNfcBeschrieben` → RPC. Mapping `MangelFoto`.
+
+Abnahme: Mapping-Tests; Fake-Supabase: RPC-Fehler `42501` → Rechtefehler, `P0001` (ausgemustert) → `AUSGEMUSTERT_FEHLER`; Reihenfolge Upload → RPC. Echter Lauf mit G-5c.
+
+#### FE-40 PWA-Grundlage und Offline-Seite (nach D-I5a)
+
+Dateien: `src/app/manifest.ts`, `src/app/apple-icon.tsx`, `src/app/pwa-icon/[variante]/route.tsx`, `src/app/layout.tsx`, `public/sw.js`, `src/app/offline/page.tsx`, `src/components/OfflineAnsicht.tsx`, `src/components/offline-speicher.ts`, `src/components/offline-speicher.test.ts`, `src/components/sw.test.ts`.
+
+- `manifest.ts` nach F-89; Icons über `ImageResponse` aus `next/og` (keine Binärdateien, keine Abhängigkeit): `/pwa-icon/192`, `/pwa-icon/512`, `/pwa-icon/512-maskable` (`Cache-Control: public, max-age=86400`); `apple-icon.tsx` 180 px. `layout.tsx`: `appleWebApp: { capable: true, title: 'Readyloop', statusBarStyle: 'default' }`, `formatDetection: { telephone: false }`.
+- `public/sw.js` (reines JavaScript, `SW_VERSION`-Konstante): `install` → Shell vorab laden (`/offline` holen, `/_next/static/…`-URLs aus dem HTML ziehen, alles in `readyloop-shell-{SW_VERSION}`), `skipWaiting`; `activate` → fremde `readyloop-shell-*` löschen, `clients.claim()`; `fetch` → nur F-90 (a)/(b), sonst `return` ohne `respondWith`; `message` `shell-aktualisieren` (≤ 1×/h), `alles-loeschen` (alle `readyloop-*`-Caches). Netz-Timeout `OFFLINE_NETZ_TIMEOUT_MS`.
+- `offline-speicher.ts` (Client-Helfer, Cache API mit synthetischen JSON-`Response`s unter `OFFLINE_DATEN_URL`): `schreibeSchnappschuss`, `leseMeineGeraete`, `leseQr(token)`, `leseSchluessel`, `loescheAlles`, Verdrängung auf 20 QR-Einträge, Verwerfen abgelaufener Einträge.
+- `/offline` (statisch, `dynamic = 'force-static'`, `robots` noindex, ohne Sitzung und ohne Serverdaten): `OfflineAnsicht` liest `location.pathname` (`/meine-geraete` bzw. `/g/{token}`), lädt den Schnappschuss, rendert mit `offlineAnzeige` und `offlineStandText` nach F-92 und D-I5a. Keine Formulare.
+
+Abnahme: Manifest-/Icon-Routen 200 mit `image/png`; `sw.test.ts` lädt `public/sw.js` in einer Attrappe von `self`/`caches`/`fetch` und prüft US-75 (kein `respondWith` für Büro-Pfade, `/api/**`, POST, RSC-Anfragen mit Kopf `RSC: 1`) und F-90 (a) (Netzfehler → `/offline` aus dem Cache; Antwort der Seite wird nicht gespeichert); `offline-speicher.test.ts`: Verdrängung, Ablauf, `loescheAlles`; US-73/US-74 Anzeige im Demo-Produktionsbuild (Chrome DevTools offline); 320/1280 px.
+
+#### FE-41 Offline-Anbindung, Abmelden, Formulare (nach FE-40)
+
+Dateien: `src/components/OfflineAbgleich.tsx` (neu), `src/components/OfflineSchnappschuss.tsx` (neu), `src/components/AppInstallHinweis.tsx` (neu), `src/components/AppHeader.tsx`, `src/components/OeffentlicheKopfleiste.tsx`, `src/components/AbmeldenForm.tsx`, `src/components/formular.tsx`, `src/app/login/page.tsx`, `src/app/meine-geraete/page.tsx`, `src/app/g/[token]/page.tsx`.
+
+- `OfflineAbgleich` (Client, Prop `schluessel: string | null`): in `AppHeader` mit `offlineSchluessel(sitzung)`, in `OeffentlicheKopfleiste` und auf `/login` mit `null`. Bei `null` oder abweichendem gespeicherten Schlüssel → `loescheAlles()` und Nachricht `alles-loeschen` an den SW; bei Schlüssel und `process.env.NODE_ENV === 'production'` → `navigator.serviceWorker.register('/sw.js', { scope: '/' })`, danach `shell-aktualisieren`.
+- `OfflineSchnappschuss` (Client, Prop `schnappschuss: OfflineSchnappschuss | null`): schreibt nach dem Mounten; auf `/meine-geraete` mit `offlineMeineGeraete(sitzung, geraete, new Date())`, auf `/g/[token]` mit `offlineQr(sitzung, seite, new Date())` (nur mit Sitzung). Berechnung serverseitig in der Seite, keine neue Datenabfrage.
+- `AbmeldenForm`: vor dem Absenden `loescheAlles()` (höchstens 1 s, dann trotzdem absenden).
+- `formular.tsx` (`useFormularAction`, `useGeprueftesFormular`): bei `navigator.onLine === false` Absenden verhindern und `KEINE_VERBINDUNG` als Formularfehler zeigen; Netzfehler der Action (abgewiesenes Promise) → dieselbe Meldung statt Fehlerseite (F-93). `MangelMeldenForm` zeigt dabei den Gefahrensatz (Text kommt aus `OFFLINE_TEXTE`).
+- `AppInstallHinweis` auf „Meine Geräte“ (eingeklappt, F-89).
+
+Abnahme: US-73–US-76 im Demo-Produktionsbuild: Schnappschuss nach Laden vorhanden; Demo-Rolle wechseln → gelöscht; Abmelden → gelöscht und `Clear-Site-Data` in der Antwort; anonyme QR-Seite → kein SW registriert; „Mangel melden“ offline → Meldung, kein Mangel. `npm run dev` registriert keinen SW.
+
+#### FE-42 Foto beim Melden und Erfassen (nach D-I5b)
+
+Dateien: `src/components/FotoAuswahl.tsx` (neu, Client), `src/components/bild-verkleinern.ts` (neu), `src/components/bild-verkleinern.test.ts` (neu, reine Teile: Zielgröße, Qualitätsstufen, Grenzen), `src/components/MangelMeldenForm.tsx`, `src/components/MangelForm.tsx`.
+
+- `FotoAuswahl` (Props `name='fotos'`, `max`, `state`): `<input type="file" name="fotos" accept="image/jpeg,image/png,image/webp" multiple>`, Hinweis `MANGEL_FOTO_HINWEIS`; mit JavaScript: je Datei `verkleinereFoto(file)` (`createImageBitmap(file, { imageOrientation: 'from-image' })`, Canvas/`OffscreenCanvas`, lange Kante `MANGEL_FOTO_MAX_KANTE`, `toBlob('image/jpeg', 0.8)`, über 1,5 MB erneut 0,7), Ergebnis als `File` `foto-{n}.jpg` per `DataTransfer` zurück ins Feld; Miniaturen (`URL.createObjectURL`, beim Entfernen/Unmount `revokeObjectURL`), „Entfernen“, Zähler „{n} von 3“; Dekodierfehler → HEIC-/Formatmeldung je Datei; Summe > 4 MB → Meldung vor dem Absenden. Ohne JavaScript bleibt das native Feld.
+- In `MangelMeldenForm` unter der Beschreibung; in `MangelForm` (Büro) ebenso. Erfolgsmeldung zeigt `state.meldung` (inkl. `nichtGespeichert`-Fall).
+
+Abnahme: US-77 im Demo-Modus (Chrome Android-Emulation und Desktop; ohne JavaScript ein JPEG); gespeichertes Foto ≤ 1600 px; Feldfehler vom Server erscheinen am Feld `fotos`; Touch-Ziele ≥ 48 px; 320/1280 px.
+
+#### FE-43 Fotos in der Mangelakte (nach FE-42 und D-I5b)
+
+Dateien: `src/app/maengel/[id]/page.tsx`, `src/components/MangelFotos.tsx` (neu), `src/components/MangelFotoNachreichenForm.tsx` (neu, nutzt `FotoAuswahl`), `src/components/MangelFotoEntfernenForm.tsx` (neu), `src/components/VerlaufListe.tsx` (Texte: „Foto zum Mangel hinzugefügt“, „Foto zum Mangel entfernt: {Grund}“, „NFC-Aufkleber beschrieben“ + „(schreibgeschützt)“).
+
+- Galerie aus `mangel.fotos` (Miniatur per `<img src={url}>`, Link auf `url`, Platzhalter für entfernte); Disclosure „Foto nachreichen“ bei `mangel.darfFotoNachreichen`; je Foto „Entfernen“ bei `mangel.darfFotoEntfernen` (Begründung, Pflicht-Checkbox „Die Datei wird endgültig gelöscht.“).
+
+Abnahme: US-78 im Demo-Modus (VER Lager, ADM, PRF); ohne JavaScript bedienbar (Nachreichen mit nativem Feld); 360/1280 px.
+
+#### FE-44 NFC (nach D-I5c)
+
+Dateien: `src/components/NfcAufkleber.tsx` (neu, Client), `src/components/nfc-web.ts` (neu: `webNfcVerfuegbar()`, `schreibeNfc(url, schreibschutz, signal)`, `leseNfc(signal)` über `NDEFReader`; Typen lokal deklariert, da nicht in `lib.dom`), `src/components/nfc-web.test.ts` (neu, Attrappe `NDEFReader`), `src/components/NfcListe.tsx` (neu, Client: CSV per `Blob` + `nfcCsv`), `src/components/NutzungAbschnitt.tsx`, `src/components/EtikettErneuernForm.tsx` (Satz aus F-86), `src/app/etiketten/page.tsx` (Abschnitt „NFC-Aufkleber“ mit `print:hidden`, `NFC_BESTELLHINWEIS`, `NfcListe`, Längenhinweis über `ndefNachrichtBytes`).
+
+- `NfcAufkleber` (Props `geraetId`, `url`, `demo`): rendert nur bei `webNfcVerfuegbar()` die Aktionen „beschreiben“ (Checkbox Schreibschutz, Default an) und „prüfen“ nach F-88; sonst den Hinweissatz. Nach erfolgreichem Kontroll-Lesen ruft er `nfcBeschrieben` (FormData `geraetId`, `schreibgeschuetzt`). Eingebunden in `NutzungAbschnitt` neben dem Etikett, nur wenn `nutzung.etikett` gesetzt und das Gerät nicht ausgemustert ist.
+
+Abnahme: US-69–US-71 (Demo: CSV und Hinweise; Web-NFC-Teil über `nfc-web.test.ts` mit Attrappe; echtes Gerät in G-5c); Etiketten-Druckvorschau ohne NFC-Abschnitt; Desktop-Chrome zeigt den Hinweissatz statt der Aktionen.
+
+#### QA-9
+
+`npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (a) ohne Env, (b) mit Dummy-Supabase-Env. Demo-Durchlauf im Produktionsbuild (`READYLOOP_DEMO=1 npm run build && READYLOOP_DEMO=1 npm start`): Manifest/Icons, Installierbarkeit in Chrome (US-72); MA „Meine Geräte“ online, dann offline (DevTools) inkl. veraltet per manipuliertem `stand` (US-73); QR-Seite als VER online/offline, anonym ohne SW (US-74); Abmelden und Rollenwechsel löschen (US-75); Mangel melden offline (US-76); Foto melden mit/ohne JavaScript, Fotos als VER/ADM/PRF/MA prüfen, entfernen (US-77, US-78); `/etiketten` CSV, Erneuern-Hinweis (US-69, US-70); Web-NFC-Tests grün (US-71). Ergebnis-Datei eines Demo-Fotos mit `exiftool` o. ä. prüfen, falls vorhanden. Supabase-Durchlauf und pgTAP nur mit lokaler Supabase, sonst als offen melden (G-5c); Gerätetests Android/iPhone als offen melden (G-5c).
+
+## 20. TypeScript-Vertrag Inkrement 5
+
+Verbindlich für BE und FE. „GEÄNDERT“ ersetzt die bisherige Definition vollständig; nicht Aufgeführtes gilt unverändert (inkl. §17). Alles entsteht in BE-60.
+
+### 20.1 `src/domain/types.ts`
+
+```ts
+// GEÄNDERT: AKTIONEN + 'mangel.foto_entfernen'
+// GEÄNDERT: EREIGNIS_TYPEN + 'mangel_foto_hinzugefuegt', 'mangel_foto_entfernt', 'nfc_beschrieben'
+//   EREIGNIS_LABEL: 'Foto zum Mangel hinzugefügt', 'Foto zum Mangel entfernt', 'NFC-Aufkleber beschrieben'
+
+// ===================== Teil A: Foto zum Mangel (F-94, F-95) =====================
+export const MANGEL_FOTO_MAX_JE_MANGEL = 3;
+export const MANGEL_FOTO_MAX_BYTES = 4 * 1024 * 1024;
+export const MANGEL_FOTO_MAX_ANFRAGE_BYTES = 4 * 1024 * 1024;
+export const MANGEL_FOTO_MAX_KANTE = 1600; // Browser-Verkleinerung
+export const MANGEL_FOTO_JPEG_QUALITAET = [0.8, 0.7] as const; // zweite Stufe über MANGEL_FOTO_ZIEL_BYTES
+export const MANGEL_FOTO_ZIEL_BYTES = 1.5 * 1024 * 1024;
+export const MANGEL_FOTO_MIN_PX = 32;
+export const MANGEL_FOTO_MAX_PX = 10_000;
+export const MANGEL_FOTO_MAX_MEGAPIXEL = 40;
+export const MANGEL_FOTO_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type MangelFotoMime = (typeof MANGEL_FOTO_MIME)[number];
+export const MANGEL_FOTO_HINWEIS = 'Nur den Schaden fotografieren – keine Personen, Gesichter, Namensschilder oder Kennzeichen.';
+export const MANGEL_FOTO_TEXTE = {
+  format: 'Nur Fotos im Format JPEG, PNG oder WebP.',
+  heic: 'Dieses Fotoformat kann der Browser nicht öffnen. Bitte als JPEG aufnehmen (iPhone: Einstellungen › Kamera › Formate › Maximale Kompatibilität).',
+  beschaedigt: 'Das Foto ist beschädigt.',
+  abmessung: 'Das Foto ist zu klein oder zu groß (32 bis 10 000 Pixel je Seite).',
+  zuGross: 'Ein Foto ist größer als 4 MB. Bitte ein kleineres Foto wählen oder JavaScript aktivieren.',
+  anfrageZuGross: 'Die Fotos sind zusammen größer als 4 MB. Bitte weniger oder kleinere Fotos wählen.',
+  zuViele: 'Höchstens 3 Fotos.',
+  nichtGespeichert: 'Mangel gemeldet. Das Foto konnte nicht gespeichert werden.',
+  entfernenGrund: 'Bitte einen Grund mit 10 bis 500 Zeichen angeben.',
+} as const;
+
+export interface MangelFoto {
+  id: Id;
+  organisationId: Id;
+  geraetId: Id;
+  mangelId: Id;
+  mime: MangelFotoMime;
+  groesse: number; // Bytes nach Bereinigung
+  sha256: string;
+  breite: number;
+  hoehe: number;
+  hochgeladenVon: Id;
+  hochgeladenVonName: string;
+  hochgeladenAm: IsoDateTime;
+  entferntAm: IsoDateTime | null;
+  entferntVonName: string | null;
+  entferntGrund: string | null;
+}
+
+export interface MangelFotoAnsicht {
+  id: Id;
+  nr: number; // 1..n nach hochgeladenAm
+  url: string | null; // '/api/maengel/fotos/{id}', null wenn entfernt
+  breite: number;
+  hoehe: number;
+  hochgeladenAm: IsoDateTime;
+  hochgeladenVonName: string;
+  entfernt: { am: IsoDateTime; vonName: string; grund: string } | null;
+}
+
+// GEÄNDERT: MangelAnsicht + 
+//   fotos: MangelFotoAnsicht[];          // nur mit mangel.lesen; sonst gibt es keine MangelAnsicht
+//   darfFotoNachreichen: boolean;       // mangel.bearbeiten + Geltungsbereich, status ≠ 'behoben', < 3 nicht entfernte
+//   darfFotoEntfernen: boolean;         // mangel.foto_entfernen
+
+// ===================== Teil B: PWA und Offline (F-89–F-93) =====================
+export const OFFLINE_ABLAUF_TAGE = 7;
+export const OFFLINE_FRISCH_STUNDEN = 12;
+export const OFFLINE_MAX_QR_SEITEN = 20;
+export const OFFLINE_NETZ_TIMEOUT_MS = 6_000;
+export const OFFLINE_CACHE_DATEN = 'readyloop-daten-v1';
+export const OFFLINE_CACHE_SHELL_PRAEFIX = 'readyloop-shell-';
+export const OFFLINE_SEITE = '/offline';
+/** Schlüssel-URLs der synthetischen Cache-Einträge: `${OFFLINE_DATEN_URL}meine-geraete`, `${OFFLINE_DATEN_URL}g/{token}`, `${OFFLINE_DATEN_URL}schluessel`. Nie vom Server ausgeliefert. */
+export const OFFLINE_DATEN_URL = '/__readyloop-offline/';
+
+export interface OfflineNachweis {
+  pruefart: string;
+  pruefdatum: IsoDate | null; // null = unbekannt
+  ergebnis: PruefErgebnis | null; // ohne Prüfername (Q-122)
+}
+
+export interface OfflineGeraet {
+  bezeichnung: string;
+  inventarnummer: string | null;
+  kategorie: GeraeteKategorie;
+  betriebsstatus: Betriebsstatus;
+  aussagen: KompaktAussagen; // aus kompaktAussagen(kern), unverändert
+  naechsteFaelligkeit: IsoDate | null;
+  nachweise: OfflineNachweis[];
+  bezug: 'zugeordnet' | 'uebernommen' | null; // nur art 'meine_geraete'
+}
+
+export interface OfflineSchnappschuss {
+  version: 1;
+  art: 'meine_geraete' | 'qr';
+  schluessel: string; // offlineSchluessel(sitzung)
+  token: string | null; // nur art 'qr'
+  stand: IsoDateTime; // Serverzeit der Berechnung
+  organisationName: string;
+  eintraege: OfflineGeraet[]; // art 'qr': genau 1
+}
+
+export type OfflineNutzungGrund = KompaktNutzungGrund | 'veraltet';
+
+export interface OfflineAnzeige {
+  nutzung: Nutzung; // nach F-92; nie 'verwendbar', wenn veraltet
+  nutzungGrund: OfflineNutzungGrund | null;
+  texte: KompaktTexte; // nutzung-Text enthält bei verwendbar „laut Stand HH:MM Uhr“
+  zusatz: string | null; // „Seitdem gemeldete Mängel sind nicht berücksichtigt.“ bzw. null
+  standText: string; // „Stand von 02.12.2026, 08:00 Uhr“
+  veraltet: boolean;
+  zeitlichUeberfaellig: boolean; // Regel 3
+}
+
+export const OFFLINE_TEXTE = {
+  band: 'Offline',
+  keineAktionen: 'Übernehmen, Zurückgeben und Mangel melden brauchen eine Verbindung.',
+  veraltet: 'Aktueller Stand unbekannt – vor Nutzung Verantwortlichen fragen',
+  seitdem: 'Seitdem gemeldete Mängel sind nicht berücksichtigt.',
+  ohneName: 'Prüfername und vollständiger Nachweis nur mit Verbindung.',
+  keineDatenQr:
+    'Für dieses Gerät liegen auf diesem Gerät keine gespeicherten Daten vor. Ohne Verbindung ist keine Aussage zur Verwendbarkeit möglich. Prüfplakette auf dem Aufkleber beachten; im Zweifel nicht verwenden und Verantwortlichen fragen.',
+  keineDatenMeine: 'Keine gespeicherten Daten. Bitte mit Verbindung öffnen.',
+  keineVerbindung: 'Keine Verbindung. Nichts wurde gespeichert. Bitte erneut senden, sobald Sie Netz haben.',
+  gefahr: 'Bei Gefahr: Gerät nicht verwenden und den Verantwortlichen sofort ansprechen.',
+} as const;
+
+// ===================== Teil C: NFC (F-86–F-88) =====================
+export const NFC_NTAG213_NUTZBYTES = 144;
+export const NFC_CSV_KOPF = ['Inventarnummer', 'Bezeichnung', 'URL'] as const;
+export const NFC_BESTELLHINWEIS: readonly string[] = [
+  'Chip NTAG213 genügt (144 Byte); NTAG215 oder NTAG216 gehen ebenfalls.',
+  'An Metallgeräten „On-Metal“-Aufkleber mit Ferritschicht verwenden.',
+  'Je Aufkleber ein NDEF-Datensatz vom Typ URI mit der URL aus der Liste.',
+  'Nach dem Beschreiben schreibschützen lassen.',
+  'QR-Code und Kurz-URL zusätzlich aufdrucken.',
+  'Beständigkeit gegen Öl, Reinigungsmittel, UV und Temperatur beim Lieferanten erfragen.',
+];
+export const NFC_PRUEF_ERGEBNISSE = ['passt', 'alte_adresse', 'fremd', 'leer'] as const;
+export type NfcPruefErgebnis = (typeof NFC_PRUEF_ERGEBNISSE)[number];
+export const NFC_PRUEF_TEXT: Record<NfcPruefErgebnis, string> = {
+  passt: 'Der Aufkleber gehört zu diesem Gerät.',
+  alte_adresse: 'Der Aufkleber zeigt auf eine alte oder andere Geräte-Adresse – neu beschreiben oder ersetzen.',
+  fremd: 'Kein Readyloop-Aufkleber.',
+  leer: 'Der Aufkleber ist leer.',
+};
+export const NFC_ERNEUERN_HINWEIS =
+  'Ein NFC-Aufkleber an diesem Gerät zeigt danach ebenfalls auf die alte Adresse und muss neu beschrieben oder – wenn schreibgeschützt – ersetzt werden.';
+export const NFC_OHNE_WEB_NFC =
+  'NFC-Aufkleber beschreiben Sie mit einer NFC-App oder lassen sie beim Lieferanten beschreiben (URL-Liste unter Etiketten).';
+```
+
+### 20.2 `src/domain/schemas.ts` (Ergänzungen, Zod 4)
+
+```ts
+/** Leere Dateifelder (ohne Auswahl, Größe 0) werden vor der Prüfung entfernt. Inhalt prüft der Dienst (pruefeFotos). */
+export const fotosFeld = z.preprocess(
+  (v) => (Array.isArray(v) ? v : v == null ? [] : [v]).filter((f) => f instanceof File && f.size > 0),
+  z.array(z.file()).max(MANGEL_FOTO_MAX_JE_MANGEL, MANGEL_FOTO_TEXTE.zuViele),
+);
+// GEÄNDERT: mangelMeldenSchema + fotos: fotosFeld
+// GEÄNDERT: mangelErfassenSchema + fotos: fotosFeld
+// Actions übergeben fotos als formData.getAll('fotos') (nicht über felder()).
+export const mangelFotoNachreichenSchema = z.object({ mangelId: pflichtId, fotos: fotosFeld.refine((a) => a.length >= 1, 'Bitte mindestens ein Foto wählen.') });
+export const mangelFotoEntfernenSchema = z.object({
+  fotoId: pflichtId,
+  grund: z.string().trim().min(10, MANGEL_FOTO_TEXTE.entfernenGrund).max(500, MANGEL_FOTO_TEXTE.entfernenGrund),
+  bestaetigt: z.literal('on', { error: 'Bitte bestätigen, dass die Datei endgültig gelöscht wird.' }),
+});
+export const nfcBeschriebenSchema = z.object({ geraetId: pflichtId, schreibgeschuetzt: z.enum(['0', '1']).transform((v) => v === '1') });
+```
+
+### 20.3 `src/domain/rechte.ts` (Ergänzungen)
+
+```ts
+'mangel.foto_entfernen': ['admin'],
+// Foto anhängen = mangel.erfassen (beim Erfassen/Melden) bzw. mangel.bearbeiten (nachreichen); Foto sehen = mangel.lesen;
+// NFC beschreiben/URL-Liste = etikett.verwalten; Offline-Schnappschuss Meine Geräte = meine_geraete.lesen. Keine weiteren Aktionen.
+```
+
+### 20.4 `src/domain/offline.ts` und `src/domain/nfc.ts` (neu, rein)
+
+```ts
+// offline.ts
+export function offlineSchluessel(s: Pick<Sitzung, 'benutzer' | 'organisation' | 'rolle'>): string;
+export function offlineEintrag(kern: GeraetStatusKern, bezug: OfflineGeraet['bezug']): OfflineGeraet;
+export function offlineMeineGeraete(s: Sitzung, geraete: MeinGeraet[], jetzt: Date): OfflineSchnappschuss;
+export function offlineQr(s: Sitzung | null, seite: TokenSeite, jetzt: Date): OfflineSchnappschuss | null;
+export function offlineAbgelaufen(stand: IsoDateTime, jetzt: Date): boolean; // > OFFLINE_ABLAUF_TAGE
+export function offlineVeraltet(stand: IsoDateTime, jetzt: Date): boolean; // > OFFLINE_FRISCH_STUNDEN
+export function offlineStandText(stand: IsoDateTime): string; // Europe/Berlin
+/** null = abgelaufen (Regel 1). Regeln 2–5 aus F-92 in dieser Reihenfolge. */
+export function offlineAnzeige(e: OfflineGeraet, stand: IsoDateTime, jetzt: Date): OfflineAnzeige | null;
+
+// nfc.ts
+export function ndefNachrichtBytes(url: string): number;
+export function nfcPruefen(gelesen: string | null, aktuelleUrl: string): NfcPruefErgebnis;
+export function nfcCsv(etiketten: Pick<Etikett, 'inventarnummer' | 'bezeichnung' | 'url'>[]): string; // mit BOM, ';', '\r\n'
+export function nfcCsvDateiname(heute: IsoDate): string; // 'nfc-urls-2026-12-02.csv'
+```
+
+### 20.5 `src/server/bild.ts` (neu, intern BE)
+
+```ts
+export type BildTyp = 'jpeg' | 'png' | 'webp';
+export type BildFehlerCode = 'leer' | 'groesse' | 'format' | 'heic' | 'beschaedigt' | 'abmessung';
+export type BildPruefung =
+  | { ok: true; typ: BildTyp; mime: MangelFotoMime; endung: 'jpg' | 'png' | 'webp'; inhalt: Uint8Array; breite: number; hoehe: number; sha256: string }
+  | { ok: false; code: BildFehlerCode; fehler: string }; // fehler aus MANGEL_FOTO_TEXTE
+export function erkenneBildTyp(b: Uint8Array): BildTyp | 'heic' | null;
+export function bildAbmessungen(b: Uint8Array, typ: BildTyp): { breite: number; hoehe: number } | null;
+export function entferneMetadaten(b: Uint8Array, typ: BildTyp): Uint8Array; // wirft bei ungültiger Struktur
+export function pruefeMangelFoto(datei: HochgeladeneDatei): BildPruefung;
+```
+
+### 20.6 `src/server/repo/types.ts` (Ergänzungen)
+
+```ts
+listeMangelFotos(mangelId: Id): Promise<MangelFoto[]>; // inkl. entfernte, nach hochgeladenAm
+speichereMangelFoto(foto: MangelFoto, inhalt: Uint8Array, ereignis: Ereignis): Promise<void>;
+holeMangelFotoInhalt(fotoId: Id): Promise<{ foto: MangelFoto; inhalt: Uint8Array } | null>; // null auch bei entfernt
+entferneMangelFoto(daten: { fotoId: Id; grund: string; jetzt: Date; ereignis: Ereignis }): Promise<void>;
+protokolliereNfcBeschrieben(ereignis: Ereignis): Promise<void>;
+```
+
+### 20.7 `src/server/data.ts` (Ergänzungen)
+
+```ts
+// GEÄNDERT: holeMangel(id) → MangelAnsicht inkl. fotos, darfFotoNachreichen, darfFotoEntfernen
+/** mangel.lesen + Sichtbarkeit des Mangels, nicht entfernt, Signatur/SHA-256 passend; sonst null. */
+export async function holeMangelFoto(id: Id): Promise<{ mime: MangelFotoMime; dateiname: string; inhalt: Uint8Array } | null>;
+```
+
+### 20.8 `src/server/actions.ts` (Ergänzungen und Änderungen)
+
+```ts
+// GEÄNDERT: mangelMelden, mangelErfassen – zusätzlich fotos = formData.getAll('fotos'); Fotofehler → Feldfehler 'fotos', nichts gespeichert;
+//   Speicherfehler eines Fotos nach gespeichertem Mangel → { status: 'ok', id, meldung: MANGEL_FOTO_TEXTE.nichtGespeichert }.
+// GEÄNDERT: abmelden – wie bisher, aber redirect('/api/sitzung/beendet').
+/** mangel.bearbeiten + Geltungsbereich, nicht behoben; F-94. Felder mangelId, fotos. Meldung '{n} Foto(s) hinzugefügt'. revalidatePath(`/maengel/${id}`). */
+export async function mangelFotoNachreichen(prev: ActionState, formData: FormData): Promise<ActionState>;
+/** mangel.foto_entfernen; F-95. Felder fotoId, grund, bestaetigt. Meldung 'Foto entfernt'. */
+export async function mangelFotoEntfernen(prev: ActionState, formData: FormData): Promise<ActionState>;
+/** etikett.verwalten + Geltungsbereich, nicht ausgemustert; F-88. Felder geraetId, schreibgeschuetzt ('0'|'1'). */
+export async function nfcBeschrieben(prev: ActionState, formData: FormData): Promise<ActionState>;
+```
+
+### 20.9 Dienste (intern, BE)
+
+```ts
+// src/server/dienste-mangel-fotos.ts
+export async function pruefeFotos(dateien: HochgeladeneDatei[], bereitsVorhanden: number): Promise<{ ok: true; fotos: Extract<BildPruefung, { ok: true }>[] } | { ok: false; fehler: string; feld: 'fotos' }>;
+export async function fotosSpeichern(sitzung: Sitzung, repo: Repository, mangel: Mangel, fotos: Extract<BildPruefung, { ok: true }>[], jetzt: Date): Promise<{ gespeichert: number; fehler: boolean }>;
+export async function mangelFotoNachreichen(sitzung: Sitzung, repo: Repository, e: { mangelId: Id; dateien: HochgeladeneDatei[] }, jetzt: Date): Promise<DienstErgebnis<{ mangelId: Id; anzahl: number }>>;
+export async function mangelFotoEntfernen(sitzung: Sitzung, repo: Repository, e: { fotoId: Id; grund: string }, jetzt: Date): Promise<DienstErgebnis<{ mangelId: Id }>>;
+export async function holeMangelFoto(sitzung: Sitzung, repo: Repository, id: Id): Promise<{ mime: MangelFotoMime; dateiname: string; inhalt: Uint8Array } | null>;
+export function fotoAnsichten(fotos: MangelFoto[]): MangelFotoAnsicht[];
+// src/server/dienste-etiketten.ts
+export async function nfcBeschrieben(sitzung: Sitzung, repo: Repository, e: { geraetId: Id; schreibgeschuetzt: boolean }, jetzt: Date): Promise<DienstErgebnis<{ geraetId: Id }>>;
+// GEÄNDERT: dienste-mitarbeiter.mangelMelden / dienste-maengel.mangelErfassen – Eingabe + dateien: HochgeladeneDatei[]; Ergebnis + fotoFehler?: boolean
+```
+
+### 20.10 Routen I5
+
+| Route | Besitzer | Zugriff |
+|---|---|---|
+| `/manifest.webmanifest` (`app/manifest.ts`) | FE (FE-40) | öffentlich |
+| `/pwa-icon/[variante]`, `/apple-icon` | FE (FE-40) | öffentlich, PNG |
+| `/sw.js` (`public/sw.js`) | FE (FE-40) | öffentlich; registriert nur mit Sitzung im Produktionsbuild |
+| `/offline` | FE (FE-40) | öffentlich, statisch, ohne Daten; `noindex` |
+| `GET /api/maengel/fotos/[id]` | BE (BE-63) | `mangel.lesen` + Sichtbarkeit des Mangels; sonst 404; `nodejs`, `force-dynamic` |
+| `GET /api/sitzung/beendet` | BE (BE-64) | jeder; 303 → `/login` mit `Clear-Site-Data` |
+
+### 20.11 Umgebungsvariablen I5
+
+Keine neuen. NFC-URLs und CSV nutzen `NEXT_PUBLIC_SITE_URL` wie F-24 (ohne Variable `http://localhost:3000`, im Demo-Modus mit Hinweis F-88).

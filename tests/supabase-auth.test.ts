@@ -183,7 +183,7 @@ describe('Auth-Actions', () => {
   it('abmelden: signOut, rl_org und rl_demo_rolle gelöscht', async () => {
     cookieJar.set('rl_org', ORG_A);
     cookieJar.set('rl_demo_rolle', 'admin');
-    expect(await fehlerVon(abmelden())).toBe('REDIRECT:/login');
+    expect(await fehlerVon(abmelden())).toBe('REDIRECT:/api/sitzung/beendet'); // I5 (BE-64): weiter mit Clear-Site-Data auf /login
     expect(fake.aufrufe).toContain('signOut');
     expect(cookieJar.size).toBe(0);
   });
