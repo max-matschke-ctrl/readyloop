@@ -8,6 +8,8 @@ export interface FilterChip {
   wert: string;
   /** URL ohne genau diesen Parameter. */
   entfernenHref: string;
+  /** Eigener Chip-Text statt „{name}: {wert}“, z. B. „Mit ausgemusterten“ (DS4 §8.4a). */
+  anzeige?: string;
 }
 
 interface Props {
@@ -31,7 +33,11 @@ export function FilterChips({ chips, zuruecksetzenHref }: Props) {
             className="inline-flex min-h-8 max-w-full items-center rounded-feld border border-steel-400 bg-white pl-2.5 text-sm text-ink"
           >
             <span className="min-w-0 truncate">
-              {c.name}: <span className="font-medium">{c.wert}</span>
+              {c.anzeige ?? (
+                <>
+                  {c.name}: <span className="font-medium">{c.wert}</span>
+                </>
+              )}
             </span>
             <Link
               href={c.entfernenHref}

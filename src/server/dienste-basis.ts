@@ -8,10 +8,9 @@ import { istMangelOffen, terminUeberschritten } from '@/domain/maengel';
 import { qualifikationsWarnung } from '@/domain/qualifikation';
 import { nutzungAus, uebernahmeHinweis } from '@/domain/nutzung';
 import { can, imGeltungsbereich } from '@/domain/rechte';
-import { berechneStatusImKontext, gesamtStatus, naechsteFaelligkeit, statusRang } from '@/domain/status';
+import { berechneStatusImKontext, gesamtMitGrund, naechsteFaelligkeit, statusRang } from '@/domain/status';
 import {
   MANGEL_SCHWEREN,
-  VOR_NUTZUNG_GRUENDE,
   type Anlass,
   type AnlassAnsicht,
   type Bereich,
@@ -285,20 +284,8 @@ export function geraetGesamt(
   );
 }
 
-/** F-9: schlechtester Status; Grund bei vor_nutzung_pruefen nach Reihenfolge VOR_NUTZUNG_GRUENDE. */
-export function gesamtMitGrund(
-  ergebnisse: readonly Pick<PruefartAnsicht['status'], 'status' | 'grund'>[],
-  gefaehrlicherMangelOffen: boolean,
-): { status: FristStatus; grund: VorNutzungGrund | null } {
-  const status = gesamtStatus(
-    ergebnisse.map((e) => e.status),
-    gefaehrlicherMangelOffen,
-  );
-  if (status !== 'vor_nutzung_pruefen') return { status, grund: null };
-  const gruende = new Set<VorNutzungGrund>(ergebnisse.map((e) => e.grund).filter((g): g is VorNutzungGrund => !!g));
-  if (gefaehrlicherMangelOffen) gruende.add('gefaehrlicher_mangel');
-  return { status, grund: VOR_NUTZUNG_GRUENDE.find((g) => gruende.has(g)) ?? null };
-}
+/** F-9: schlechtester Status mit Grund – in die Domäne verschoben (BE-43), hier weiter exportiert. */
+export { gesamtMitGrund };
 
 /** Datum einer Erfassung (UTC-Zeitpunkt) in Europe/Berlin. */
 export function datumVon(zeitpunkt: string): IsoDate {

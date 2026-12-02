@@ -21,7 +21,7 @@ vi.mock('next/navigation', () => ({
 const revalidiert: string[] = [];
 vi.mock('next/cache', () => ({ revalidatePath: (p: string, t?: string) => revalidiert.push(t ? `${p}|${t}` : p) }));
 
-import { INITIAL_ACTION_STATE, type DemoRolle } from '@/domain/types';
+import { INITIAL_ACTION_STATE, MANGEL_GEMELDET_MIT_MAIL, type DemoRolle } from '@/domain/types';
 import {
   etikettErneuern,
   geraetUebernehmen,
@@ -217,9 +217,10 @@ describe('Actions Mitarbeiter', () => {
     als('mitarbeiter');
     expect((await mangelMelden(INITIAL_ACTION_STATE, form({ geraetId: v001, schwere: 'gering', beschreibung: 'abc' }))).feldfehler?.beschreibung?.length).toBeGreaterThan(0);
     expect((await mangelMelden(INITIAL_ACTION_STATE, form({ geraetId: v001, schwere: 'egal', beschreibung: 'Kabel lose' }))).feldfehler?.schwere?.length).toBeGreaterThan(0);
+    // I4d (F-78): gefährlich im Demo-Modus (Mail-Modus vorschau) → Bestätigung mit Mail-Hinweis
     expect(await mangelMelden(INITIAL_ACTION_STATE, form({ geraetId: v001, schwere: 'gefaehrlich', beschreibung: 'Kabel angeschmort' }))).toMatchObject({
       status: 'ok',
-      meldung: 'Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.',
+      meldung: MANGEL_GEMELDET_MIT_MAIL,
     });
     expect((await holeTokenSeite('demoV001xxxxxxxxxxxxxx'))?.ansicht.nutzung).toBe('nicht_verwenden');
     expect(

@@ -1,5 +1,6 @@
 // Etiketten und Token (BE-17, F-24, F-25): Druckdaten mit QR und Prüfplakette, Aufkleber erneuern.
 import { randomUUID } from 'node:crypto';
+import { ausgemustertSperre } from '@/domain/lebenszyklus';
 import { can } from '@/domain/rechte';
 import type { EtikettErneuernEingabe } from '@/domain/schemas';
 import { naechsteFaelligkeit } from '@/domain/status';
@@ -34,6 +35,7 @@ export async function holeEtiketten(sitzung: Sitzung, repo: Repository, zeit: Ze
 
   const auswahl = [...ctx.geraete.values()].filter((g) => {
     if (!geraetImBereich(sitzung, g) || !aktiv.has(g.id)) return false;
+    if (g.betriebsstatus === 'ausgemustert') return false; // F-80: nicht in der Etiketten-Auswahl
     if (ids) return ids.has(g.id);
     return (!filter.bereichId || g.bereichId === filter.bereichId) && (!filter.kategorie || g.kategorie === filter.kategorie);
   });
@@ -79,6 +81,8 @@ export async function etikettErneuern(
   if (eingabe.bestaetigung !== 'on') return fehler('Bitte bestätigen, dass der alte Aufkleber ungültig wird.', 'bestaetigung');
   const geraet = await repo.holeGeraet(eingabe.geraetId);
   if (!geraet || !geraetImBereich(sitzung, geraet)) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
   const token = await repo.erneuereToken({
     geraetId: geraet.id,
     neu: {

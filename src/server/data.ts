@@ -1,4 +1,4 @@
-// Vertrag §3.5/§5.4/§13.7 – Datenzugriffsschicht (BE-6, BE-11, BE-30).
+// Vertrag §3.5/§5.4/§13.7/§17.8 – Datenzugriffsschicht (BE-6, BE-11, BE-30, BE-42).
 // Nur aus Server Components, Server Actions und Route Handlern importieren.
 import { notFound, redirect } from 'next/navigation';
 import { istTokenFormat } from '@/domain/nutzung';
@@ -7,6 +7,7 @@ import type {
   AbmeldeSeite,
   Aktion,
   Anmeldestatus,
+  AufbewahrungEinstellung,
   Bereich,
   BereichAnsicht,
   Betriebsmodus,
@@ -14,6 +15,9 @@ import type {
   ErinnerungEinstellungAnsicht,
   EtikettenErgebnis,
   EtikettenFilter,
+  ExportErgebnis,
+  ExportKontext,
+  ExportStand,
   GeraetKurzansicht,
   GeraetDetail,
   GeraetImport,
@@ -46,6 +50,9 @@ import * as erinnerungen from './dienste-erinnerungen';
 import { holeSystemRepository } from './erinnerungen/system';
 import { mailModus as mailModusIntern } from './mail/index';
 import * as etiketten from './dienste-etiketten';
+import * as dokumentDienste from './dienste-dokumente';
+import * as exportDienste from './dienste-export';
+import * as lebenszyklus from './dienste-lebenszyklus';
 import * as importDienste from './dienste-import';
 import * as kiDienste from './dienste-ki';
 import * as maengel from './dienste-maengel';
@@ -117,14 +124,16 @@ export async function listeBereiche(): Promise<Bereich[]> {
   return dienste.listeBereiche(sitzung, repo);
 }
 
-/** Sortierung: Gesamtstatus nach Schwere, dann naechsteFaelligkeit aufsteigend (null zuletzt), dann Bezeichnung. */
+/** Sortierung: Gesamtstatus nach Schwere, dann naechsteFaelligkeit aufsteigend (null zuletzt), dann Bezeichnung.
+ *  I4e (F-80): ausgemusterte Geräte nur mit filter.ausgemustert. */
 export async function listeGeraete(filter?: GeraeteFilter): Promise<GeraetListenEintrag[]> {
   const { sitzung, repo } = await mitRepo();
   return dienste.listeGeraete(sitzung, repo, heute(), filter);
 }
 
 /** null, wenn nicht vorhanden oder außerhalb des Geltungsbereichs. Prüfer sehen nur zugewiesene Prüfarten.
- *  I3M: liefert nutzung (F-22, F-27; null für Prüfer). */
+ *  I3M: liefert nutzung (F-22, F-27; null für Prüfer). I4e: dokumente, ausmusterung, folgen, darfAusmustern,
+ *  darfReaktivieren, darfDokumentHochladen. */
 export async function holeGeraetDetail(geraetId: Id): Promise<GeraetDetail | null> {
   const { sitzung, repo } = await mitRepo();
   return dienste.holeGeraetDetail(sitzung, repo, heute(), geraetId);
@@ -345,4 +354,45 @@ export async function holeImportProtokoll(id: Id): Promise<ImportProtokoll | nul
 export async function holeKiStatus(): Promise<KiStatus | null> {
   const sitzung = await erfordereSitzung();
   return kiDienste.holeKiStatus(sitzung, await holeRepository(sitzung), heuteIntern());
+}
+
+// ---------- Export zum Stichtag (I4c, §17.8, BE-45) ----------
+
+/** export.erstellen; sonst notFound(). */
+export async function holeExportKontext(): Promise<ExportKontext> {
+  const sitzung = await erfordereSitzung('export.erstellen');
+  return exportDienste.holeExportKontext(sitzung, await holeRepository(sitzung), heute());
+}
+
+/** export.erstellen + Auswahl aus searchParams; protokolliert Format 'bericht' (F-71). */
+export async function holeExportBericht(
+  searchParams: Record<string, string | string[] | undefined>,
+): Promise<ExportErgebnis<ExportStand>> {
+  const sitzung = await erfordereSitzung('export.erstellen');
+  const repo = await holeRepository(sitzung);
+  const jetzt = new Date();
+  const tag = heute();
+  const auswahl = await exportDienste.pruefeExportAuswahl(sitzung, repo, searchParams, tag);
+  if (!auswahl.ok) return auswahl;
+  const r = await exportDienste.erstelleExportStand(sitzung, repo, auswahl.wert, 'bericht', { heute: tag, jetzt });
+  if (!r.ok) return r;
+  const p = await exportDienste.protokolliereExport(sitzung, repo, r.wert.stand, 'bericht', 0, jetzt);
+  if (!p.ok) return p;
+  return { ok: true, wert: r.wert.stand };
+}
+
+// ---------- Gerätelebenszyklus (I4e, §17.8 Teil C, BE-55, BE-57) ----------
+
+/** aufbewahrung.einstellen; sonst notFound(). Fehlt die Einstellung → jahre null (unbegrenzt). */
+export async function holeAufbewahrung(): Promise<AufbewahrungEinstellung> {
+  const sitzung = await erfordereSitzung('aufbewahrung.einstellen');
+  return lebenszyklus.holeAufbewahrung(sitzung, await holeRepository(sitzung));
+}
+
+/** Nur für src/app/api/dokumente/[id]/route.ts. geraet.lesen + Geltungsbereich; sonst null (auch ohne Sitzung). */
+export async function holeDokumentPdf(id: Id): Promise<{ dateiname: string; inhalt: Uint8Array; sha256: string } | null> {
+  const sitzung = await leseSitzung();
+  if (!sitzung) return null;
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return dokumentDienste.holeDokumentPdf(sitzung, await holeRepository(sitzung), id);
 }

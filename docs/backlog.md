@@ -1,6 +1,6 @@
 # Backlog Readyloop
 
-Stand 01.12.2026 (I3M und I3 erledigt. **Neue Reihenfolge (Max 01.12.2026): I3K → I4a → I4b.** Geplant: I3K Pakete §10, Vertrag §11; I4a Pakete §12, Vertrag §13; I4b Pakete §14, Vertrag §15; spätere Inkremente §16. Offen aus früheren Runden: Gates G-4/G-5/G-6, FE-15a, Rest R-I3-1 in §8.0) · Anforderungen: `docs/requirements.md` (IDs R-xx, P-xx, F-x, US-xx, Q-x)
+Stand 01.12.2026, zweite Runde (I3M, I3, I3K, I4a, I4b erledigt, main b7c6833; Branch `inkrement-4`. **Geplant (Max 01.12.2026): I4c Export zuerst, dann I4d Sofortmeldung, I4e Gerätelebenszyklus**; dazu FE-15a (freigegeben) und Rest R-I3-1. Pakete §16, Vertrag §17; spätere Inkremente §18. Offen: Gates G-4/G-5/G-5a/G-6/G-7, neu G-5b) · Anforderungen: `docs/requirements.md` (IDs R-xx, P-xx, F-x, US-xx, Q-x)
 
 ## 1. Inkremente
 
@@ -10,15 +10,17 @@ Stand 01.12.2026 (I3M und I3 erledigt. **Neue Reihenfolge (Max 01.12.2026): I3K 
 | **I2** | Supabase-Betrieb: Supabase-Repository, Login E-Mail/Passwort, Verwaltung Bereiche/Mitglieder, Prüfer einladen/zuweisen, Mängel, Frist nach Ergebnis, Anlassprüfung, außer Betrieb, Gerät verschieben, Prüferqualifikation (Warnung), GBU-Verweis je Prüfart, Demo-Schutz (Q-9), pgTAP-Tests für RLS | R-06, R-07, R-08, R-10, R-11, R-12, R-22, R-24, R-28 | Pilotfähiges Büro mit echter DB · Pakete §4, Vertrag §5 |
 | **I3M** | **Mitarbeiter (nächstes Inkrement, vor I3):** Rolle MA in Demo und Login, Einladung durch ADM/VER, „Meine Geräte“, Übernahme/Rückgabe per QR-Link und Suche, Zuordnung personenbezogener Geräte, Mangel melden, öffentliche QR-Seite `/g/[token]`, QR-Etiketten mit Prüfplakette, Datensparsamkeit (90 Tage), responsive am Handy und am Büro-PC | R-03 (QR), R-09, R-12 (Meldung), R-20 (QR), R-38 (responsive), R-45, P-09; F-20–F-29; US-17, US-18, US-27–US-33 | Pakete §6, Vertrag §7. **Erledigt (Branch `mitarbeiter`, inkl. Review-Fixes `20261129000000_review_i3m.sql`)** außer FE-15a (wartet auf Freigabe Max zu Designsystem §9.7). Pilotnutzung erst nach Gate G-4; Supabase-Betrieb erst nach G-5 |
 | **I3** | **E-Mail-Erinnerungen:** Fälligkeitsjob mit Staffel 90/60/30 je Bereich, Eskalation VER → SIF → ADM/GF (0/7/14), Prüfer-Wochenübersicht, Hinweis „Nicht verwenden“ an MA, Sammelmail (1 je Empfänger und Tag), Idempotenz, Versandprotokoll mit Bounce-Status, Resend-Adapter + Mail-Vorschau, Auslöser Vercel Cron und `pg_cron`/`pg_net`, Einstellungen je Bereich, persönliche Abmeldung; Bugfix QR-Seite | R-16, R-17, R-24, R-45, P-10; F-30–F-43; US-34–US-43; Q-47–Q-60 | Pakete §8, Vertrag §9. **Erledigt (Branch `erinnerungen`, Commits 900881a, a5672ba, FE-18a–FE-21)**; Stand siehe §8.0. Supabase-Betrieb erst nach G-5, echter Versand erst nach Gate G-6 |
-| **I3K** | **Kompakte Mitarbeiter-Ansicht (als Nächstes):** je Gerät nur drei Aussagen (offene Mängel? verwendbar? aktuell geprüft?) in „Meine Geräte“, Gerätesuche MA und QR-Seite; Domänenfunktion `kompaktAussagen`; Prüfnachweis auf der QR-Seite eingeklappt; Übernahme bei unbekanntem Prüfdatum bleibt möglich (Regressionstests). Keine Rechte-, RLS- oder Migrationsänderung | R-03, R-09, P-11; F-44–F-48; US-44–US-46; Q-61–Q-66 | Pakete §10, Vertrag §11 |
-| **I4a** | **Excel/CSV-Import (aus I4 vorgezogen):** Upload `.xlsx`/`.csv`, Spaltenzuordnung mit Vorschlag, Vorgaben und Auswahl je Zeile, Vorschau mit Validierung und Dubletten, atomare Übernahme nach Bestätigung, Herkunft `import`, Protokoll und Ereignisse, Demo-Beispieldatei | R-27, R-19, R-24; F-49–F-57; US-16, US-47–US-50; Q-67–Q-76; Gate G-5a | Pakete §12, Vertrag §13 |
-| **I4b** | **KI-Import, optional (aus I6 vorgezogen):** `KiAdapter` + Claude + Fake, Admin-Schalter mit Zustimmung, Spaltenvorschlag für unklare Excel-Dateien, PDF-Text und Typenschild-Foto als Vorschläge in derselben Vorschau, Namensentfernung, Grenzen, keine Speicherung der Originaldatei | R-43, P-12; F-58–F-65; US-20, US-51–US-54; Q-77–Q-84; Gate G-7 | Pakete §14, Vertrag §15 |
-| I4 | Rest: Export (Excel, PDF, ZIP zum Stichtag), Aufbewahrungs-Nachfrist, Ausmustern (löst Zuordnung/Übernahme, Q-46), Kategorie ändern und Stammdaten bearbeiten (Q-45) | R-25, R-02 | Import nach I4a verschoben |
+| **I3K** | **Kompakte Mitarbeiter-Ansicht:** je Gerät nur drei Aussagen (offene Mängel? verwendbar? aktuell geprüft?) in „Meine Geräte“, Gerätesuche MA und QR-Seite; Domänenfunktion `kompaktAussagen`; Prüfnachweis auf der QR-Seite eingeklappt; Übernahme bei unbekanntem Prüfdatum bleibt möglich (Regressionstests). Keine Rechte-, RLS- oder Migrationsänderung | R-03, R-09, P-11; F-44–F-48; US-44–US-46; Q-61–Q-66 | Pakete §10, Vertrag §11 · **erledigt (main b7c6833)** |
+| **I4a** | **Excel/CSV-Import (aus I4 vorgezogen):** Upload `.xlsx`/`.csv`, Spaltenzuordnung mit Vorschlag, Vorgaben und Auswahl je Zeile, Vorschau mit Validierung und Dubletten, atomare Übernahme nach Bestätigung, Herkunft `import`, Protokoll und Ereignisse, Demo-Beispieldatei | R-27, R-19, R-24; F-49–F-57; US-16, US-47–US-50; Q-67–Q-76; Gate G-5a | Pakete §12, Vertrag §13 · **erledigt (main b7c6833)** |
+| **I4b** | **KI-Import, optional (aus I6 vorgezogen):** `KiAdapter` + Claude + Fake, Admin-Schalter mit Zustimmung, Spaltenvorschlag für unklare Excel-Dateien, PDF-Text und Typenschild-Foto als Vorschläge in derselben Vorschau, Namensentfernung, Grenzen, keine Speicherung der Originaldatei | R-43, P-12; F-58–F-65; US-20, US-51–US-54; Q-77–Q-84; Gate G-7 | Pakete §14, Vertrag §15 · **erledigt (main b7c6833)** |
+| **I4c** | **Export zum Stichtag (als Nächstes, Kern des Kaufgrunds):** Excel (4 Blätter), Prüfbericht als Druckseite („Als PDF speichern“), ZIP im Browser mit Excel und Nachweis-PDFs, Stichtag rückwirkend bis 10 Jahre (Rekonstruktion aus Ereignissen), Protokoll `export_erstellt`, Grenzen; dazu **FE-15a** einfarbige Plakette (freigegeben) | R-25, R-20, P-13; F-66–F-73; US-15, US-55–US-59, US-67; Q-85–Q-91, Q-106 | Pakete §16.1, Vertrag §17 |
+| **I4d** | **Sofortmeldung gefährlicher Mangel:** Mail sofort an VER des Bereichs, Sifa in Kopie (Ersatzregel wie F-33), Pflichtmail, datensparsam (Rolle statt Name, ohne Beschreibung), Idempotenz, Nachholung im Erinnerungslauf, Versandprotokoll; dazu Rest **R-I3-1** („in Summe genannt“) | R-12, R-17, R-45, P-14; F-74–F-78; US-60, US-61, US-68; Q-92–Q-97 | Pakete §16.2, Vertrag §17 |
+| **I4e** | **Gerätelebenszyklus:** Ausmustern (löst Zuordnung/Übernahme, nichts gelöscht) und Rücknahme, Sperren für ausgemusterte Geräte, Stammdaten und Kategorie ändern, Aufbewahrungs-Nachfrist (ohne Löschung), Betriebsanleitung als PDF je Gerät | R-02, R-08, R-18, R-22; F-79–F-85; US-62–US-66; Q-98–Q-105; Gate G-5b | Pakete §16.3, Vertrag §17 |
 | I5 | NFC (gleicher Token wie QR), PWA-Manifest, Offline-Lesen, Foto zum Mangel | R-03 (NFC), R-20 (NFC), R-21, R-38 (PWA) | |
 | I6 | Sammelupload Prüfdienstleister, Import Prüfgeräte-Dateien | R-28, R-29 | KI-Import nach I4b verschoben |
 | I7 | Should/Could-Rest: überwachungsbedürftige Anlagen, ISO-Berichte, Kontrollen, Elektro-Messwerte, API, Mehrsprachigkeit | R-13, R-14, R-15, R-26, R-33, R-41 | |
 
-Pilot-Gates G-1 bis G-7 (inkl. G-5a für den Import) siehe `docs/requirements.md` §4.
+Pilot-Gates G-1 bis G-7 (inkl. G-5a für den Import, G-5b für I4c–I4e) siehe `docs/requirements.md` §4.
 
 ## 2. Inkrement 1 – Pakete (erledigt, auf main)
 
@@ -2133,9 +2135,9 @@ Dateien: `src/app/etiketten/page.tsx`, `src/app/etiketten/druck.css`, `src/compo
 
 Abnahme: US-31; Druckvorschau Chrome und Firefox zeigt 24 Etiketten je Seite ohne Umbruch innerhalb eines Etiketts; gedruckter QR (Testausdruck) lässt sich mit einer Handy-Kamera-App öffnen; `/etiketten` ohne Parameter nur `wechselnd`, `?kategorie=alle` alle Kategorien; Kappungshinweis ab 121 Geräten. Status: erledigt (Ersatzweg Plakette).
 
-### FE-15a Prüfplakette Variante Druck (wartet auf Max)
+### FE-15a Prüfplakette Variante Druck (freigegeben, eingeplant in §16.1)
 
-Besitzer frontend-dev. **Start nur nach Freigabe von Max zu Designsystem §9.7** (einfarbige Plakette auf dem Etikett). Ohne Freigabe entfällt das Paket; FE-15 bleibt beim Ersatzweg. Hängt ab von FE-15. Gestaltung und Abnahme im Detail: `docs/design/umsetzung.md` Abschnitt „FE-15a“.
+Besitzer frontend-dev. **Freigegeben von Max am 01.12.2026** (Designsystem §9.7, einfarbige Plakette auf dem Etikett). Erledigbar; eingeplant in I4c (§16.1, US-67), parallel zu allen anderen Paketen. Dateiliste dort ergänzt um `src/components/Etikett.tsx` (Typ `EtikettPlakette` um `'druck'`). Hängt ab von FE-15. Gestaltung und Abnahme im Detail: `docs/design/umsetzung.md` Abschnitt „FE-15a“.
 
 Dateien: `src/components/Pruefplakette.tsx` (+ Test, falls vorhanden); danach eine Zeile in `src/app/etiketten/page.tsx` (`PLAKETTE = 'druck'`). Kein anderes Paket ändert `Pruefplakette.tsx` gleichzeitig.
 
@@ -2814,8 +2816,8 @@ Gegenüber der Planung geändert (Code ist maßgeblich, Pakete und §9 unten sin
 
 Offen nach I3:
 - **Gates** G-5 (Migrationen inkl. I3 gegen echte Supabase, pgTAP) und G-6 (Resend, Domain, Secrets, `pg_cron` + `pg_net`, Probelauf) – `requirements.md` §4. G-4 vor dem ersten eingeladenen MA.
-- **R-I3-1 Kennzeichen „in Summe genannt“ im Versandprotokoll anzeigen** (BE + FE, klein): `in_summe` wird gespeichert, aber `ProtokollPosten` hat noch kein Feld `inSumme`, und `ProtokollTabelle` zeigt das Kennzeichen nicht; `POSTEN_IN_SUMME_LABEL` ist ungenutzt. BE: `ProtokollPosten.inSumme: boolean` (Demo-Dienst und RPC `mail_protokoll`), FE: Zusatz „in Summe genannt“ in der Spalte „Erinnerung“ (Tabelle und Liste). Vorschlag Default: als erstes Paket der nächsten Runde, BE vor FE. Bis dahin sieht das Protokoll diese Posten wie einzeln gezeigte.
-- FE-15a (wartet auf Freigabe Max zu designsystem §9.7); Anhang A `mail-vorlagen.md` (Supabase-Auth-Vorlagen Einladung/Passwort) als eigenes kleines Paket vor G-5 entscheiden.
+- **R-I3-1 Kennzeichen „in Summe genannt“ im Versandprotokoll anzeigen** (BE + FE, klein; **eingeplant in I4d: BE-49/BE-50, FE-35, US-68**): `in_summe` wird gespeichert, aber `ProtokollPosten` hat noch kein Feld `inSumme`, und `ProtokollTabelle` zeigt das Kennzeichen nicht; `POSTEN_IN_SUMME_LABEL` ist ungenutzt. BE: `ProtokollPosten.inSumme: boolean` (Demo-Dienst und RPC `mail_protokoll`), FE: Zusatz „in Summe genannt“ in der Spalte „Erinnerung“ (Tabelle und Liste). Vorschlag Default: als erstes Paket der nächsten Runde, BE vor FE. Bis dahin sieht das Protokoll diese Posten wie einzeln gezeigte.
+- FE-15a (freigegeben 01.12.2026, eingeplant §16.1); Anhang A `mail-vorlagen.md` (Supabase-Auth-Vorlagen Einladung/Passwort) als eigenes kleines Paket vor G-5 entscheiden.
 
 Nicht in I3: SMS, Push, Kalender-Export (ICS), Terminbuchung, Mail bei gemeldeten Mängeln/Anlässen (Q-50), Mail bei Einladung bekannter Konten (Q-56), Protokoll-Export, „erneut senden“-Knopf (Q-60). **Keine neuen Abhängigkeiten:** Resend über `fetch`, HMAC und Svix-Signatur über `node:crypto`, HTML-Mail als String-Vorlage (kein React Email).
 
@@ -5206,9 +5208,928 @@ export async function kiDokumentLesen(sitzung: Sitzung, repo: Repository, adapte
 | `ANTHROPIC_API_KEY` | KI-Modus `claude` (Supabase-Modus) | **erst nach Gate G-7** in Umgebungen mit echten Daten; nur serverseitig; im Demo-Modus ignoriert (Fake) |
 | `KI_MODELL` | optional | Default `claude-sonnet-5-5` (Q-83) |
 
-## 16. Spätere Inkremente (Pakete grob)
+## 16. Inkrement I4 (Rest): I4c Export · I4d Sofortmeldung · I4e Gerätelebenszyklus – Pakete
 
-**I4 Rest: Export, Nachfrist, Ausmustern, Stammdaten** – BE: Stichtagsexport Excel/PDF/ZIP mit Frist, Quelle, Stufe, Fundstelle, Herkunft (inkl. `import`/`ki_vorschlag`); Aufbewahrungs-Nachfrist; Ausmustern löst Zuordnung und beendet Übernahme (Q-46); Stammdaten und Kategorie bearbeiten (Q-45). FE: Export-Dialog, Bearbeiten-Formular. Kandidat aus I4a-Pilotfeedback: Sammel-Freigabe von GBU-Fristen nach einem Import (Q-69).
+Fachregeln F-66 bis F-85, User Stories US-15, US-55 bis US-68, Rechte-Matrix (Zeilen I4), RLS I4, Datenmodell (I4-Zeilen), Datenkatalog §6a, offene Fragen Q-85 bis Q-106, Gate G-5b: `docs/requirements.md`. Vertrag: §17 unten. Entscheidungen Max 01.12.2026: Export zuerst; Sofortmail bei gefährlichem Mangel; FE-15a freigegeben.
+
+**Reihenfolge der Teile:** I4c (Export + FE-15a) → QA-8a → Commit; I4d (Sofortmeldung + R-I3-1) → QA-8b → Commit; I4e (Lebenszyklus) → QA-8c → Commit. BE-48 und BE-50 (I4d) dürfen schon während I4c laufen, weil sie keine Dateien mit I4c teilen.
+
+**Nicht in dieser Runde:** Löschen von Nachweisen/Geräten/Dokumenten, Prüfarten nachträglich ändern, serverseitiges PDF, Export-Liste in der App, Sofortmails außer „gefährlich“, signierter Direkt-Upload (Q-104, eigenes Paket nach G-5b-Befund), Betriebsanleitung für MA/QR-Seite.
+
+### 16.0 Code-Stand (geprüft 01.12.2026, main b7c6833)
+
+| Thema | Befund | Folge |
+|---|---|---|
+| Excel schreiben | `write-excel-file` `^4.1.1` nur als devDependency (Fixtures I4a); `read-excel-file` 9.3.20 und `fflate` 0.8.3 sind Laufzeit-Abhängigkeiten (`fflate` in `src/server/import/zip.ts`, `zipSync`) | Q-85: `write-excel-file` exakt gepinnt in `dependencies` (BE-42); `fflate` auch im Browser für das ZIP (keine neue Abhängigkeit) |
+| PDF | Kein PDF-Erzeuger; `src/server/pdf.ts` hat nur `platzhalterPdf` (Demo-Nachweise) und `sha256Hex`; Etiketten als Druckseite (`src/app/etiketten/druck.css`) | Bericht als Druckseite (Q-86) nach Etiketten-Muster |
+| Nachweis-PDF ausliefern | `src/app/api/nachweise/[id]/route.ts` liefert das ganze PDF im Body (Rechte über `holeNachweisPdf`) | ZIP lädt darüber (F-70). **Befund Q-104:** Vercel begrenzt Antworten und Anfragen auf 4,5 MB, Nachweise dürfen 10 MB haben (`next.config.ts` `bodySizeLimit` 11 MB) – in G-5b prüfen |
+| Rechte | `RECHTE` (`src/domain/rechte.ts`) ohne Export-Aktion; Matrix hatte „export (I4)“ | neue Aktionen `export.erstellen`, `geraet.reaktivieren`, `aufbewahrung.einstellen` |
+| Ereignisse | `ereignis.typ`-Check zuletzt in `20261203000000_ki_import.sql`; `geraet_angelegt` speichert **kein** Anfangs-Prüfdatum; `frist_freigegeben` speichert `alt`/`neu` (Snapshot) | Rekonstruktion nach F-67 mit dokumentierter Grenze (Nr. 8) |
+| Mailversand | `mail_versand.lauf_id not null`, `unique (organisation_id, empfaenger_benutzer_id, lauf_datum)`, `art`-Check nur Lauf-Arten, Posten-`stufe`-Regex ohne `gefaehrlich` (`20261130000000_inkrement3.sql`); `MailVersand.laufId: Id`; kein `after()` im Code | BE-50 öffnet die Tabellen für `mangel_sofort` (partieller Unique-Index, `on conflict` der Lauf-RPC anpassen); `after()` aus `next/server` (Next 15.5) über eine Hilfe `nachDerAntwort` |
+| R-I3-1 | `ProtokollPosten` ohne `inSumme`; `POSTEN_IN_SUMME_LABEL` ungenutzt; Spalte `in_summe` gespeichert | in I4d (BE-49, BE-50, FE-35) |
+| Ausmustern | `BETRIEBSSTATUS` kennt `ausgemustert`, `WAEHLBARER_BETRIEBSSTATUS` nicht; `BetriebsstatusForm` blendet sich bei `ausgemustert` aus; keine Spalte für Zeitpunkt/Grund | eigene Aktion + Spalten `ausgemustert_am`/`_grund` (BE-56) |
+| Etikett-Plakette | `Etikett.tsx`: `EtikettPlakette = 'statusfarbe'`; `etiketten/page.tsx`: `PLAKETTE = 'statusfarbe'`; `Pruefplakette` ohne Prop `druck` | FE-15a |
+| Geräteakte | `src/app/geraete/[id]/page.tsx` bindet `BetriebsstatusForm`, `GeraetVerschiebenForm`, `NachweisListe`, `VerlaufListe` ein; `VerlaufListe.beschreibung()` ist ein erschöpfender `switch` über `EreignisTyp` | neue Ereignistypen brechen den FE-Typecheck → BE-42/BE-52 ergänzen dort ausnahmsweise den minimalen `case` |
+
+### 16.0.1 Dateibesitz
+
+| Besitzer | Dateien |
+|---|---|
+| backend-dev | `src/domain/**` (neu `stichtag.ts`, `export.ts`, `mangel-sofort.ts`, `lebenszyklus.ts`), `src/server/**` (neu `src/server/export/xlsx.ts`, `src/server/dienste-export.ts`, `src/server/erinnerungen/mangel-sofort.ts`, `src/server/nach-antwort.ts`, `src/server/dienste-lebenszyklus.ts`, `src/server/dienste-dokumente.ts`), `src/app/api/**` (neu `api/export/xlsx`, `api/export/manifest`, `api/dokumente/[id]`), `supabase/**`, `tests/**`; **ausnahmsweise** `package.json` + Lockfile nur in BE-42 (Q-85) und die minimalen `case`-Zweige in `src/components/VerlaufListe.tsx` nur in BE-42 und BE-52 |
+| frontend-dev | FE-15a: `src/components/Pruefplakette.tsx`, `src/components/Etikett.tsx`, `src/app/etiketten/page.tsx` · FE-32: `src/app/export/page.tsx`, `src/components/ExportFormular.tsx`, `src/components/AppHeader.tsx` · FE-33: `src/app/export/bericht/page.tsx`, `src/app/export/bericht/bericht.css`, `src/components/ExportBericht.tsx` · FE-34: `src/components/ExportZip.tsx`, `src/components/ExportFormular.tsx` · FE-35: `src/components/ProtokollTabelle.tsx`, `src/components/BenachrichtigungKarte.tsx`, `src/app/einstellungen/benachrichtigungen/page.tsx` · FE-36: `src/app/geraete/[id]/page.tsx`, `src/components/{AusmusternForm,ReaktivierenForm}.tsx` (neu), `src/components/BetriebsstatusBadge.tsx`, `src/components/GeraeteFilter.tsx`, `src/components/GeraeteTabelle.tsx`, `src/app/geraete/page.tsx`, `src/components/TokenAktionen.tsx`, `src/components/VerlaufListe.tsx` · FE-37: `src/app/geraete/[id]/bearbeiten/page.tsx` (neu), `src/components/StammdatenForm.tsx` (neu), `src/app/geraete/[id]/page.tsx`, `src/components/VerlaufListe.tsx` · FE-38: `src/components/{DokumenteAbschnitt,DokumentHochladenForm}.tsx` (neu), `src/app/geraete/[id]/page.tsx`, `src/components/VerlaufListe.tsx` · FE-39: `src/app/admin/aufbewahrung/page.tsx` (neu), `src/components/AufbewahrungForm.tsx` (neu), `src/components/VerwaltungNav.tsx` |
+| designer | `docs/design/**` |
+| niemand ohne Absprache | `next.config.*`, `tsconfig.json`, `eslint.config.*`, `src/app/globals.css`, `vercel.json`, `.env.example` (keine neuen Variablen in dieser Runde) |
+
+- **Parallel möglich (keine gemeinsamen Dateien):** BE-43, BE-44, BE-46, BE-48, BE-50 nach BE-42; BE-45 und BE-49; BE-53 und BE-56 nach BE-52; FE-15a zu allem; FE-32, FE-33, FE-35, FE-39 untereinander; FE-39 zu FE-36–FE-38.
+- **Nacheinander:** BE-45 nach BE-43 + BE-44 · BE-47 nach BE-45 + BE-46 · BE-49 nach BE-48 · BE-51 nach BE-47 (gemeinsame `mapping.ts`), BE-49, BE-50 · BE-52 nach BE-45 + BE-49 (gemeinsame `types.ts`, `data.ts`, `actions.ts`, Demo-Repository) · BE-54 → BE-55 → BE-57 (gemeinsame Dienste-, Demo-, `data.ts`-, `actions.ts`-Dateien) · BE-56 nach BE-46 (Ereignistyp-Check muss `export_erstellt` enthalten) · BE-58 nach BE-56 · BE-59 nach BE-51, BE-57, BE-58 · FE-34 nach FE-32 (`ExportFormular.tsx`) · FE-36 → FE-37 → FE-38 (`geraete/[id]/page.tsx`, `VerlaufListe.tsx`) · FE-33 nach FE-15a (Druckvariante der Plakette, Q-106).
+- Migrationen (Zeitstempel und Reihenfolge fest): `20261204000000_export.sql` (BE-46), `20261205000000_mangel_sofort.sql` (BE-50), `20261206000000_lebenszyklus.sql` (BE-56), `20261207000000_dokumente.sql` (BE-58). Jede ersetzt den `ereignis.typ`-Check nur, wenn sie Typen hinzufügt, und enthält dann alle bisherigen. Statische Tests je Migration in einer eigenen Datei (`tests/migration-{export,mangel-sofort,lebenszyklus,dokumente}.test.ts`); `tests/migration.test.ts` bleibt unverändert und prüft weiterhin alle Dateien (z. B. `grant … to anon` genau einmal).
+
+### 16.0.2 Designer zuerst (D-I4)
+
+Der designer liefert in `docs/design/designsystem.md` (neue Abschnitte §8.x) und `docs/design/umsetzung.md` (Pakete D-I4c, D-I4d, D-I4e); die Mail-Vorlage in `docs/design/mail-vorlagen.md`. Ohne Lieferung gelten die Defaults in der Spalte rechts.
+
+| Paket | Designer vorher? | Was der designer liefert | Default ohne Lieferung |
+|---|---|---|---|
+| FE-15a | nein | liegt vor (`umsetzung.md` FE-15a, designsystem §5.3/§9.7) | – |
+| FE-32 Export-Seite | ja (D-I4c) | Formular (Stichtag, Bereiche als Checkboxen, „Ausgemusterte einschließen“, Umfang Nachweise), drei Aktionen mit Erklärsatz je Format, Grenzen als Hilfetext, Platz für ZIP-Fortschritt; Navigationseintrag „Export“ (Position) | Muster Formular §8.x der Erinnerungs-Einstellungen; „Export“ nach „Mängel“ |
+| FE-33 Prüfbericht | ja (D-I4c) | A4-Drucklayout: Kopf, Zusammenfassung, Tabelle je Bereich mit Plakette (Druckvariante), Spaltenbreiten, Wiederholung des Tabellenkopfs, Abschnitt Mängel, Fuß; Bildschirmleiste „Drucken / Als PDF speichern“ | Etiketten-Druckmuster §8.17, Tabelle §8.10 |
+| FE-34 ZIP | ja, klein (D-I4c) | Fortschritt „{n} von {m}“, Abbrechen, Fehlerliste, Hinweis ohne JavaScript | `<progress>` + Textzeile |
+| BE-48 Mail-Vorlage | ja (D-I4d, im Mail-Gerüst D-I3a) | Sofortmeldung: Kopf mit Band „Nicht verwenden“, Gerätezeile, Meldung (Zeit, Rolle), Handlung, Knopf „Mangel öffnen“, Pflicht-Fußzeile; Textteil | Gerüst D-I3a mit einer Postenzeile in Gruppe „Nicht verwenden“ |
+| FE-35 Protokoll/Benachrichtigungen | nein | Muster vorhanden (Karte Pflicht, Kennzeichen-Badge) | `Kennzeichen`-Komponente für „in Summe genannt“ |
+| FE-36 Ausmustern | ja (D-I4e) | Disclosure in der Geräteakte (wie „Aufkleber erneuern“, E-5) mit Folgenliste, Begründung, Pflicht-Checkbox; Kennzeichen „Ausgemustert“ (Text + Symbol) für Kopf, Liste, QR-Band; Filter-Chip „Ausgemusterte anzeigen“ | Disclosure-Muster E-5, `BetriebsstatusBadge` mit neuem Wert |
+| FE-37 Stammdaten | ja, klein (D-I4e) | Formularseite wie „Gerät anlegen“ ohne Prüfarten; Folgen-Hinweis bei Kategoriewechsel | `GeraetAnlegenForm`-Muster |
+| FE-38 Dokumente | ja, klein (D-I4e) | Abschnitt „Betriebsanleitung“ in der Akte: Liste, Upload-Disclosure, Herstellerfrist-Hinweis | `NachweisListe`-Muster |
+| FE-39 Aufbewahrung | nein | Radio „Unbegrenzt“ / „{n} Jahre“, Erklärtext F-82 | Muster `/admin/ki` |
+
+### 16.0.3 Reihenfolge
+
+```
+I4c  BE-42 ──┬── BE-43 ──┬── BE-45 ──┬── BE-47 ──┐
+             ├── BE-44 ──┘           │           │
+             └── BE-46 ──────────────┘           │
+     FE-15a ───────────── FE-33* ────────────────┼── QA-8a ── Commit
+     D-I4c ──┬── FE-32 ── FE-34 ─────────────────┘
+             └── FE-33*            (FE kompiliert gegen Stubs ab BE-42, Daten ab BE-45)
+
+I4d  BE-42 ──┬── BE-48 ── BE-49 ──┬── BE-51 (nach BE-47) ──┐
+             └── BE-50 ───────────┘                        ├── QA-8b ── Commit
+     D-I4d ── BE-48 (HTML-Teil);  BE-42 ── FE-35 ───────────┘
+
+I4e  BE-45 + BE-49 ── BE-52 ──┬── BE-53 ── BE-54 ── BE-55 ── BE-57 ──┬── BE-59 ──┐
+                              └── BE-56 (nach BE-46) ── BE-58 ────────┘           ├── QA-8c ── Commit
+     D-I4e ──┬── FE-36 ── FE-37 ── FE-38 ───────────────────────────────────────────┤
+     BE-52 ──┴── FE-39 ─────────────────────────────────────────────────────────────┘
+```
+
+\* FE-33 nach FE-15a und D-I4c.
+
+| Paket | Besitzer | Inhalt | Hängt ab von | Parallel |
+|---|---|---|---|---|
+| BE-42 | backend-dev | Vertrag I4c + I4d: Typen, Schemas, Rechte, Repository-Interfaces, Stubs, `write-excel-file` als Abhängigkeit, `VerlaufListe`-Minimalfall | Freigabe Q-85 | – |
+| BE-43 | backend-dev | Domäne Stichtag `standZumStichtag` + Tests | BE-42 | ja (BE-44, BE-46, BE-48, BE-50) |
+| BE-44 | backend-dev | Export-Inhalt (Zeilen, Texte, Pfade, LIESMICH) + Excel-Datei + Tests | BE-42 | ja (BE-43, BE-46, BE-48, BE-50) |
+| BE-45 | backend-dev | Export-Dienst, Demo-Daten F-73, `data.ts`, Routen `xlsx`/`manifest` + Tests | BE-43, BE-44 | ja (BE-49) |
+| BE-46 | backend-dev | Migration Export: Ereignistyp, RPC `export_protokollieren`, pgTAP | BE-42 | ja |
+| BE-47 | backend-dev | Supabase-Repository Export + Mapping | BE-45, BE-46 | – |
+| BE-48 | backend-dev | Domäne Sofortmeldung (Empfängerplan) + Mail-Vorlage + Tests | BE-42 (HTML: D-I4d) | ja (BE-43, BE-44, BE-46, BE-50) |
+| BE-49 | backend-dev | Sofortversand, Auslöser in Actions, `nachDerAntwort`, Nachholung im Lauf, Demo-System-Repository, Protokoll `inSumme` + Tests | BE-48 | ja (BE-45) |
+| BE-50 | backend-dev | Migration Sofortmeldung: `mail_versand`/`erinnerung_posten` öffnen, RPC `mangel_sofort_reservieren`, `mail_protokoll` mit `in_summe`, pgTAP | BE-42 | ja |
+| BE-51 | backend-dev | Supabase-System-Repository Sofortmeldung + Mapping | BE-47, BE-49, BE-50 | – |
+| BE-52 | backend-dev | Vertrag I4e: Typen, Schemas, Rechte, Interfaces, Stubs, `VerlaufListe`-Minimalfälle | BE-45, BE-49 | – |
+| BE-53 | backend-dev | Domäne Lebenszyklus + Nutzung/Kompakt „Ausgemustert“ + Tests | BE-52 | ja (BE-56) |
+| BE-54 | backend-dev | Dienste Ausmustern/Rücknahme, Sperren in allen Diensten, Listen-Filter, Demo + Tests | BE-53 | ja (BE-56, BE-58) |
+| BE-55 | backend-dev | Dienste Stammdaten/Kategorie und Aufbewahrung, Demo + Tests | BE-54 | ja (BE-56, BE-58) |
+| BE-56 | backend-dev | Migration Lebenszyklus: Spalten, Sperr-Trigger, RPCs, `aufbewahrung_einstellung`, Ereignistypen, pgTAP | BE-52, BE-46 | ja (BE-53–BE-55) |
+| BE-57 | backend-dev | Dokumente: Dienst, Demo-Speicher, Action, Route `/api/dokumente/[id]` + Tests | BE-55 | ja (BE-58) |
+| BE-58 | backend-dev | Migration Dokumente: `geraet_dokument`, Bucket `dokumente`, Policies, pgTAP | BE-56 | ja (BE-54, BE-55, BE-57) |
+| BE-59 | backend-dev | Supabase-Repository I4e + Mapping | BE-51, BE-57, BE-58 | – |
+| D-I4 | designer | D-I4c, D-I4d, D-I4e nach 16.0.2 (D-I4c zuerst) | – | ja |
+| FE-15a | frontend-dev | Prüfplakette Druckvariante, Etikett auf `'druck'` | – (Freigabe liegt vor) | ja, zu allem |
+| FE-32 | frontend-dev | `/export` Formular, Excel- und Bericht-Aktionen, Navigation | BE-42, D-I4c | ja (FE-33, FE-35, FE-39) |
+| FE-33 | frontend-dev | `/export/bericht` Druckseite | BE-42, D-I4c, FE-15a | ja (FE-32, FE-35) |
+| FE-34 | frontend-dev | ZIP im Browser | FE-32, BE-45 | ja (FE-35) |
+| FE-35 | frontend-dev | Versandprotokoll (neue Art, „in Summe genannt“), Benachrichtigungen mit zweiter Pflicht-Karte | BE-42 | ja (FE-32–FE-34) |
+| FE-36 | frontend-dev | Ausmustern/Rücknahme in der Akte, Kennzeichen „Ausgemustert“, Listenfilter, QR-Aktionen | BE-52, D-I4e | ja (FE-39) |
+| FE-37 | frontend-dev | `/geraete/[id]/bearbeiten` Stammdaten und Kategorie | FE-36 | ja (FE-39) |
+| FE-38 | frontend-dev | Abschnitt Betriebsanleitung in der Akte | FE-37 | ja (FE-39) |
+| FE-39 | frontend-dev | `/admin/aufbewahrung` + Tab | BE-52 | ja (FE-36–FE-38) |
+| QA-8a | test-runner | I4c + FE-15a: typecheck, lint, test, build; Demo US-55–US-59, US-67 | BE-42–BE-47, FE-15a, FE-32–FE-34 | – |
+| QA-8b | test-runner | I4d: Demo US-60, US-61, US-68 | BE-48–BE-51, FE-35 | – |
+| QA-8c | test-runner | I4e: Demo US-62–US-66 | BE-52–BE-59, FE-36–FE-39 | – |
+
+---
+
+### 16.1 Teil I4c – Export zum Stichtag (+ FE-15a)
+
+#### BE-42 Vertrag I4c und I4d
+
+Dateien: `package.json` + Lockfile (`write-excel-file` aus `devDependencies` nach `dependencies`, exakt gepinnt auf die installierte 4.x-Version), `src/domain/types.ts` (§17.1 Teil A und B), `src/domain/schemas.ts` (§17.2 A/B), `src/domain/rechte.ts` (§17.3: `export.erstellen`), `src/domain/stichtag.ts` und `src/domain/export.ts` (§17.4: Konstanten, Spaltendefinitionen und Texte fertig; Funktionen `throw new Error('nicht implementiert (BE-43/BE-44)')`), `src/domain/mangel-sofort.ts` (§17.5: Konstanten, Typen fertig; Funktionen `… (BE-48)`), `src/server/export/xlsx.ts` (Stub), `src/server/repo/types.ts` (§17.7 A/B), Demo-/Supabase-Repository und -System-Repository (neue Methoden `throw … (BE-45/BE-47/BE-49/BE-51)`), `src/server/data.ts` (§17.8, Stubs), `src/components/VerlaufListe.tsx` (nur `case 'export_erstellt': return { titel, details };`), `tests/rechte.test.ts`. `MailVersand.laufId` wird `Id | null`; bestehender Code bleibt lauffähig (Lauf-Versände setzen weiter eine ID).
+
+Abnahme: `npm run typecheck` im ganzen Projekt grün; bestehende Tests grün; `tests/rechte.test.ts`: `export.erstellen` ADM, SIF, VER true, PRF, MA false; `darfAbbestellen(r, 'mangel_sofort') === false` für alle Rollen; `npm audit --omit=dev` ohne hohe/kritische Befunde; `npm ls write-excel-file` zeigt keine native Abhängigkeit (sonst Stopp und Rückfrage, Fallback Q-85).
+
+#### BE-43 Domäne Stichtag
+
+Dateien: `src/domain/stichtag.ts`, `tests/stichtag.test.ts`. Rein, kein `Date.now()`; nutzt die bestehenden Statusfunktionen (`berechneStatusImKontext`, `anlassErledigtDurch`, `gesamtStatus` bzw. deren Domänen-Pendants), keine zweite Statuslogik.
+
+Abnahme (je Fall ein Test; heute = 2026-12-01; Zeitzone Europe/Berlin):
+- Frist: Snapshots 12 Monate (`freigegebenAm` 2026-05-15T10:00) und 6 Monate (2026-10-12T09:00, aktuell) → S 2026-08-23 → 12; S 2026-10-12 → 6 (Ende des Tages); S 2026-05-14 → `null` („Frist über GBU festlegen“). Freigabe 2026-10-12T23:30 Berlin (= 21:30 UTC) zählt für S 2026-10-12.
+- Letzte Prüfung: gespeichert `import` 2025-03-01 + Nachweis bestanden 2026-06-01 → S 2026-01-01 → 2025-03-01/`import`; S 2026-06-01 → 2026-06-01/`nachweis`. Gespeichert `nachweis` 2026-06-01, älterer Nachweis 2025-06-01 → S 2026-01-01 → 2025-06-01. Nachweis `nicht_bestanden` 2026-07-01 → ändert die letzte Prüfung nicht, `letzterNachweis` = dieser. Nachweis Prüfdatum 2026-10-22, erfasst 2026-10-27 → S 2026-10-24 zählt, `erfasstAm` sichtbar.
+- Bereich/Betriebsstatus: verschoben Lager→Produktion am 2026-10-02 → S 2026-09-01: `bereichAmStichtag` = Lager; S heute: `null`. Außer Betrieb seit 2026-11-01 → S 2026-09-01 `in_betrieb`. Zwei Verschiebungen werden korrekt zurückgerechnet.
+- Anlass vom 2026-09-10, erledigt durch Nachweis 2026-09-20 → S 2026-09-15 offen (`vor_nutzung_pruefen`/`anlass`), S 2026-09-20 nicht offen; aufgehoben am 2026-09-12 → S 2026-09-11 offen, S 2026-09-12 nicht.
+- Mangel gefährlich erfasst 2026-10-01, behoben 2026-11-11 → S 2026-11-01 in `offeneMaengel`, Gesamtstatus mindestens `vor_nutzung_pruefen`; S 2026-11-11 nicht mehr. Kenntnis 2026-10-05 → S 2026-10-04 `offen`, S 2026-10-05 `in_bearbeitung`. Termin 2026-10-01 → S 2026-10-15 `terminUeberschritten`.
+- Gerät angelegt 2026-11-20 → für S 2026-11-19 nicht im Ergebnis (`null`); ausgemustert 2026-11-25 → S 2026-11-26 `betriebsstatus = 'ausgemustert'`.
+- Regression F-67 Nr. 7: für alle Demo-Geräte (Fixture aus Demo-Daten) liefert S = heute denselben Gesamtstatus, dieselbe nächste Fälligkeit und dieselben Prüfart-Status wie die Geräteliste.
+- `stichtagGueltig`: heute ok, heute + 1 → Fehler, heute − 10 Jahre ok, − 10 Jahre − 1 Tag → Fehler, `'2026-02-30'` → Fehler.
+
+#### BE-44 Export-Inhalt und Excel
+
+Dateien: `src/domain/export.ts`, `src/server/export/xlsx.ts`, `tests/export.test.ts`, `tests/export-xlsx.test.ts`. Fixtures für `ExportStand` werden im Test von Hand gebaut (kein BE-43 nötig).
+
+- `export.ts` (rein): `exportZeilen(stand)` → Zeilen der drei Datenblätter in Spaltenreihenfolge F-68 (`EXPORT_SPALTEN_*`), Werte als `ExportZelle` (`text` | `zahl` | `datum` | `leer`); `fristZellen(frist)`; `infoZeilen(stand)`; `exportHinweise(stand)` (Rekonstruktion, Entwurf, Aufbewahrung); `betriebKurz(name)`; `sichererPfadteil(text, max)`; `zipPfad(nachweis, geraet, pruefart)` mit Kollisionsauflösung; `nachweiseFuerZip(stand, umfang)`; `liesmichText(stand, dateien, fehlend)`; `pruefsummenText(dateien)`; `dateinameXlsx/Zip`.
+- `xlsx.ts`: `erzeugeExportXlsx(stand): Promise<Uint8Array>` mit `write-excel-file/node` (Blätter, fixierte Kopfzeile, Spaltenbreiten, Datum als Datum mit Format `dd.mm.yyyy`, Texte als `String`-Typ). Kein Logging von Inhalten.
+
+Abnahme:
+- Frist vorhanden → Zellen „12“ · „Katalog (DGUV …)“ · „B“ · Fundstelle; Frist `null` → „Frist über GBU festlegen“, Quelle und Stufe leer (Test: keine Zeile mit Zahl in „Frist“ und leerer Stufe).
+- Gerät ohne Prüfart → eine Zeile; `katalogEntwurf` → „ja“ + Entwurfshinweis in `infoZeilen`; `rekonstruiert` → Rekonstruktionstext (F-67 Nr. 8) wörtlich.
+- `betriebKurz('Elbtal Fördertechnik GmbH')` = `'Elbtal-Foerdertechnik'` (≤ 30); `sichererPfadteil('Prüfung ÄÖÜ/ß:*?', 60)` = `'Pruefung_AeOeUe_ss'` (nur `[A-Za-z0-9._-]`); zwei Nachweise mit gleichem Pfad → unterschiedliche Pfade über ID-8; Pfad enthält nie `..` und beginnt nie mit `/`.
+- `nachweiseFuerZip`: `letzte` liefert neuesten Nachweis je Prüfart ≤ S plus den der letzten bestandenen Prüfung, wenn verschieden (Fall: neuester `nicht_bestanden`); `zeitraum` liefert genau die im Intervall.
+- Keine Zelle enthält einen Namen aus Melder-/Halterfeldern der Fixture (die Typen haben solche Felder nicht; Test mit `JSON.stringify` der Zeilen gegen „Jonas Richter“).
+- Excel-Rundlauf: Datei mit `read-excel-file/node` lesen → Blattnamen Info, Prüfungen, Offene Mängel, Nachweise; Kopfzeilen = `EXPORT_SPALTEN_*`; Datumszelle liest als `Date`; Bezeichnung `=HYPERLINK("x")` liest als Text; Datei < 2 MB bei 5 000 Zeilen; Erzeugung < 5 s.
+
+#### BE-45 Export-Dienst, Demo, Datenzugriff, Routen
+
+Dateien: `src/server/dienste-export.ts` (neu, §17.10), `src/server/repo/demo/repository.ts` (Export-Methoden), `src/server/repo/demo/daten.ts` (Demo-Fälle F-73, Statusverteilung von heute unverändert), `src/server/data.ts` (`holeExportKontext`, `holeExportBericht`), `src/app/api/export/xlsx/route.ts`, `src/app/api/export/manifest/route.ts` (neu, Logik in `src/server/export/routen.ts`), `tests/dienste-export.test.ts`, `tests/routen-export.test.ts`.
+
+- `pruefeExportAuswahl` (Schema §17.2 + Geltungsbereich): VER mit fremdem Bereich → Feldfehler `bereichIds`; Stichtag außerhalb → Feldfehler `stichtag`.
+- `erstelleExportStand`: `repo.holeExportRohdaten(org, bereichIds)` → je Gerät `standZumStichtag` → Filter (angelegt, ausgemustert) → Zähler → `ExportStand`. Grenzen: Zeilen > `EXPORT_XLSX_MAX_ZEILEN` (Excel) bzw. `EXPORT_BERICHT_MAX_ZEILEN` (Bericht) → Fehler mit Anzahl.
+- `protokolliereExport` → `repo.protokolliereExport` (Demo: Ereignis `export_erstellt` wie Supabase-RPC).
+- Routen (`runtime = 'nodejs'`, `dynamic = 'force-dynamic'`, `maxDuration = 60`): `GET /api/export/xlsx?stichtag&bereich*&ausgemustert&zip` → 200 `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment` mit Dateiname nach F-68, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`; protokolliert außer bei `zip=1`. `GET /api/export/manifest?…&nachweise=letzte|zeitraum&von` → JSON `ExportManifest`, > `EXPORT_ZIP_MAX_DATEIEN` → 422 `{ meldung }`; protokolliert Format `zip`. Ohne Sitzung/Recht → 404; ungültige Parameter → 400 `{ feldfehler }` ohne interne Details.
+- `holeExportBericht(auswahl)` für die Druckseite: prüft wie oben, protokolliert Format `bericht`, liefert `ExportStand` oder `{ fehler }`.
+
+Abnahme (Demo-Repository, `heute` injiziert): US-55, US-56 (Demo-Fälle F-73), US-59 als Dienst- und Routentests; Manifest-Pfade = `zipPfad`, `sha256` = Nachweis; Ereignisse: xlsx → 1, xlsx mit `zip=1` → 0, Manifest → 1, Bericht → 1; Antwortkopfzeilen wie oben; PRF/MA → 404; `npm run build` ohne Env grün.
+
+#### BE-46 Migration Export
+
+Dateien: `supabase/migrations/20261204000000_export.sql`, `supabase/tests/rls_export.test.sql`, `tests/sql/rls-szenario-i4c.sql`, `tests/migration-export.test.ts` (neu).
+
+- `ereignis.typ`-Check um `export_erstellt` (alle bisherigen Typen bleiben).
+- RPC `export_protokollieren(p_org uuid, p_daten jsonb) returns void` (`security definer`, `search_path` gesetzt): ADM/SIF der Organisation oder VER, wenn `p_daten->'bereichIds'` leer oder ⊆ eigene Bereiche; sonst `42501`. Prüft `format ∈ (xlsx, bericht, zip)`, `stichtag` Datum; schreibt genau ein Ereignis mit `akteur_id = auth.uid()`, `akteur_name = app.akteur_name(p_org)`. `revoke … from public, anon`, `grant … to authenticated`.
+
+Abnahme: statisch – neuer Typ im Check, RPC `security definer` mit `revoke … anon`; SQL/pgTAP: SIF ok; VER mit fremdem Bereich → 42501; PRF/MA → 42501; Ereignis unveränderlich (bestehender Trigger).
+
+#### BE-47 Supabase-Repository Export
+
+Dateien: `src/server/repo/supabase/repository.ts`, `src/server/repo/supabase/mapping.ts`, `tests/supabase-mapping.test.ts` (erweitert).
+
+- `holeExportRohdaten`: Geräte (RLS filtert, zusätzlich `.eq('organisation_id')`, `.in('bereich_id', …)` bei Auswahl), Prüfarten, Nachweise (Metadaten, kein PDF), Mängel, Anlässe, Ereignisse der Typen `frist_freigegeben`, `betriebsstatus_geaendert`, `geraet_verschoben` (ab I4e zusätzlich `stammdaten_geaendert` – ignoriert in I4c), Mitgliedsnamen für Verantwortliche, Aufbewahrung (ab I4e; bis dahin `null`). Seitenweise über `alle()` (keine 1 000-Zeilen-Kappung).
+- `protokolliereExport` → RPC `export_protokollieren`.
+
+Abnahme: Mapping-Tests; Fake-Supabase: 2 500 Prüfarten werden vollständig gelesen; RPC-Fehler `42501` → Dienst liefert Rechtefehler. Echter Lauf mit G-5b.
+
+#### FE-15a Prüfplakette Variante Druck (freigegeben)
+
+Dateien: `src/components/Pruefplakette.tsx` (+ Test, falls vorhanden), `src/components/Etikett.tsx` (`EtikettPlakette = 'statusfarbe' | 'druck'`, bei `'druck'` `<Pruefplakette druck … />`), `src/app/etiketten/page.tsx` (`PLAKETTE = 'druck'`). Inhalt und Abnahme wie §6 FE-15a und `docs/design/umsetzung.md` „FE-15a“; zusätzlich US-67.
+
+#### FE-32 Export-Seite und Navigation (nach D-I4c)
+
+Dateien: `src/app/export/page.tsx`, `src/components/ExportFormular.tsx` (neu), `src/components/AppHeader.tsx` (Eintrag „Export“ bei `can(rolle, 'export.erstellen')`).
+
+- Seite: `erfordereSitzung('export.erstellen')`, `holeExportKontext()`. Ein GET-Formular (Felder exakt nach §17.2 `exportAuswahlSchema`: `stichtag` als `<input type="date" min max>`, `bereich` als Checkboxen aus `kontext.bereiche`, `ausgemustert` Checkbox, `nachweise` Radio `letzte`/`zeitraum`, `von` Datum) mit zwei Absende-Knöpfen über `formAction`: „Excel herunterladen“ → `/api/export/xlsx`, „Bericht öffnen“ → `/export/bericht` (`formTarget="_blank"`). Kein `<Link>` auf den Bericht (Prefetch, F-69). Grenzen als Hilfetext, Satz „Fristen erscheinen immer mit Quelle und Stufe.“
+- Platz für das ZIP (FE-34) mit Text „ZIP mit Nachweisen erstellen (benötigt JavaScript)“.
+
+Abnahme: US-55 und US-59 (Rechte-Teil) im Demo-Modus; ohne JavaScript Excel und Bericht nutzbar; 360/1280 px; Navigation: ADM, SIF, VER sehen „Export“, PRF/MA nicht.
+
+#### FE-33 Prüfbericht (Druckseite, nach D-I4c und FE-15a)
+
+Dateien: `src/app/export/bericht/page.tsx`, `src/app/export/bericht/bericht.css`, `src/components/ExportBericht.tsx` (neu, Server-Komponente).
+
+- `erfordereSitzung('export.erstellen')`; `searchParams` → `holeExportBericht()`; Fehler → Meldung mit Link zurück zu `/export` (Feldfehler sichtbar); sonst Bericht nach F-69 und D-I4c. Frist-Text nur über `fristText()` (bestehend) bzw. `fristZellen` – keine eigene Formulierung; Plakette `druck`. `generateMetadata`: Titel „Prüfbericht {Betrieb} – Stichtag {TT.MM.JJJJ}“, `robots` noindex.
+- `bericht.css`: `@page { size: A4 portrait; margin: 15mm 12mm }`, `thead { display: table-header-group }`, `tr { break-inside: avoid }`, Bedienleiste und Kopfnavigation `@media print { display: none }`.
+
+Abnahme: US-57 im Demo-Modus (Druckvorschau Chrome und Firefox); HTML enthält zu jeder Monatszahl der Frist „Stufe“; > 1 000 Zeilen (Test-Fixture) → Meldung statt Bericht.
+
+#### FE-34 ZIP im Browser
+
+Dateien: `src/components/ExportZip.tsx` (neu, Client-Komponente), `src/components/ExportFormular.tsx` (einbinden).
+
+- Liest die aktuelle Formularauswahl, lädt `/api/export/manifest?…` (Fehler 422/400 als Meldung), dann `xlsxUrl` und nacheinander (höchstens 4 gleichzeitig) jedes `dateien[].url` mit `fetch` (same-origin, Cookies); prüft SHA-256 mit `crypto.subtle.digest`; summiert Bytes und bricht bei > `EXPORT_ZIP_MAX_BYTES` ab; baut mit `fflate` (`Zip` + `ZipPassThrough` für PDFs, `ZipDeflate` für Texte) ein `Blob` und startet den Download über `URL.createObjectURL` (danach `revokeObjectURL`). `LIESMICH.txt` = `manifest.liesmich` + Abschnitt „Nicht enthalten / Abweichung“ (vom Browser ergänzt), `pruefsummen.txt` aus dem Manifest. Fortschritt „{n} von {m} Nachweisen“, Abbrechen (`AbortController`).
+- Kein Upload, keine Speicherung außerhalb des Browsers.
+
+Abnahme: US-58 im Demo-Modus (ZIP entpacken, `sha256sum` gegen `pruefsummen.txt`); ein manipuliertes Manifest im Test (Prüfsumme falsch) → Eintrag unter „Abweichung“; Abbrechen erzeugt keinen Download.
+
+#### QA-8a
+
+`npm run typecheck`, `npm run lint`, `npm test`, `npm run build` (a) ohne Env, (b) mit Dummy-Supabase-Env. Demo-Durchlauf: SIF Excel heute und Stichtag vor 100 Tagen (US-55, US-56), VER Lager Bericht drucken (US-57), SIF ZIP „letzte“ und „Zeitraum“ (US-58), PRF/MA 404 (US-59), Ereignisse geprüft; Etiketten mit einfarbiger Plakette drucken (US-67). Supabase-Durchlauf und pgTAP nur mit lokaler Supabase, sonst als offen melden (G-5b).
+
+### 16.2 Teil I4d – Sofortmeldung gefährlicher Mangel (+ R-I3-1)
+
+#### BE-48 Domäne und Mail-Vorlage Sofortmeldung
+
+Dateien: `src/domain/mangel-sofort.ts`, `src/server/mail/vorlagen.ts` (neue Funktion, bestehende unverändert), `tests/mangel-sofort.test.ts`, `tests/mail-vorlagen-sofort.test.ts`. Textteil vor D-I4d, HTML nach D-I4d (wie BE-24).
+
+Abnahme:
+- `planeMangelSofort` (Fixture wie BE-22: Bereiche Lager, Produktion, Verwaltung; VER Lager, VER Produktion, SIF, ADM A1, A2; Einstellung Produktion `sifaInKopie = false`): Lager, Melder MA → VER Lager zuständig, SIF Kopie, Schlüssel `mangel:{m}:{ver}`; Produktion → nur VER Produktion; Verwaltung → SIF zuständig mit Hinweis „Bereich ohne Verantwortlichen“; Verwaltung ohne aktive SIF → ADM-Auswahl bzw. alle ADM; Melder = VER Lager → nur SIF; Melder = VER Produktion in Produktion → keine Mail; deaktivierte/ohne E-Mail → ausgelassen; `bisherigeErfolgreich` enthält Schlüssel → dieser Empfänger fehlt; Schwere `erheblich` → `[]`; Mangel `behoben` → `[]`; Gerät `ausgemustert` → `[]` (ab I4e). Deterministisch bei vertauschter Eingabe.
+- `renderMangelSofort`: Betreff nach F-76 (CR/LF entfernt, ≤ 150); Text/HTML enthalten Bereich, Inventarnummer, „gemeldet von: Mitarbeiter/in“, Link `/maengel/{id}`, `MANGEL_SOFORT_BEGRUENDUNG`; **kein** Demo-Name, **keine** Beschreibung (Fixture-Beschreibung „Seil angerissen – Hans Beispiel informiert“ taucht nicht auf); keine `List-Unsubscribe`-Kopfzeile, `X-Readyloop-Art: mangel_sofort`; HTML ohne `<img`, `<script`, `<link`, `http://`; Escaping wie BE-24; Snapshot Text und HTML.
+
+#### BE-49 Sofortversand, Auslöser, Nachholung, Demo, Protokoll
+
+Dateien: `src/server/erinnerungen/mangel-sofort.ts` (neu), `src/server/nach-antwort.ts` (neu), `src/server/erinnerungen/lauf.ts` (Nachholung, hängende Sofort-Versände), `src/server/repo/demo/system-repository.ts` (Sofort-Methoden), `src/server/dienste-erinnerungen.ts` (Benachrichtigungen `weitere`, Protokoll `inSumme` und Posten `mangel_sofort`), `src/server/actions.ts` (`mangelMelden`, `mangelErfassen`, `nachweisErfassen`-Weiterleitung unverändert), `tests/mangel-sofort-versand.test.ts`, `tests/actions-i4d.test.ts`.
+
+- `sendeMangelSofort(repo, adapter, opt)` nach F-77: `adapter === null` → nichts; `holeMangelSofortDaten(org, mangelId)` → Prüfungen (Organisation, `gefaehrlich`, offen, nicht ausgemustert, bei `melderBenutzerId` = Erfasser) → `planeMangelSofort` → je Mail `reserviereMangelSofort` (`'bereits'` → überspringen, `'limit'` → abbrechen, Nachholung) → `renderMangelSofort` → senden (bis `MANGEL_SOFORT_VERSUCHE`, Wartezeit injizierbar) → `setzeVersandStatus`. Trockenlauf im Supabase-Vorschau-Modus wie F-33.
+- `nachDerAntwort(aufgabe)`: ruft `after()` aus `next/server`; außerhalb eines Request-Kontexts (Tests) wird die Aufgabe direkt ausgeführt; Fehler werden ohne Inhalte geloggt (nur Code).
+- Actions: nach erfolgreichem `mangelMelden`/`mangelErfassen` mit `schwere === 'gefaehrlich'` → `nachDerAntwort(() => sendeMangelSofort(holeSystemRepository(), holeMailAdapter(), { organisationId, mangelId, melderBenutzerId: sitzung.benutzer.id, jetzt }))`. Bestätigung `mangelMelden` nach F-78 (`MANGEL_GEMELDET_MIT_MAIL` bei Modus ≠ `aus`).
+- Lauf: vor den Sammelmails je Organisation `offeneGefaehrlicheMaengel(org, heute − 7)` → `sendeMangelSofort` ohne `melderBenutzerId` (Budget wird geprüft); Lauf-Start setzt `vorbereitet`-Sofort-Versände > 15 Min. auf `fehler`/`abgebrochen`.
+- Protokoll: `ProtokollPosten.inSumme`; Art `mangel_sofort` mit Empfängername (keine Maskierung, Empfänger sind keine MA); `holeEigeneBenachrichtigungen().weitere` nach `SOFORT_MAIL_ARTEN_FUER_ROLLE`.
+
+Abnahme (Demo-System-Repository, Vorschau-Adapter, `warte` sofort): US-60 und US-61 als Tests (Empfänger, Doppel-Auslösung → je Empfänger 1 Versand, Adapterfehler → `fehler` + Nachholung im nächsten Lauf genau einmal, Modus `aus` → nichts, fremde Organisation/fremder Erfasser → nichts, 31. in der Stunde → `limit`); Action-Test: `mangelMelden` gefährlich antwortet, bevor der Adapter aufgerufen wird (Adapter mit verzögerter Promise), Bestätigungstext; Protokoll-Test US-68 (51. Posten `inSumme = true`).
+
+#### BE-50 Migration Sofortmeldung
+
+Dateien: `supabase/migrations/20261205000000_mangel_sofort.sql`, `supabase/tests/rls_mangel_sofort.test.sql`, `tests/sql/rls-szenario-i4d.sql`, `tests/migration-mangel-sofort.test.ts` (neu).
+
+- `mail_versand`: `lauf_id` nullable + Check `(art = 'mangel_sofort') = (lauf_id is null)`; `art`-Check + `mangel_sofort`; Constraint `unique (organisation_id, empfaenger_benutzer_id, lauf_datum)` ersetzen durch partiellen Unique-Index `… where art <> 'mangel_sofort'`; `erinnerung_versand_reservieren` auf den partiellen Index umstellen (`on conflict (organisation_id, empfaenger_benutzer_id, lauf_datum) where art <> 'mangel_sofort' do nothing`).
+- `erinnerung_posten`: `art`-Check + `mangel_sofort`; `stufe`-Regex + `gefaehrlich`.
+- `erinnerung_lauf_starten`: zusätzlich `vorbereitet`-Versände mit `lauf_id is null` und `erstellt_am < now() - 15 min` → `fehler`/`abgebrochen`.
+- RPC `mangel_sofort_reservieren(p_versand jsonb, p_posten jsonb) returns text` (nur `service_role`): `pg_advisory_xact_lock(hashtext(schluessel))`; existiert ein Posten mit demselben Schlüssel in einem Versand mit Status `vorbereitet`, `versendet`, `zugestellt`, `bounce`, `beschwerde` → `'bereits'`; Sofort-Versände der Organisation in der letzten Stunde ≥ 30 (Sperre je Organisation) → `'limit'`; sonst Versand (`lauf_id null`) + Posten einfügen → `'ok'`.
+- `mail_protokoll`: Posten mit `in_summe`; Art `mangel_sofort` zeigt Empfänger (wie `frist_digest`); `letzter_lauf` unverändert.
+
+Abnahme: statisch – Checks enthalten die neuen Werte (`MAIL_ARTEN`, `POSTEN_ARTEN`), RPC nur `service_role`, keine Policy für `authenticated` auf `mail_versand`; SQL/pgTAP: zwei Lauf-Versände gleicher Empfänger/Tag → zweiter `false` (unverändert); Sofort-Versand am selben Tag zusätzlich möglich; zweite Reservierung gleicher Schlüssel → `'bereits'`; nach Status `fehler` → `'ok'`; 31. in der Stunde → `'limit'`; `authenticated` ruft die RPC → Fehler; `mail_protokoll` liefert `in_summe`.
+
+#### BE-51 Supabase-System-Repository Sofortmeldung
+
+Dateien: `src/server/repo/supabase/system-repository.ts`, `src/server/repo/supabase/mapping.ts`, `tests/supabase-mapping.test.ts` (erweitert), `tests/service-role.test.ts` (unverändert grün).
+
+- `holeMangelSofortDaten`, `offeneGefaehrlicheMaengel` mit `.eq('organisation_id', …)` je Abfrage; `reserviereMangelSofort` → RPC; Mapping `laufId` null, `inSumme`.
+
+Abnahme: Mapping-Tests; statischer Service-Role-Test unverändert grün (kein neuer Importeur von `supabase/system`); `src/app/**` importiert `erinnerungen/mangel-sofort` nur über `src/server/actions.ts`.
+
+#### FE-35 Versandprotokoll und Benachrichtigungen
+
+Dateien: `src/components/ProtokollTabelle.tsx` (Kennzeichen `POSTEN_IN_SUMME_LABEL` bei `inSumme` in Tabelle und Karten; Art „Sofortmeldung gefährlicher Mangel“ über `MAIL_ART_LABEL`), `src/components/BenachrichtigungKarte.tsx` (falls nötig), `src/app/einstellungen/benachrichtigungen/page.tsx` (Karten für `benachrichtigung` und `weitere`, Pflicht ohne Schalter, Begründung `MANGEL_SOFORT_BEGRUENDUNG`).
+
+Abnahme: US-60 (Benachrichtigungen-Teil), US-68 im Demo-Modus; PRF/MA sehen weiter genau eine Karte.
+
+#### QA-8b
+
+typecheck, lint, test, build. Demo-Durchlauf: Jonas meldet gefährlich an L-002 → `/admin/mails` (Katrin) zeigt Mails an Marco und Jens ohne Namen und ohne Beschreibung; Meldung in Produktion und Verwaltung; Marco erfasst selbst; Doppelklick; Protokoll mit neuer Art und „in Summe genannt“; Benachrichtigungen als VER. Echter Resend-Versand nur nach G-6, sonst als offen melden.
+
+### 16.3 Teil I4e – Gerätelebenszyklus
+
+#### BE-52 Vertrag I4e
+
+Dateien: `src/domain/types.ts` (§17.1 Teil C), `src/domain/schemas.ts` (§17.2 C), `src/domain/rechte.ts` (`geraet.reaktivieren`, `aufbewahrung.einstellen`), `src/domain/lebenszyklus.ts` (§17.6, Stubs `… (BE-53)`), `src/server/repo/types.ts` (§17.7 C), Demo-/Supabase-Repository (Stubs), `src/server/data.ts`, `src/server/actions.ts` (§17.8/§17.9 C, Stubs), `src/components/VerlaufListe.tsx` (nur `case`-Zweige `stammdaten_geaendert`, `aufbewahrung_eingestellt`, `dokument_hochgeladen`), `tests/rechte.test.ts`; Literal-Objekte von `Geraet` in Tests und Demo-Daten um `ausgemustertAm: null`, `ausgemustertGrund: null` ergänzen.
+
+Abnahme: typecheck im ganzen Projekt grün; bestehende Tests grün; Rechte-Test: `geraet.reaktivieren` und `aufbewahrung.einstellen` nur ADM.
+
+#### BE-53 Domäne Lebenszyklus
+
+Dateien: `src/domain/lebenszyklus.ts`, `src/domain/nutzung.ts`, `src/domain/kompakt.ts`, `tests/lebenszyklus.test.ts`, `tests/kompakt.test.ts` (ergänzt), `tests/nutzung.test.ts` (falls vorhanden, ergänzt).
+
+Abnahme:
+- `lebenszyklusFolgen`: Ausmustern eines zugeordneten `personenbezogen` → `zuordnungLoesen`; `wechselnd` mit offener Übernahme → `uebernahmeBeenden`; Zähler offener Mängel/Anlässe. Kategoriewechsel `personenbezogen → wechselnd` → Zuordnung lösen; `wechselnd → ortsgebunden` mit Übernahme → beenden; `ortsgebunden → wechselnd` → keine Folge.
+- `stammdatenAenderungen`: nur geänderte Felder; Trimmen; leerer String = `null`; Baujahr 1899/aktuelles Jahr + 1 → Fehler; Inventarnummer nur Leerraum-Änderung („L-003 “) → keine Änderung.
+- `aufbewahrungBis('2026-12-01T10:00:00Z', 10)` = `'2036-12-01'`; `(…, null)` = `'unbegrenzt'`; 29.02.2028 + 1 Jahr = 28.02.2029; `nachfristAbgelaufen` mit injiziertem heute.
+- `ausgemustertSperre(geraet)` → `AUSGEMUSTERT_FEHLER` bzw. `null`.
+- Nutzung: `ausgemustert` → `nicht_verwenden` mit Grund „Ausgemustert“ (vor „Außer Betrieb“); `kompaktAussagen` → `nutzungGrund = 'ausgemustert'`; `uebernahmeHinweis` → `ausser_betrieb`-Zweig bzw. neuer Wert lehnt ab.
+
+#### BE-54 Dienste Ausmustern, Rücknahme, Sperren, Listen
+
+Dateien: `src/server/dienste-lebenszyklus.ts` (neu: `geraetAusmustern`, `geraetReaktivieren`), `src/server/dienste.ts`, `src/server/dienste-maengel.ts`, `src/server/dienste-mitarbeiter.ts`, `src/server/dienste-etiketten.ts`, `src/server/dienste-basis.ts` (Listen, Zähler, Prüfer-Ansicht, MA-Suche ohne ausgemustert; Filter `ausgemustert`), `src/server/erinnerungen/laufdaten.ts` (nur prüfen: ausgemustert erzeugt keine Posten), `src/server/repo/demo/repository.ts`, `src/server/data.ts`, `src/server/actions.ts`, `tests/dienste-i4e.test.ts`, `tests/actions-i4e.test.ts`.
+
+- Ausmustern nach F-79 in einer Demo-„Transaktion“ (alles oder nichts): Status, Zeitpunkt, Grund, Zuordnung lösen (+ `zuordnung_geaendert`), Übernahme `beendet_verwaltung`, Ereignis `betriebsstatus_geaendert` mit Booleans. Rücknahme nach F-81 (nur ADM).
+- Sperren nach F-80 in allen genannten Diensten über `ausgemustertSperre` (eine Stelle je Dienst, Meldung `AUSGEMUSTERT_FEHLER`); `betriebsstatusSetzen` lehnt `ausgemustert` als Quelle ab.
+- `holeGeraetDetail` liefert `ausmusterung`, `folgen`, `darfAusmustern`, `darfReaktivieren`.
+
+Abnahme: US-62, US-63 als Dienst-/Action-Tests (Demo); Erinnerungslauf mit ausgemustertem L-008 → keine Posten; `holeTokenSeite` für L-008 → `nicht_verwenden`/„Ausgemustert“, keine Aktionen; `listeGeraete()` ohne Filter ohne L-008, mit `ausgemustert: true` mit L-008; Zähler ohne L-008.
+
+#### BE-55 Dienste Stammdaten/Kategorie und Aufbewahrung
+
+Dateien: `src/server/dienste-lebenszyklus.ts` (`stammdatenSpeichern`, `holeAufbewahrung`, `aufbewahrungSetzen`), `src/server/repo/demo/repository.ts`, `src/server/data.ts`, `src/server/actions.ts`, `tests/dienste-i4e-stammdaten.test.ts`.
+
+- Stammdaten nach F-83: Recht, Geltungsbereich, Sperre, Schema, Inventarnummer-Dublette (normalisiert, gegen alle Geräte der Organisation; Demo direkt, Supabase über `import_dubletten` aus I4a – keine Daten des anderen Geräts), Folgen mit `folgenBestaetigt`, Ereignis `stammdaten_geaendert`, Hinweis Neudruck in der Erfolgsmeldung (`etikettHinweis: true`).
+- Aufbewahrung nach F-82: ADM; Ereignis; `GeraetDetail.ausmusterung.aufbewahrungBis`; Export-Rohdaten liefern `aufbewahrungJahre` (BE-45-Pfad nutzt ihn ab hier).
+
+Abnahme: US-64, US-65 als Tests (Demo); Export (BE-45) zeigt „Nachweise aufzubewahren bis“ nach Einstellung.
+
+#### BE-56 Migration Lebenszyklus
+
+Dateien: `supabase/migrations/20261206000000_lebenszyklus.sql`, `supabase/tests/rls_lebenszyklus.test.sql`, `tests/sql/rls-szenario-i4e.sql`, `tests/migration-lebenszyklus.test.ts` (neu).
+
+- `geraet.ausgemustert_am timestamptz`, `geraet.ausgemustert_grund text` + Check (F-79/Datenmodell). Trigger: Wechsel auf/von `ausgemustert` und Änderung von `ausgemustert_*` nur, wenn `readyloop.kontext` die RPC kennzeichnet.
+- RPCs (`security invoker`, `search_path`): `geraet_ausmustern(p_geraet, p_grund)` (Länge 10–500; löst `zugeordnet_an`, beendet offene Übernahme mit `beendet_verwaltung`, setzt Kontext für das Ereignis mit Booleans); `geraet_reaktivieren(p_geraet, p_grund)` (nur `app.hat_rolle(org, '{admin}')`, Ergebnis `ausser_betrieb`); `geraet_stammdaten_speichern(p_geraet, p_daten jsonb, p_folgen_bestaetigt boolean)` (nur erlaubte Felder, Folgen nach F-83, ohne Bestätigung bei Folgen → `22023`).
+- Trigger `betriebsstatus_geaendert` ergänzt `zuordnungGeloest`/`uebernahmeBeendet` aus dem Kontext; neuer Trigger AFTER UPDATE `geraet` schreibt `stammdaten_geaendert` mit `aenderungen` (nur bei Änderung der Stammdatenfelder).
+- Sperr-Trigger `app.ausgemustert_sperre()` (BEFORE INSERT/UPDATE) auf `geraet_pruefart` (Frist, GBU, Zuweisung), `nachweis`, `anlass`, `mangel` (INSERT), `uebernahme` (INSERT), `geraet_token` (INSERT), `geraet` (UPDATE außer über die RPCs und außer Mangel-Bearbeitung, die `geraet` nicht berührt) – Fehler `P0001` „Das Gerät ist ausgemustert.“; gilt auch für `service_role`.
+- `app.geraet_nicht_verwenden` und `ma_kurzansichten`: ausgemustert = nicht verwenden bzw. nicht in der Suche; `geraet_oeffentlich` liefert `betriebsstatus` wie bisher.
+- Tabelle `aufbewahrung_einstellung` nach §5, RLS nach §6 „RLS I4“, Trigger für Stempel und Ereignis `aufbewahrung_eingestellt`.
+- `ereignis.typ`-Check um `stammdaten_geaendert`, `aufbewahrung_eingestellt`, `dokument_hochgeladen` (inkl. `export_erstellt` aus BE-46).
+
+Abnahme: statisch – neue Typen im Check, RPCs `security invoker` mit `revoke … anon`, keine `for delete`-Policy; SQL/pgTAP: VER Lager mustert Lager-Gerät aus → Zuordnung null, Übernahme beendet, Ereignisse; VER mustert Produktion-Gerät aus → Fehler; direkte `update geraet set betriebsstatus = 'ausgemustert'` → Fehler; Nachweis-INSERT am ausgemusterten Gerät → Fehler (auch Service); Mangel-Kenntnis am ausgemusterten Gerät → ok; VER `geraet_reaktivieren` → 42501; Kategorie `wechselnd → ortsgebunden` ohne Bestätigung bei offener Übernahme → Fehler; SIF schreibt `aufbewahrung_einstellung` → Fehler.
+
+#### BE-57 Betriebsanleitung: Dienst, Demo, Route
+
+Dateien: `src/server/dienste-dokumente.ts` (neu), `src/server/repo/demo/repository.ts` (Dokument-Speicher im Prozess), `src/server/data.ts` (`holeGeraetDetail` + `dokumente`, `holeDokumentPdf`), `src/server/actions.ts` (`dokumentHochladen`), `src/app/api/dokumente/[id]/route.ts` (neu, wie Nachweis-Route), `tests/dienste-dokumente.test.ts`, `tests/routen-dokumente.test.ts`.
+
+Abnahme: US-66 als Tests (Demo): PDF-Prüfung über Magic Bytes, Größe, Anzahl, Titel; Ereignis; PRF mit Zuweisung liest, ohne → `null`/404; MA/anonym → 404; ausgemustertes Gerät → Upload abgelehnt, Lesen erlaubt; Antwortkopfzeilen `private, no-store`, `nosniff`, `Content-Disposition: inline`.
+
+#### BE-58 Migration Dokumente
+
+Dateien: `supabase/migrations/20261207000000_dokumente.sql`, `supabase/tests/rls_dokumente.test.sql`, `tests/sql/rls-szenario-dokumente.sql`, `tests/migration-dokumente.test.ts` (neu).
+
+- Tabelle `geraet_dokument` nach §5 (Checks: `art in ('betriebsanleitung')`, `groesse between 1 and 10485760`, `sha256 ~ '^[0-9a-f]{64}$'`, Titel 3–200, Dateiname 1–200); BEFORE INSERT stempelt `hochgeladen_*`, prüft ≤ 10 je Gerät und nicht ausgemustert; UPDATE/DELETE verboten (auch Service); AFTER INSERT → `dokument_hochgeladen`.
+- RLS nach §6 „RLS I4“; Storage-Bucket `dokumente` (privat) mit Policies über Pfadsegmente (Organisation, Gerät) analog `nachweise`.
+
+Abnahme: statisch – RLS an, keine UPDATE/DELETE-Policy, Bucket privat; SQL/pgTAP: VER Lager lädt für Lager hoch → ok + Ereignis; für Produktion → Fehler; PRF liest Dokument eines Geräts mit zugewiesener Prüfart → ok, sonst 0 Zeilen; MA → 0 Zeilen; elftes Dokument → Fehler; DELETE → Fehler.
+
+#### BE-59 Supabase-Repository I4e
+
+Dateien: `src/server/repo/supabase/repository.ts`, `src/server/repo/supabase/mapping.ts`, `tests/supabase-mapping.test.ts` (erweitert).
+
+- RPCs `geraet_ausmustern`, `geraet_reaktivieren`, `geraet_stammdaten_speichern`; Tabelle `aufbewahrung_einstellung` (Upsert); `geraet_dokument` + Storage (Upload in Bucket, dann Zeile; schlägt die Zeile fehl, Datei entfernen ist **nicht** möglich ohne DELETE-Recht → Reihenfolge: Zeile über RPC mit `pfad` reservieren ist überflüssig; stattdessen Upload mit Pfad aus neuer UUID, danach INSERT; verwaiste Dateien ohne Zeile sind unschädlich und werden in G-5b dokumentiert); Mapping `Geraet.ausgemustert*`, `GeraetDokument`, `AufbewahrungEinstellung`; Export-Rohdaten ergänzen `stammdaten_geaendert` und Aufbewahrung.
+
+Abnahme: Mapping-Tests; Fake-Supabase: RPC-Fehler `P0001` → `AUSGEMUSTERT_FEHLER`; `22023` → Feldfehler `folgenBestaetigt`. Echter Lauf mit G-5b.
+
+#### FE-36 Ausmustern und Anzeige „Ausgemustert“ (nach D-I4e)
+
+Dateien: `src/app/geraete/[id]/page.tsx`, `src/components/AusmusternForm.tsx` (neu), `src/components/ReaktivierenForm.tsx` (neu), `src/components/BetriebsstatusBadge.tsx`, `src/components/GeraeteFilter.tsx`, `src/components/GeraeteTabelle.tsx`, `src/app/geraete/page.tsx`, `src/components/TokenAktionen.tsx`, `src/components/VerlaufListe.tsx`.
+
+- Akte: bei `detail.darfAusmustern` Disclosure „Gerät ausmustern“ (Folgenliste aus `detail.folgen` ohne Namen, Felder `geraetId`, `begruendung`, `bestaetigt` → `geraetAusmustern`); bei ausgemustert Kopf-Kennzeichen „Ausgemustert am … – {Grund}“ und „Nachweise aufzubewahren bis …“ bzw. „unbegrenzt“ (bei `nachfristAbgelaufen` der Satz aus F-82); Formulare für gesperrte Aktionen werden nicht angezeigt; ADM: „Ausmusterung zurücknehmen“ (`geraetReaktivieren`).
+- Liste: Filter-Chip „Ausgemusterte anzeigen“ (`?ausgemustert=1`), in der Tabelle Kennzeichen statt Ampel/Plakette.
+- `TokenAktionen`: bei `betriebsstatus === 'ausgemustert'` keine Aktionen.
+- `VerlaufListe`: `betriebsstatus_geaendert` mit `neu: 'ausgemustert'` → „Ausgemustert: {Begründung}“ (+ „Zuordnung gelöst“, „Übernahme beendet“).
+
+Abnahme: US-62, US-63 (Anzeige-Teile) im Demo-Modus; ohne JavaScript bedienbar; 360/1280 px.
+
+#### FE-37 Stammdaten bearbeiten
+
+Dateien: `src/app/geraete/[id]/bearbeiten/page.tsx` (neu), `src/components/StammdatenForm.tsx` (neu), `src/app/geraete/[id]/page.tsx` (Link „Stammdaten bearbeiten“ bei `detail.darfBearbeiten`), `src/components/VerlaufListe.tsx` (`stammdaten_geaendert` → „Stammdaten geändert: {Feld}: {alt} → {neu}“ mit `STAMMDATEN_FELD_LABEL`).
+
+- Felder exakt nach §17.2 `stammdatenSchema`; Vorbelegung aus `holeGeraetDetail`; Einsatzort-Auswahl mit „wie Bereich ({Einsatzort})“; bei Kategoriewechsel mit Folge (Client-Hinweis aus `lebenszyklusFolgen`, Server prüft erneut) Checkbox `folgenBestaetigt`; Erfolg → Akte mit Meldung und ggf. Neudruck-Hinweis.
+
+Abnahme: US-64 im Demo-Modus; ausgemustert → Seite 404; SIF/PRF → 404.
+
+#### FE-38 Betriebsanleitung in der Akte
+
+Dateien: `src/components/DokumenteAbschnitt.tsx` (neu), `src/components/DokumentHochladenForm.tsx` (neu, `encType` multipart), `src/app/geraete/[id]/page.tsx`, `src/components/VerlaufListe.tsx` (`dokument_hochgeladen` → „Betriebsanleitung hochgeladen: {Titel}“).
+
+Abnahme: US-66 im Demo-Modus (VER Lager, PRF mit Zuweisung sieht Liste und öffnet, ohne Upload-Formular).
+
+#### FE-39 Aufbewahrungs-Nachfrist
+
+Dateien: `src/app/admin/aufbewahrung/page.tsx` (neu), `src/components/AufbewahrungForm.tsx` (neu), `src/components/VerwaltungNav.tsx` (Tab „Aufbewahrung“, `aktiv` + `'aufbewahrung'`).
+
+Abnahme: US-65 im Demo-Modus; SIF/VER/PRF/MA → 404; ohne JavaScript bedienbar.
+
+#### QA-8c
+
+typecheck, lint, test, build. Demo-Durchlauf: VER Lager mustert L-008 aus (US-62), Liste/Prüfer-Ansicht/Etiketten/QR/Erinnerungslauf ohne L-008 (US-63), ADM nimmt zurück; Kategorie P-005 ändern mit Übernahme (US-64); ADM stellt 10 Jahre ein, Export zeigt „aufzubewahren bis“ (US-65); Betriebsanleitung hochladen und als Prüfer öffnen (US-66). Supabase und pgTAP nur mit lokaler Supabase, sonst offen (G-5b).
+
+## 17. TypeScript-Vertrag Inkrement I4 (Rest)
+
+Verbindlich für BE und FE. „GEÄNDERT“ ersetzt die bisherige Definition vollständig; nicht Aufgeführtes gilt unverändert (inkl. §13, §15). Teil A (Export) und B (Sofortmeldung) entstehen in BE-42, Teil C (Lebenszyklus) in BE-52.
+
+### 17.1 `src/domain/types.ts`
+
+```ts
+// ===================== Teil A: Export (I4c, F-66–F-73) =====================
+// GEÄNDERT: AKTIONEN + 'export.erstellen'
+// GEÄNDERT: EREIGNIS_TYPEN + 'export_erstellt'; EREIGNIS_LABEL.export_erstellt = 'Export erstellt'
+
+export const EXPORT_FORMATE = ['xlsx', 'bericht', 'zip'] as const;
+export type ExportFormat = (typeof EXPORT_FORMATE)[number];
+export const EXPORT_FORMAT_LABEL: Record<ExportFormat, string> = {
+  xlsx: 'Excel',
+  bericht: 'Prüfbericht (PDF)',
+  zip: 'ZIP mit Nachweisen',
+};
+
+export const EXPORT_MAX_JAHRE_ZURUECK = 10;
+export const EXPORT_XLSX_MAX_ZEILEN = 5_000; // Prüfart-Zeilen
+export const EXPORT_BERICHT_MAX_ZEILEN = 1_000;
+export const EXPORT_ZIP_MAX_DATEIEN = 500;
+export const EXPORT_ZIP_MAX_BYTES = 300 * 1024 * 1024;
+
+export type ExportNachweisUmfang = { umfang: 'letzte' } | { umfang: 'zeitraum'; von: IsoDate };
+
+export interface ExportAuswahl {
+  stichtag: IsoDate;
+  bereichIds: Id[]; // leer = alle im Geltungsbereich
+  mitAusgemusterten: boolean;
+  nachweise: ExportNachweisUmfang; // für xlsx allein immer 'letzte'
+}
+
+export interface StichtagNachweis {
+  id: Id;
+  pruefartId: Id;
+  pruefdatum: IsoDate;
+  ergebnis: PruefErgebnis;
+  pruefumfang: string;
+  prueferName: string; // Pflichtinhalt § 14 Abs. 7 BetrSichV
+  fristEmpfehlungMonate: number | null;
+  erfasstAm: IsoDateTime;
+  pdfDateiname: string;
+  pdfSha256: string;
+}
+
+export interface StichtagPruefart {
+  pruefartId: Id;
+  bezeichnung: string;
+  katalogSchluessel: string | null;
+  katalogEntwurf: boolean; // Schlüssel gesetzt, kein freigegebener Eintrag (wie F-38)
+  frist: FestgelegteFrist | null; // am Stichtag (F-67 Nr. 2); null = „Frist über GBU festlegen“
+  herstellerfrist: { monate: number; quelle: string } | null;
+  gbuDokument: GbuDokument | null;
+  letztePruefung: IsoDate | null; // F-67 Nr. 3
+  letztePruefungHerkunft: Datumsherkunft;
+  status: StatusErgebnis; // F-9 mit heute = Stichtag
+  letzterNachweis: StichtagNachweis | null; // neuester mit Prüfdatum ≤ Stichtag
+  offeneAnlaesse: number;
+}
+
+export interface StichtagMangel {
+  id: Id;
+  pruefartBezeichnung: string | null;
+  schwere: MangelSchwere;
+  beschreibung: string;
+  erfasstAm: IsoDateTime;
+  termin: IsoDate;
+  terminUeberschritten: boolean; // termin < Stichtag
+  statusAmStichtag: 'offen' | 'in_bearbeitung';
+  verantwortlichName: string | null; // nie der Melder (F-68)
+  ausNachweisVom: IsoDate | null;
+}
+
+export interface StichtagGeraet {
+  geraetId: Id;
+  bezeichnung: string;
+  inventarnummer: string | null;
+  geraetegruppe: string;
+  geraetegruppeLabel: string;
+  kategorie: GeraeteKategorie;
+  hersteller: string | null;
+  typ: string | null;
+  seriennummer: string | null;
+  baujahr: number | null;
+  bereichId: Id; // aktuell (Filter, Geltungsbereich)
+  bereichName: string;
+  bereichAmStichtag: { id: Id; name: string } | null; // nur bei Abweichung
+  betriebsstatus: Betriebsstatus; // am Stichtag
+  ausgemustertAm: IsoDate | null; // nur wenn ≤ Stichtag
+  aufbewahrungBis: IsoDate | 'unbegrenzt' | null; // null = nicht ausgemustert
+  gesamtStatus: FristStatus;
+  gesamtStatusGrund: VorNutzungGrund | null;
+  naechsteFaelligkeit: IsoDate | null;
+  pruefarten: StichtagPruefart[]; // nach Bezeichnung
+  offeneMaengel: StichtagMangel[];
+}
+
+export interface ExportStand {
+  organisation: { name: string; bg: string | null };
+  auswahl: ExportAuswahl;
+  heute: IsoDate;
+  erstelltAm: IsoDateTime;
+  erstelltVonName: string;
+  bereiche: { id: Id; name: string }[]; // tatsächlich exportierte Bereiche
+  rekonstruiert: boolean; // stichtag < heute
+  geraete: StichtagGeraet[]; // Bereich, Inventarnummer, Bezeichnung
+  zaehler: Record<FristStatus, number> & { ausgemustert: number; offeneMaengel: number; gefaehrlich: number };
+  katalogEntwuerfe: number;
+  aufbewahrungJahre: number | null; // bis I4e immer null
+}
+
+export interface ExportKontext {
+  heute: IsoDate;
+  minStichtag: IsoDate; // heute − 10 Jahre
+  bereiche: Bereich[]; // im Geltungsbereich
+  grenzen: { xlsxZeilen: number; berichtZeilen: number; zipDateien: number; zipBytes: number };
+}
+
+export interface ExportManifestDatei {
+  nachweisId: Id;
+  pfad: string; // im ZIP, nach zipPfad()
+  sha256: string;
+  url: string; // '/api/nachweise/{id}'
+}
+
+export interface ExportManifest {
+  zipDateiname: string;
+  xlsxPfad: string; // 'pruefstand_{S}.xlsx'
+  xlsxUrl: string; // '/api/export/xlsx?…&zip=1'
+  dateien: ExportManifestDatei[];
+  liesmich: string; // ohne Abschnitt „Nicht enthalten / Abweichung“ (ergänzt der Browser)
+  pruefsummen: string;
+}
+
+export type ExportErgebnis<T> = { ok: true; wert: T } | { ok: false; meldung: string; feldfehler: Record<string, string> };
+
+// ===================== Teil B: Sofortmeldung (I4d, F-74–F-78) =====================
+// GEÄNDERT: MAIL_ARTEN = ['frist_digest', 'pruefer_woche', 'ma_hinweis', 'mangel_sofort'] as const;
+// MAIL_ART_LABEL.mangel_sofort = 'Sofortmeldung gefährlicher Mangel'
+// MAIL_ART_BESCHREIBUNG.mangel_sofort = 'Sofort, wenn an einem Gerät Ihrer Bereiche ein gefährlicher Mangel gemeldet wird.'
+// GEÄNDERT: POSTEN_ARTEN = ['frist', 'pruefer_woche', 'ma_hinweis', 'mangel_sofort'] as const;
+// UNVERÄNDERT: MAIL_ART_FUER_ROLLE (Lauf-Art je Rolle), ABBESTELLBARE_MAIL_ARTEN (mangel_sofort ist Pflicht)
+
+export const SOFORT_MAIL_ARTEN_FUER_ROLLE: Record<Rolle, readonly MailArt[]> = {
+  admin: ['mangel_sofort'],
+  sifa: ['mangel_sofort'],
+  verantwortlicher: ['mangel_sofort'],
+  pruefer: [],
+  mitarbeiter: [],
+};
+
+export const MANGEL_SOFORT_STUFE = 'gefaehrlich'; // ErinnerungPosten.stufe; stufeLabel → 'Gefährlicher Mangel'
+export const MANGEL_SOFORT_VERSUCHE = 2;
+export const MANGEL_SOFORT_NACHHOLEN_TAGE = 7;
+export const MANGEL_SOFORT_MAX_STUNDE = 30;
+export const MANGEL_SOFORT_BEGRUENDUNG =
+  'Diese Sofortmeldung gehört zur Organisation des Arbeitsschutzes Ihres Betriebs (§ 16 ArbSchG) und kann nicht abbestellt werden. Empfänger legt der Admin je Bereich fest.';
+export const MANGEL_GEMELDET_MIT_MAIL =
+  'Mangel gemeldet. Der Verantwortliche erhält sofort eine E-Mail. Bei unmittelbarer Gefahr bitte zusätzlich direkt Bescheid geben.';
+
+/** F-76: Rolle statt Name in der Sofortmail. */
+export const MELDER_ROLLE_LABEL: Record<Rolle, string> = {
+  admin: 'Admin',
+  sifa: 'Sifa',
+  verantwortlicher: 'Verantwortliche/r',
+  pruefer: 'Prüfer/in',
+  mitarbeiter: 'Mitarbeiter/in',
+};
+
+// GEÄNDERT (F-77): MailVersand.laufId: Id | null  // null nur bei art 'mangel_sofort'
+// GEÄNDERT (R-I3-1): ProtokollPosten + inSumme: boolean
+// GEÄNDERT (F-78): EigeneBenachrichtigungen + weitere: EigeneBenachrichtigung[]  // ADM/SIF/VER: [mangel_sofort], sonst []
+
+// ===================== Teil C: Lebenszyklus (I4e, F-79–F-85) =====================
+// GEÄNDERT: AKTIONEN + 'geraet.reaktivieren', 'aufbewahrung.einstellen'
+// GEÄNDERT: EREIGNIS_TYPEN + 'stammdaten_geaendert', 'aufbewahrung_eingestellt', 'dokument_hochgeladen'
+//   EREIGNIS_LABEL: 'Stammdaten geändert', 'Aufbewahrung eingestellt', 'Betriebsanleitung hochgeladen'
+// GEÄNDERT: Geraet + ausgemustertAm: IsoDateTime | null; ausgemustertGrund: string | null
+// GEÄNDERT: KOMPAKT_NUTZUNG_GRUENDE = ['ausgemustert', 'ausser_betrieb', 'gefaehrlicher_mangel', 'pruefung_ueberfaellig', 'nicht_bestanden', 'anlass'];
+//   KOMPAKT_NUTZUNG_GRUND_LABEL.ausgemustert = 'Ausgemustert'
+// GEÄNDERT: GeraeteFilter + ausgemustert?: boolean  // true = nur/zusätzlich ausgemusterte anzeigen (Default: ausblenden)
+
+export const AUSGEMUSTERT_FEHLER = 'Das Gerät ist ausgemustert.';
+export const AUSMUSTERUNG_BESTAETIGUNG = 'Das Gerät wird nicht mehr verwendet. Nachweise und Verlauf bleiben erhalten.';
+export const AUFBEWAHRUNG_MAX_JAHRE = 30;
+export const AUFBEWAHRUNG_HINWEIS =
+  'Readyloop löscht keine Nachweise. Die Nachfrist dokumentiert, wie lange Sie Nachweise ausgemusterter Geräte mindestens aufbewahren. Eine Löschfunktion folgt erst nach rechtlicher Klärung.';
+
+export interface LebenszyklusFolgen {
+  zuordnungLoesen: boolean;
+  uebernahmeBeenden: boolean;
+  offeneMaengel: number;
+  offeneAnlaesse: number;
+}
+
+export interface Ausmusterung {
+  am: IsoDate;
+  grund: string;
+  aufbewahrungBis: IsoDate | 'unbegrenzt';
+  nachfristAbgelaufen: boolean;
+}
+
+export const STAMMDATEN_FELDER = ['bezeichnung', 'inventarnummer', 'hersteller', 'typ', 'seriennummer', 'baujahr', 'einsatzort', 'kategorie'] as const;
+export type StammdatenFeld = (typeof STAMMDATEN_FELDER)[number];
+export const STAMMDATEN_FELD_LABEL: Record<StammdatenFeld, string>; // 'Bezeichnung', 'Inventarnummer', …, 'Einsatzort', 'Kategorie'
+
+export interface StammdatenAenderung {
+  feld: StammdatenFeld;
+  alt: string | number | null;
+  neu: string | number | null;
+}
+
+export interface AufbewahrungEinstellung {
+  organisationId: Id;
+  jahre: number | null; // null = unbegrenzt
+  geaendertVon: Id | null;
+  geaendertVonName: string | null;
+  geaendertAm: IsoDateTime | null;
+}
+
+export const DOKUMENT_ARTEN = ['betriebsanleitung'] as const;
+export type DokumentArt = (typeof DOKUMENT_ARTEN)[number];
+export const DOKUMENT_ART_LABEL: Record<DokumentArt, string> = { betriebsanleitung: 'Betriebsanleitung' };
+export const DOKUMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const DOKUMENT_MAX_JE_GERAET = 10;
+
+export interface GeraetDokument {
+  id: Id;
+  organisationId: Id;
+  geraetId: Id;
+  art: DokumentArt;
+  titel: string;
+  dateiname: string;
+  groesse: number;
+  sha256: string;
+  hochgeladenVon: Id;
+  hochgeladenVonName: string;
+  hochgeladenAm: IsoDateTime;
+}
+
+// GEÄNDERT: GeraetDetail +
+//   dokumente: GeraetDokument[];          // neueste zuerst
+//   ausmusterung: Ausmusterung | null;
+//   folgen: LebenszyklusFolgen;           // für den Ausmustern-Dialog (ohne Namen)
+//   darfAusmustern: boolean; darfReaktivieren: boolean; darfDokumentHochladen: boolean;
+```
+
+### 17.2 `src/domain/schemas.ts` (Ergänzungen, Zod 4)
+
+```ts
+// Teil A – GET-Parameter (Seite, Routen); bereich mehrfach
+export const exportAuswahlSchema = z
+  .object({
+    stichtag: isoDate, // Default heute (Dienst), Grenzen prüft der Dienst (heute − 10 J. … heute)
+    bereich: z.array(uuid).max(50).default([]),
+    ausgemustert: z.enum(['1']).optional(),
+    nachweise: z.enum(['letzte', 'zeitraum']).default('letzte'),
+    von: isoDate.optional(), // Pflicht bei 'zeitraum', ≤ stichtag
+    zip: z.enum(['1']).optional(), // nur /api/export/xlsx: kein Protokoll (F-71)
+  })
+  .refine((v) => v.nachweise !== 'zeitraum' || (v.von !== undefined && v.von <= v.stichtag), {
+    message: 'Bitte ein Startdatum vor dem Stichtag angeben.',
+    path: ['von'],
+  });
+
+// Teil C
+export const ausmusternSchema = z.object({
+  geraetId: uuid,
+  begruendung: z.string().trim().min(10, 'Mindestens 10 Zeichen').max(500),
+  bestaetigt: checkbox.refine((v) => v, 'Bitte bestätigen.'),
+});
+export const reaktivierenSchema = z.object({ geraetId: uuid, begruendung: z.string().trim().min(10, 'Mindestens 10 Zeichen').max(500) });
+export const stammdatenSchema = z.object({
+  geraetId: uuid,
+  bezeichnung: z.string().trim().min(2).max(120),
+  inventarnummer: optionalText(40),
+  hersteller: optionalText(120),
+  typ: optionalText(120),
+  seriennummer: optionalText(120),
+  baujahr: optionalJahr, // 1900 … aktuelles Jahr
+  einsatzort: z.enum(['', ...EINSATZORTE]), // '' = wie Bereich
+  kategorie: z.enum(GERAETE_KATEGORIEN),
+  folgenBestaetigt: checkbox,
+});
+export const aufbewahrungSchema = z.object({
+  modus: z.enum(['unbegrenzt', 'jahre']),
+  jahre: z.coerce.number().int().min(1).max(AUFBEWAHRUNG_MAX_JAHRE).optional(),
+}).refine((v) => v.modus === 'unbegrenzt' || v.jahre !== undefined, { message: 'Bitte 1 bis 30 Jahre angeben.', path: ['jahre'] });
+export const dokumentHochladenSchema = z.object({
+  geraetId: uuid,
+  titel: z.string().trim().max(200).optional(), // leer → Dateiname ohne Endung; dann 3–200
+  datei: pdfDatei(DOKUMENT_MAX_BYTES), // wie Nachweis-PDF
+});
+```
+
+Hilfsbausteine (`isoDate`, `uuid`, `checkbox`, `optionalText`, `optionalJahr`, `pdfDatei`) wie in den bestehenden Schemas; fehlende legt BE-42/BE-52 an. `EINSATZORTE`/`GERAETE_KATEGORIEN` = bestehende Konstanten.
+
+### 17.3 `src/domain/rechte.ts` (Ergänzungen)
+
+```ts
+// RECHTE['export.erstellen'] = ['admin', 'sifa', 'verantwortlicher'];   // BE-42; VER nur eigene Bereiche (Dienst)
+// RECHTE['geraet.reaktivieren'] = ['admin'];                             // BE-52
+// RECHTE['aufbewahrung.einstellen'] = ['admin'];                         // BE-52
+// Ausmustern, Stammdaten, Dokument hochladen = 'geraet.bearbeiten' + Geltungsbereich + nicht ausgemustert
+// Dokument lesen = 'geraet.lesen' + Geltungsbereich (PRF: Gerät mit zugewiesener Prüfart)
+
+/** F-66: VER nur eigene Bereiche; ADM/SIF alle Bereiche der Organisation (prüft der Aufrufer); sonst false. */
+export function darfExportBereiche(sitzung: Pick<Sitzung, 'rolle' | 'bereichIds'>, bereichIds: readonly Id[]): boolean;
+```
+
+### 17.4 `src/domain/stichtag.ts` und `src/domain/export.ts` (neu, rein)
+
+```ts
+// stichtag.ts
+export interface StichtagEingabe {
+  geraet: Geraet;
+  pruefarten: GeraetPruefart[];
+  nachweise: Nachweis[]; // des Geräts
+  anlaesse: Anlass[];
+  maengel: Mangel[];
+  ereignisse: Ereignis[]; // des Geräts: frist_freigegeben, betriebsstatus_geaendert, geraet_verschoben (stammdaten_geaendert ignoriert)
+  bereiche: Bereich[];
+  katalog: KatalogEintrag[];
+  gruppen: { schluessel: string; label: string }[];
+  namen: Record<Id, string>; // Benutzer-ID → Name (nur für Verantwortliche von Mängeln)
+  aufbewahrungJahre: number | null;
+}
+/** F-67: Stand am Ende von `stichtag` (Europe/Berlin); null, wenn das Gerät am Stichtag nicht existierte. */
+export function standZumStichtag(e: StichtagEingabe, stichtag: IsoDate): StichtagGeraet | null;
+/** F-67: heute − 10 Jahre ≤ s ≤ heute und gültiges Datum. */
+export function stichtagGueltig(s: string, heute: IsoDate): { ok: true } | { ok: false; fehler: string };
+/** Ende des Kalendertags in Europe/Berlin als UTC-Zeitpunkt (für Vergleiche mit IsoDateTime). */
+export function endeDesTages(s: IsoDate): IsoDateTime;
+
+// export.ts
+export type ExportZelle = { art: 'text'; wert: string } | { art: 'zahl'; wert: number } | { art: 'datum'; wert: IsoDate } | { art: 'leer' };
+export const EXPORT_BLAETTER = ['Info', 'Prüfungen', 'Offene Mängel', 'Nachweise'] as const;
+export const EXPORT_SPALTEN_PRUEFUNGEN: readonly string[]; // F-68, genau diese Reihenfolge
+export const EXPORT_SPALTEN_MAENGEL: readonly string[];
+export const EXPORT_SPALTEN_NACHWEISE: readonly string[];
+export const EXPORT_REKONSTRUKTION_HINWEIS: string; // F-67 Nr. 8 wörtlich
+export function exportZeilen(stand: ExportStand, nachweise: ExportManifestDatei[] | StichtagNachweis[]): {
+  info: [string, ExportZelle][];
+  pruefungen: ExportZelle[][];
+  maengel: ExportZelle[][];
+  nachweise: ExportZelle[][];
+};
+export function exportHinweise(stand: ExportStand): string[];
+export function betriebKurz(name: string): string;
+export function sichererPfadteil(text: string, max?: number): string; // Default 60
+export function nachweiseFuerZip(stand: ExportStand, umfang: ExportNachweisUmfang, alle: StichtagNachweis[]): StichtagNachweis[];
+export function zipPfade(stand: ExportStand, nachweise: StichtagNachweis[]): ExportManifestDatei[]; // eindeutige Pfade
+export function liesmichText(stand: ExportStand, dateien: number): string;
+export function pruefsummenText(dateien: ExportManifestDatei[]): string; // „{sha256}  {pfad}“ je Zeile
+export function dateinameXlsx(stand: ExportStand): string;
+export function dateinameZip(stand: ExportStand): string;
+```
+
+`StichtagNachweis` für alle Nachweise der Auswahl liefert der Dienst (Repository-Rohdaten), nicht `standZumStichtag`.
+
+### 17.5 `src/domain/mangel-sofort.ts` (neu, rein)
+
+```ts
+export interface MangelSofortEingabe {
+  organisation: Organisation;
+  mangel: Pick<Mangel, 'id' | 'geraetId' | 'geraetPruefartId' | 'schwere' | 'status' | 'erfasstVon' | 'erfasstAm'>;
+  melderRolle: Rolle; // Rolle der Mitgliedschaft des Erfassers (Name wird nie übergeben)
+  geraet: Pick<Geraet, 'id' | 'bezeichnung' | 'inventarnummer' | 'bereichId' | 'betriebsstatus'>;
+  bereich: Bereich;
+  pruefartBezeichnung: string | null;
+  einstellung: ErinnerungEinstellung | null; // null = Standard
+  mitglieder: LaufMitglied[]; // aktive, mit E-Mail (Typ aus I3)
+  bisherigeErfolgreich: readonly string[]; // Posten-Schlüssel mit erfolgreichem oder vorbereitetem Versand
+}
+export interface MangelSofortMail {
+  empfaenger: { benutzerId: Id; email: string; rolle: Rolle };
+  rolle: PostenRolle;
+  hinweis: 'Bereich ohne Verantwortlichen' | null;
+  schluessel: string; // mangel:{mangelId}:{empfaengerId}
+}
+export function mangelSofortSchluessel(mangelId: Id, empfaengerId: Id): string;
+/** F-75: je Empfänger eine Mail; [] bei Schwere ≠ gefaehrlich, behoben, ausgemustert oder ohne Empfänger. Deterministisch. */
+export function planeMangelSofort(e: MangelSofortEingabe): MangelSofortMail[];
+
+// src/server/mail/vorlagen.ts (Ergänzung)
+export function renderMangelSofort(
+  mail: MangelSofortMail,
+  kontext: {
+    organisationName: string;
+    geraet: { id: Id; bezeichnung: string; inventarnummer: string | null };
+    bereichName: string;
+    pruefartBezeichnung: string | null;
+    mangelId: Id;
+    gemeldetAm: IsoDateTime;
+    melderRolle: Rolle;
+    siteUrl: string;
+    versandId: Id;
+  },
+): GerenderteMail; // ohne List-Unsubscribe; X-Readyloop-Art: mangel_sofort
+```
+
+### 17.6 `src/domain/lebenszyklus.ts` (neu, rein)
+
+```ts
+export function lebenszyklusFolgen(
+  geraet: Pick<Geraet, 'kategorie' | 'zugeordnetAn'>,
+  offeneUebernahme: boolean,
+  ziel: { art: 'ausmustern' } | { art: 'kategorie'; neu: GeraeteKategorie },
+  zaehler: { offeneMaengel: number; offeneAnlaesse: number },
+): LebenszyklusFolgen;
+export function stammdatenAenderungen(
+  alt: Pick<Geraet, StammdatenFeld>,
+  neu: Record<StammdatenFeld, string | number | null>,
+): StammdatenAenderung[];
+export function aufbewahrungBis(ausgemustertAm: IsoDateTime, jahre: number | null): IsoDate | 'unbegrenzt';
+export function nachfristAbgelaufen(bis: IsoDate | 'unbegrenzt', heute: IsoDate): boolean;
+/** F-80: AUSGEMUSTERT_FEHLER oder null. */
+export function ausgemustertSperre(geraet: Pick<Geraet, 'betriebsstatus'>): string | null;
+// GEÄNDERT nutzung.ts: nutzungAus() liefert bei 'ausgemustert' Grund 'Ausgemustert'; uebernahmeHinweis() lehnt ab
+// GEÄNDERT kompakt.ts: Grund 'ausgemustert' an erster Stelle (F-80)
+```
+
+### 17.7 `src/server/repo/types.ts` (Ergänzungen)
+
+```ts
+// Teil A (Repository, Sitzung, RLS)
+export interface ExportRohdaten {
+  organisation: Organisation;
+  bereiche: Bereich[];
+  geraete: Geraet[];
+  pruefarten: GeraetPruefart[];
+  nachweise: Nachweis[]; // nur Metadaten
+  anlaesse: Anlass[];
+  maengel: Mangel[];
+  ereignisse: Ereignis[]; // Typen siehe StichtagEingabe
+  katalog: KatalogEintrag[];
+  namen: Record<Id, string>;
+  aufbewahrungJahre: number | null;
+}
+holeExportRohdaten(organisationId: Id, bereichIds: readonly Id[] | null): Promise<ExportRohdaten>; // null = alle sichtbaren
+protokolliereExport(organisationId: Id, daten: {
+  format: ExportFormat; stichtag: IsoDate; bereichIds: Id[]; geraete: number; pruefarten: number; nachweise: number; mitAusgemusterten: boolean;
+}, ereignis: Ereignis /* Demo */): Promise<void>;
+
+// Teil B (ErinnerungsSystemRepository, Service-Role)
+holeMangelSofortDaten(organisationId: Id, mangelId: Id, heute: IsoDate): Promise<Omit<MangelSofortEingabe, 'bisherigeErfolgreich'> & { bisherigeErfolgreich: string[] } | null>;
+offeneGefaehrlicheMaengel(organisationId: Id, seit: IsoDate): Promise<Id[]>; // offen/in_bearbeitung, Gerät nicht ausgemustert
+reserviereMangelSofort(daten: { versand: MailVersand; posten: ErinnerungPosten[] }): Promise<'ok' | 'bereits' | 'limit'>;
+
+// Teil C (Repository)
+ausmustern(daten: { geraetId: Id; grund: string; jetzt: IsoDateTime; ereignisse: Ereignis[] /* Demo */ }): Promise<void>;
+reaktivieren(daten: { geraetId: Id; grund: string; ereignis: Ereignis }): Promise<void>;
+speichereStammdaten(daten: { geraetId: Id; werte: Record<StammdatenFeld, string | number | null>; folgenBestaetigt: boolean; ereignisse: Ereignis[] }): Promise<void>;
+holeAufbewahrung(organisationId: Id): Promise<AufbewahrungEinstellung>; // fehlt → jahre null
+speichereAufbewahrung(organisationId: Id, jahre: number | null, ereignis: Ereignis): Promise<AufbewahrungEinstellung>;
+listeDokumente(geraetId: Id): Promise<GeraetDokument[]>;
+speichereDokument(dokument: GeraetDokument, inhalt: Uint8Array, ereignis: Ereignis): Promise<void>;
+holeDokumentInhalt(dokumentId: Id): Promise<{ dokument: GeraetDokument; inhalt: Uint8Array } | null>;
+```
+
+### 17.8 `src/server/data.ts` (Ergänzungen)
+
+```ts
+/** export.erstellen; sonst notFound(). */
+export async function holeExportKontext(): Promise<ExportKontext>;
+/** export.erstellen + Auswahl aus searchParams; protokolliert Format 'bericht' (F-71). */
+export async function holeExportBericht(searchParams: Record<string, string | string[] | undefined>): Promise<ExportErgebnis<ExportStand>>;
+// GEÄNDERT: holeGeraetDetail() füllt dokumente, ausmusterung, folgen, darfAusmustern, darfReaktivieren, darfDokumentHochladen (Teil C)
+// GEÄNDERT: listeGeraete(filter) blendet ausgemusterte aus, außer filter.ausgemustert (Teil C)
+/** aufbewahrung.einstellen; sonst notFound(). */
+export async function holeAufbewahrung(): Promise<AufbewahrungEinstellung>;
+/** geraet.lesen + Geltungsbereich; sonst null. */
+export async function holeDokumentPdf(id: Id): Promise<{ dateiname: string; inhalt: Uint8Array } | null>;
+```
+
+### 17.9 `src/server/actions.ts` (Ergänzungen und Änderungen)
+
+```ts
+// GEÄNDERT (Teil B): mangelMelden, mangelErfassen – bei schwere 'gefaehrlich' nachDerAntwort(sendeMangelSofort …);
+//   mangelMelden-Meldung: MANGEL_GEMELDET_MIT_MAIL bei mailModus() !== 'aus', sonst unverändert.
+
+/** geraet.bearbeiten + Geltungsbereich; F-79. Felder geraetId, begruendung, bestaetigt. Erfolg: revalidatePath('/geraete', `/geraete/${id}`), { status: 'ok', meldung: 'Gerät ausgemustert' }. */
+export async function geraetAusmustern(prev: ActionState, formData: FormData): Promise<ActionState>;
+/** geraet.reaktivieren; F-81. Felder geraetId, begruendung. Meldung 'Ausmusterung zurückgenommen – Gerät ist außer Betrieb'. */
+export async function geraetReaktivieren(prev: ActionState, formData: FormData): Promise<ActionState>;
+/** geraet.bearbeiten + Geltungsbereich; F-83. Felder nach stammdatenSchema. Erfolg: redirect(`/geraete/${id}?gespeichert=1` + ggf. '&etikett=1'). */
+export async function stammdatenSpeichern(prev: ActionState, formData: FormData): Promise<ActionState>;
+/** aufbewahrung.einstellen; F-82. Felder modus, jahre. */
+export async function aufbewahrungSetzen(prev: ActionState, formData: FormData): Promise<ActionState>;
+/** geraet.bearbeiten + Geltungsbereich; F-84. Felder geraetId, titel, datei. Meldung 'Betriebsanleitung gespeichert'. */
+export async function dokumentHochladen(prev: ActionState, formData: FormData): Promise<ActionState>;
+```
+
+### 17.10 Dienste und Server-Hilfen (intern, BE)
+
+```ts
+// src/server/dienste-export.ts
+export async function pruefeExportAuswahl(sitzung: Sitzung, repo: Repository, roh: unknown, heute: IsoDate): Promise<ExportErgebnis<ExportAuswahl>>;
+export async function erstelleExportStand(sitzung: Sitzung, repo: Repository, auswahl: ExportAuswahl, format: ExportFormat, zeit: Zeit): Promise<ExportErgebnis<{ stand: ExportStand; alleNachweise: StichtagNachweis[] }>>;
+export async function protokolliereExport(sitzung: Sitzung, repo: Repository, stand: ExportStand, format: ExportFormat, nachweise: number, jetzt: Date): Promise<void>;
+// src/server/export/xlsx.ts
+export async function erzeugeExportXlsx(stand: ExportStand, nachweise: StichtagNachweis[] | ExportManifestDatei[]): Promise<Uint8Array>;
+// src/server/export/routen.ts
+export async function exportXlsxAntwort(request: Request): Promise<Response>;
+export async function exportManifestAntwort(request: Request): Promise<Response>;
+
+// src/server/erinnerungen/mangel-sofort.ts
+export async function sendeMangelSofort(
+  repo: ErinnerungsSystemRepository,
+  adapter: MailAdapter | null,
+  opt: { organisationId: Id; mangelId: Id; melderBenutzerId?: Id; jetzt: Date; heute: IsoDate; trockenlauf?: boolean; warte?: (ms: number) => Promise<void> },
+): Promise<{ mails: number; fehler: number; uebersprungen: number; limit: boolean }>;
+// src/server/nach-antwort.ts
+export function nachDerAntwort(aufgabe: () => Promise<unknown>): void;
+
+// src/server/dienste-lebenszyklus.ts
+export async function geraetAusmustern(sitzung: Sitzung, repo: Repository, e: z.infer<typeof ausmusternSchema>, jetzt: Date): Promise<DienstErgebnis<{ geraetId: Id }>>;
+export async function geraetReaktivieren(sitzung: Sitzung, repo: Repository, e: z.infer<typeof reaktivierenSchema>, jetzt: Date): Promise<DienstErgebnis<{ geraetId: Id }>>;
+export async function stammdatenSpeichern(sitzung: Sitzung, repo: Repository, e: z.infer<typeof stammdatenSchema>, jetzt: Date): Promise<DienstErgebnis<{ geraetId: Id; etikettHinweis: boolean }>>;
+export async function holeAufbewahrung(sitzung: Sitzung, repo: Repository): Promise<AufbewahrungEinstellung>;
+export async function aufbewahrungSetzen(sitzung: Sitzung, repo: Repository, jahre: number | null, jetzt: Date): Promise<DienstErgebnis<AufbewahrungEinstellung>>;
+// src/server/dienste-dokumente.ts
+export async function dokumentHochladen(sitzung: Sitzung, repo: Repository, e: { geraetId: Id; titel: string | null; datei: HochgeladeneDatei }, jetzt: Date): Promise<DienstErgebnis<{ id: Id; geraetId: Id }>>;
+export async function holeDokumentPdf(sitzung: Sitzung, repo: Repository, id: Id): Promise<{ dateiname: string; inhalt: Uint8Array } | null>;
+```
+
+### 17.11 Routen I4
+
+| Route | Besitzer | Zugriff |
+|---|---|---|
+| `/export` | FE (FE-32, FE-34) | `export.erstellen`, sonst 404 |
+| `/export/bericht` | FE (FE-33) | `export.erstellen` + Auswahl im Geltungsbereich; protokolliert; `noindex` |
+| `GET /api/export/xlsx` | BE (BE-45) | wie oben; `nodejs`, `force-dynamic`, `maxDuration = 60`; Download |
+| `GET /api/export/manifest` | BE (BE-45) | wie oben; JSON; 422 bei > 500 Nachweisen |
+| `/geraete/[id]/bearbeiten` | FE (FE-37) | `geraet.bearbeiten` + Geltungsbereich, nicht ausgemustert; sonst 404 |
+| `/admin/aufbewahrung` | FE (FE-39) | `aufbewahrung.einstellen`, sonst 404 |
+| `GET /api/dokumente/[id]` | BE (BE-57) | `geraet.lesen` + Geltungsbereich; sonst 404 |
+
+### 17.12 Umgebungsvariablen I4
+
+Keine neuen. Mail wie I3 (`RESEND_*`, `MAIL_*`, `NEXT_PUBLIC_SITE_URL`); die Sofortmeldung nutzt dieselben Variablen und verweigert ohne `NEXT_PUBLIC_SITE_URL` im Produktionsmodus wie F-36 (kein Versand, kein Protokoll).
+
+## 18. Spätere Inkremente (Pakete grob)
+
+**I4 Rest** – in §16 geplant (I4c, I4d, I4e). Kandidaten danach: Sammel-Freigabe von GBU-Fristen nach einem Import (Q-69); signierter Direkt-Upload/-Download für Nachweise und Dokumente (Q-104, abhängig vom G-5b-Befund); Liste „Exporte“ für ADM (Q-91); Löschfunktion nach Nachfrist (Q-100, nach Juristen-Klärung); Prüfart nachträglich hinzufügen (Q-101).
 
 **I5 NFC, PWA, Offline** – BE: NFC-Tags mit derselben Token-URL wie QR. FE: PWA-Manifest, Service Worker (Offline-Lesen „Meine Geräte“ und zuletzt geöffnete QR-Seiten), Foto zum Mangel.
 

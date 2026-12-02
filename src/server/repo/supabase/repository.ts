@@ -5,8 +5,20 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { PROTOKOLL_PRO_SEITE, type AbbestellbareMailArt, type Id } from '@/domain/types';
 import type { Repository } from '../types';
 import {
+  aufbewahrungStandard,
+  DOKUMENT_BUCKET,
+  dokumentPfad,
+  SPALTEN_I4E,
+  vonStammdaten,
+  zuAufbewahrung,
+  zuGeraetDokument,
+  type AufbewahrungZeile,
+  type GeraetDokumentZeile,
+  EXPORT_EREIGNIS_TYPEN,
   RepositoryFehler,
   SPALTEN,
+  vonExportProtokoll,
+  zuExportNamen,
   SPALTEN_I3,
   SPALTEN_I4A,
   importFehlerText,
@@ -70,6 +82,10 @@ import {
 } from './mapping';
 
 export const NACHWEIS_BUCKET = 'nachweise';
+const SEITE = 1000; // PostgREST max-rows
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Abfrage = any;
 
 interface PgFehler {
   code?: string;
@@ -88,11 +104,18 @@ export function pruefe<T>(antwort: { data: T; error: PgFehler | null }, kontext:
 export interface SupabaseRepositoryOptionen {
   /** Einladung per Service-Role (Standard: src/server/supabase/admin.ts); für Tests ersetzbar. */
   einladen?: Repository['ladeBenutzerEin'];
+  /** Ablage einer geprüften Dokument-PDF per Service-Role (Standard: legeDokumentDateiAb, Q-104); für Tests ersetzbar. */
+  dokumentAblegen?: (pfad: string, inhalt: Uint8Array) => Promise<void>;
 }
 
 async function standardEinladen(daten: { email: string; name: string }) {
   const { ladeBenutzerEinPerServiceRole } = await import('../../supabase/admin');
   return ladeBenutzerEinPerServiceRole(daten);
+}
+
+async function standardDokumentAblegen(pfad: string, inhalt: Uint8Array) {
+  const { legeDokumentDateiAb } = await import('./system-repository');
+  return legeDokumentDateiAb(pfad, inhalt);
 }
 
 export function supabaseRepository(
@@ -101,6 +124,7 @@ export function supabaseRepository(
   optionen: SupabaseRepositoryOptionen = {},
 ): Repository {
   const einladen = optionen.einladen ?? standardEinladen;
+  const dokumentAblegen = optionen.dokumentAblegen ?? standardDokumentAblegen;
   const liste = async <Z>(tabelle: string, spalten: string, filter: [string, unknown][] = []): Promise<Z[]> => {
     let q = client.from(tabelle).select(spalten);
     for (const [s, w] of filter) q = q.eq(s, w);
@@ -129,6 +153,15 @@ export function supabaseRepository(
       email: string;
     }[];
     return new Map(zeilen.map((z) => [z.benutzer_id, z.email]));
+  };
+  /** Alle Zeilen seitenweise (PostgREST kappt bei max-rows). */
+  const alleSeiten = async <Z>(kontext: string, baue: () => Abfrage): Promise<Z[]> => {
+    const zeilen: Z[] = [];
+    for (let von = 0; ; von += SEITE) {
+      const teil = (pruefe(await baue().range(von, von + SEITE - 1), kontext) ?? []) as Z[];
+      zeilen.push(...teil);
+      if (teil.length < SEITE) return zeilen;
+    }
   };
   /** UPDATE einer Zeile; 0 betroffene Zeilen = nicht sichtbar oder keine Berechtigung (RLS). */
   const aendere = async (tabelle: string, id: Id, werte: Record<string, unknown>) => {
@@ -561,6 +594,137 @@ export function supabaseRepository(
     /** RPC ki_bekannte_namen (nur ADM/VER); die Namen verlassen den Server nie (F-61). */
     async bekannteNamen(org) {
       return zuBekannteNamen(pruefe(await client.rpc('ki_bekannte_namen', { p_org: org }), 'ki_bekannte_namen'));
+    },
+
+    // ---------- I4c (§17.7 Teil A, BE-47)
+    /** Seitenweise (keine 1 000-Zeilen-Kappung); RLS filtert, zusätzlich Organisation und – bei Auswahl – aktueller Bereich.
+     *  Abhängige Tabellen je Organisation gelesen und auf die Geräte der Auswahl gefiltert (keine langen IN-Listen). */
+    async holeExportRohdaten(org, bereichIds) {
+      const organisation = await eine<OrganisationZeile>('organisation', SPALTEN.organisation, org);
+      if (!organisation) throw new RepositoryFehler(pgFehlerText('42501'), '42501');
+      const [bereiche, katalog, [aufbewahrung = { nachweis_aufbewahrung_jahre: null }]] = await Promise.all([
+        liste<BereichZeile>('bereich', SPALTEN.bereich, [['organisation_id', org]]),
+        liste<KatalogZeile>('katalog_eintrag', SPALTEN.katalog),
+        liste<Pick<AufbewahrungZeile, 'nachweis_aufbewahrung_jahre'>>('aufbewahrung_einstellung', 'nachweis_aufbewahrung_jahre', [['organisation_id', org]]),
+      ]);
+      const geraete =
+        bereichIds !== null && bereichIds.length === 0
+          ? []
+          : await alleSeiten<GeraetZeile>('geraet lesen (Export)', () => {
+              const q = client.from('geraet').select(SPALTEN.geraet).eq('organisation_id', org);
+              return (bereichIds === null ? q : q.in('bereich_id', [...bereichIds])).order('id');
+            });
+      const ids = new Set(geraete.map((g) => g.id));
+      const jeOrg = <Z extends { geraet_id: string | null }>(tabelle: string, spalten: string, weiter: (q: Abfrage) => Abfrage = (q) => q) =>
+        ids.size === 0
+          ? Promise.resolve([] as Z[])
+          : alleSeiten<Z>(`${tabelle} lesen (Export)`, () => weiter(client.from(tabelle).select(spalten).eq('organisation_id', org)).order('id')).then(
+              (zeilen) => zeilen.filter((z) => z.geraet_id !== null && ids.has(z.geraet_id)),
+            );
+      const [pruefarten, nachweise, anlaesse, maengel, ereignisse, mitglieder] = await Promise.all([
+        jeOrg<PruefartZeile>('geraet_pruefart', SPALTEN.pruefart),
+        jeOrg<NachweisZeile>('nachweis', SPALTEN.nachweis),
+        jeOrg<AnlassZeile>('anlass', SPALTEN.anlass),
+        jeOrg<MangelZeile>('mangel', SPALTEN.mangel),
+        jeOrg<EreignisZeile>('ereignis', SPALTEN.ereignis, (q) => q.in('typ', [...EXPORT_EREIGNIS_TYPEN])),
+        liste<MitgliedschaftLeseZeile>('mitgliedschaft', SPALTEN.mitgliedschaft, [['organisation_id', org]]),
+      ]);
+      return {
+        organisation: zuOrganisation(organisation),
+        bereiche: bereiche.map(zuBereich),
+        geraete: geraete.map(zuGeraet),
+        pruefarten: pruefarten.map(zuPruefart),
+        nachweise: nachweise.map(zuNachweis),
+        anlaesse: anlaesse.map(zuAnlass),
+        maengel: maengel.map(zuMangel),
+        ereignisse: ereignisse.map(zuEreignis),
+        katalog: katalog.map(zuKatalog),
+        namen: zuExportNamen(mitglieder, maengel),
+        aufbewahrungJahre: aufbewahrung.nachweis_aufbewahrung_jahre ?? null,
+      };
+    },
+    /** RPC export_protokollieren (security definer, BE-46); 42501 → RepositoryFehler mit Code (Dienst: Rechtefehler). */
+    async protokolliereExport(org, daten) {
+      pruefe(await client.rpc('export_protokollieren', { p_org: org, p_daten: vonExportProtokoll(daten) }), 'export_protokollieren');
+    },
+
+    // ---------- I4e (§17.7 Teil C, BE-59)
+    /** RPC geraet_ausmustern: Übernahme beenden, Zuordnung lösen, Status/Zeitpunkt/Grund in einer Transaktion; Ereignisse
+     *  per Trigger (Zeitpunkt now() der Datenbank, `jetzt` und `ereignisse` werden ignoriert). */
+    async ausmustern({ geraetId, grund }) {
+      pruefe(await client.rpc('geraet_ausmustern', { p_geraet: geraetId, p_grund: grund }), 'geraet_ausmustern');
+    },
+    /** RPC geraet_reaktivieren (nur ADM): Ergebnis außer Betrieb. */
+    async reaktivieren({ geraetId, grund }) {
+      pruefe(await client.rpc('geraet_reaktivieren', { p_geraet: geraetId, p_grund: grund }), 'geraet_reaktivieren');
+    },
+    /** RPC geraet_stammdaten_speichern: Folgen (Zuordnung/Übernahme) und Dublette prüft die Datenbank erneut (22023/23505). */
+    async speichereStammdaten({ geraetId, werte, folgenBestaetigt }) {
+      pruefe(
+        await client.rpc('geraet_stammdaten_speichern', { p_geraet: geraetId, p_daten: vonStammdaten(werte), p_folgen_bestaetigt: folgenBestaetigt }),
+        'geraet_stammdaten_speichern',
+      );
+    },
+    /** RLS: alle Rollen außer MA lesen; fehlt die Zeile → unbegrenzt (F-82). */
+    async holeAufbewahrung(org) {
+      const z = (pruefe(
+        await client.from('aufbewahrung_einstellung').select(SPALTEN_I4E.aufbewahrung).eq('organisation_id', org).maybeSingle(),
+        'aufbewahrung_einstellung lesen',
+      ) ?? null) as AufbewahrungZeile | null;
+      return z ? zuAufbewahrung(z) : aufbewahrungStandard(org);
+    },
+    /** Upsert (RLS: nur ADM); Stempel und aufbewahrung_eingestellt per Trigger. */
+    async speichereAufbewahrung(org, jahre) {
+      const z = (pruefe(
+        await client
+          .from('aufbewahrung_einstellung')
+          .upsert({ organisation_id: org, nachweis_aufbewahrung_jahre: jahre }, { onConflict: 'organisation_id' })
+          .select(SPALTEN_I4E.aufbewahrung)
+          .maybeSingle(),
+        'aufbewahrung_einstellung speichern',
+      ) ?? null) as AufbewahrungZeile | null;
+      return z ? zuAufbewahrung(z) : { ...aufbewahrungStandard(org), jahre };
+    },
+    /** RLS über app.sieht_geraet; neueste zuerst. */
+    async listeDokumente(geraetId) {
+      const zeilen = (pruefe(
+        await client.from('geraet_dokument').select(SPALTEN_I4E.dokument).eq('geraet_id', geraetId).order('hochgeladen_am', { ascending: false }),
+        'geraet_dokument lesen',
+      ) ?? []) as GeraetDokumentZeile[];
+      return zeilen.map(zuGeraetDokument);
+    },
+    /**
+     * Q-104: kein direkter Upload. Die Datei ist im Dienst geprüft (%PDF-, Größe, SHA-256) und wird per Service-Role
+     * abgelegt (upsert: false); danach legt die RPC geraet_dokument_anlegen die Zeile an (Rolle ADM/VER-Bereich, Datei
+     * mit dieser Größe muss vorliegen). Scheitert die RPC, bleibt die Datei verwaist (unschädlich: nur über die Zeile
+     * lesbar) und wird geloggt (G-5b).
+     */
+    async speichereDokument(dokument, inhalt) {
+      const pfad = dokumentPfad(dokument);
+      await dokumentAblegen(pfad, inhalt);
+      const antwort = await client.rpc('geraet_dokument_anlegen', {
+        p_id: dokument.id,
+        p_geraet: dokument.geraetId,
+        p_titel: dokument.titel,
+        p_dateiname: dokument.dateiname,
+        p_groesse: dokument.groesse,
+        p_sha256: dokument.sha256,
+      });
+      if (antwort.error) {
+        console.error('supabase dokument: Datei verwaist', pfad, antwort.error.code, antwort.error.message);
+        throw new RepositoryFehler(pgFehlerText(antwort.error.code, antwort.error.message), antwort.error.code);
+      }
+    },
+    /** Download über den Benutzer-Client: Storage-RLS prüft die Sicht über die Dokument-Zeile. */
+    async holeDokumentInhalt(id) {
+      const z = await eine<GeraetDokumentZeile>('geraet_dokument', SPALTEN_I4E.dokument, id);
+      if (!z) return null;
+      const { data, error } = await client.storage.from(DOKUMENT_BUCKET).download(z.pfad);
+      if (error || !data) {
+        console.error('supabase dokument-pdf', error?.message);
+        return null;
+      }
+      return { dokument: zuGeraetDokument(z), inhalt: new Uint8Array(await data.arrayBuffer()) };
     },
   };
 }

@@ -2,7 +2,8 @@
 // Regeln: jede Leseabfrage mit .eq('organisation_id', …) (Ausnahmen: Liste der Organisationen, globaler Katalog);
 // Schreiben ausschließlich über die System-RPCs (nur service_role). Pseudonymisierung läuft per pg_cron (No-op hier).
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addTage, isoWocheMontag } from '@/domain/datum';
+import { addTage, heuteBerlin, isoWocheMontag } from '@/domain/datum';
+import { mangelSofortSchluessel, type LaufMitglied } from '@/domain/mangel-sofort';
 import {
   MAIL_ART_FUER_ROLLE,
   VERSAND_ERFOLGREICH,
@@ -10,15 +11,18 @@ import {
   type Benutzer,
   type Ereignis,
   type Id,
+  type Rolle,
   type IsoDate,
 } from '@/domain/types';
-import type { ErinnerungsSystemRepository, LaufDaten } from '../types';
+import type { ErinnerungsSystemRepository, LaufDaten, MangelSofortDaten } from '../types';
 import {
+  DOKUMENT_BUCKET,
   RepositoryFehler,
   SPALTEN,
   SPALTEN_I3,
   vonErinnerungPosten,
   vonMailVersand,
+  vonMangelSofortReservierung,
   zuAnlass,
   zuBereich,
   zuErinnerungEinstellung,
@@ -27,6 +31,7 @@ import {
   zuGeraet,
   zuKatalog,
   zuMangel,
+  zuMangelSofortReservierung,
   zuMitgliedschaft,
   zuNachweis,
   zuOrganisation,
@@ -246,6 +251,100 @@ export function supabaseSystemRepository(client: SupabaseClient): ErinnerungsSys
 
     /** No-op: pg_cron-Job readyloop_mail_pseudonymisieren (03:20 Europe/Berlin). */
     async pseudonymisiereMaHinweise() {},
+
+    // ---------- I4d (§17.7 Teil B, F-75, F-77) – BE-51: jede Abfrage mit organisation_id; Schreiben nur per RPC
+
+    async holeMangelSofortDaten(org: Id, mangelId: Id): Promise<MangelSofortDaten | null> {
+      const [mangelZeile] = (pruefe(
+        await client.from('mangel').select(`${SPALTEN.mangel}, erfasst_rolle`).eq('organisation_id', org).eq('id', mangelId),
+        'mangel lesen (System)',
+      ) ?? []) as (MangelZeile & { erfasst_rolle?: Rolle | null })[];
+      if (!mangelZeile) return null;
+      const mangel = zuMangel(mangelZeile);
+      const [orgZeilen, geraete, mitglieder, verantwortung] = await Promise.all([
+        client.from('organisation').select(SPALTEN.organisation).eq('id', org),
+        client.from('geraet').select(SPALTEN.geraet).eq('organisation_id', org).eq('id', mangel.geraetId),
+        vonOrg<MitgliedschaftZeile>('mitgliedschaft', `${SPALTEN.mitgliedschaft}, email`, org),
+        vonOrg<{ mitgliedschaft_id: Id; bereich_id: Id }>('bereich_verantwortung', 'id, mitgliedschaft_id, bereich_id', org),
+      ]);
+      const organisation = ((pruefe(orgZeilen, 'organisation lesen (System)') ?? []) as OrganisationZeile[])[0];
+      const geraetZeile = ((pruefe(geraete, 'geraet lesen (System)') ?? []) as GeraetZeile[])[0];
+      if (!organisation || !geraetZeile) return null;
+      const geraet = zuGeraet(geraetZeile);
+      const [bereiche, einstellungen, pruefarten] = await Promise.all([
+        client.from('bereich').select(SPALTEN.bereich).eq('organisation_id', org).eq('id', geraet.bereichId),
+        client.from('erinnerung_einstellung').select(SPALTEN_I3.einstellung).eq('organisation_id', org).eq('bereich_id', geraet.bereichId),
+        mangel.geraetPruefartId
+          ? client.from('geraet_pruefart').select(SPALTEN.pruefart).eq('organisation_id', org).eq('id', mangel.geraetPruefartId)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      const bereichZeile = ((pruefe(bereiche, 'bereich lesen (System)') ?? []) as BereichZeile[])[0];
+      if (!bereichZeile) return null;
+      const einstellung = ((pruefe(einstellungen, 'erinnerung_einstellung lesen (System)') ?? []) as ErinnerungEinstellungZeile[])[0];
+      const pruefart = ((pruefe(pruefarten, 'geraet_pruefart lesen (System)') ?? []) as PruefartZeile[])[0];
+
+      // F-76: Rolle zum Meldezeitpunkt (mangel.erfasst_rolle), nicht die heutige Mitgliedschaft; fehlt sie → unbekannt.
+      const melderRolle = mangelZeile.erfasst_rolle ?? null;
+      const bereicheJe = new Map<Id, Id[]>();
+      for (const v of verantwortung) bereicheJe.set(v.mitgliedschaft_id, [...(bereicheJe.get(v.mitgliedschaft_id) ?? []), v.bereich_id]);
+      const aktive: LaufMitglied[] = mitglieder
+        .filter((m) => m.aktiv && (m.email ?? '').trim() !== '')
+        .map((m) => ({
+          benutzerId: m.benutzer_id,
+          name: m.anzeigename,
+          email: m.email as string,
+          rolle: m.rolle,
+          bereichIds: m.rolle === 'verantwortlicher' ? (bereicheJe.get(m.id) ?? []) : [],
+        }));
+      // F-77: Schlüssel mit vorbereitetem oder erfolgreichem Versand (Supabase: vorschau zählt nicht, F-33).
+      const schluessel = aktive.map((m) => mangelSofortSchluessel(mangel.id, m.benutzerId));
+      const bisher =
+        schluessel.length === 0
+          ? []
+          : await vonOrg<{ schluessel: string }>('erinnerung_posten', 'id, schluessel, mail_versand!inner(status)', org, (q) =>
+              q.eq('art', 'mangel_sofort').in('schluessel', schluessel).in('mail_versand.status', ['vorbereitet', ...VERSAND_ERFOLGREICH]),
+            );
+      return {
+        organisation: zuOrganisation(organisation),
+        mangel: {
+          id: mangel.id,
+          geraetId: mangel.geraetId,
+          geraetPruefartId: mangel.geraetPruefartId,
+          schwere: mangel.schwere,
+          status: mangel.status,
+          erfasstVon: mangel.erfasstVon,
+          erfasstAm: mangel.erfasstAm,
+        },
+        melderRolle,
+        geraet: { id: geraet.id, bezeichnung: geraet.bezeichnung, inventarnummer: geraet.inventarnummer, bereichId: geraet.bereichId, betriebsstatus: geraet.betriebsstatus },
+        bereich: zuBereich(bereichZeile),
+        pruefartBezeichnung: pruefart ? zuPruefart(pruefart).bezeichnung : null,
+        einstellung: einstellung ? zuErinnerungEinstellung(einstellung) : null,
+        mitglieder: aktive,
+        bisherigeErfolgreich: [...new Set(bisher.map((z) => z.schluessel))].sort(),
+      };
+    },
+
+    async offeneGefaehrlicheMaengel(org: Id, seit: IsoDate): Promise<Id[]> {
+      // Grobfilter in UTC (ein Tag Puffer), genau nach Meldedatum Europe/Berlin im Code.
+      const maengel = await vonOrg<{ id: Id; geraet_id: Id; erfasst_am: string }>('mangel', 'id, geraet_id, erfasst_am', org, (q) =>
+        q.eq('schwere', 'gefaehrlich').in('status', ['offen', 'in_bearbeitung']).gte('erfasst_am', `${addTage(seit, -1)}T00:00:00Z`),
+      );
+      const imZeitraum = maengel.filter((m) => heuteBerlin(new Date(m.erfasst_am)) >= seit);
+      if (imZeitraum.length === 0) return [];
+      const geraete = await vonOrg<{ id: Id; betriebsstatus: string }>('geraet', 'id, betriebsstatus', org, (q) =>
+        q.in('id', [...new Set(imZeitraum.map((m) => m.geraet_id))]),
+      );
+      const aktiv = new Set(geraete.filter((g) => g.betriebsstatus !== 'ausgemustert').map((g) => g.id));
+      return imZeitraum
+        .filter((m) => aktiv.has(m.geraet_id))
+        .sort((a, b) => new Date(a.erfasst_am).getTime() - new Date(b.erfasst_am).getTime() || (a.id < b.id ? -1 : 1))
+        .map((m) => m.id);
+    },
+
+    async reserviereMangelSofort({ versand, posten }) {
+      return zuMangelSofortReservierung(await rpc<unknown>('mangel_sofort_reservieren', vonMangelSofortReservierung(versand, posten)));
+    },
   };
 }
 
@@ -253,4 +352,23 @@ export function supabaseSystemRepository(client: SupabaseClient): ErinnerungsSys
 export async function standardSystemRepository(): Promise<ErinnerungsSystemRepository> {
   const { erzeugeSystemClient } = await import('../../supabase/system');
   return supabaseSystemRepository(erzeugeSystemClient());
+}
+
+/**
+ * Q-104 (F-84): Ablage einer serverseitig geprüften Betriebsanleitung (PDF-Signatur, Größe, SHA-256 in
+ * dienste-dokumente.ts) im privaten Bucket `dokumente`. authenticated hat dort kein INSERT; die Zeile legt danach die
+ * RPC geraet_dokument_anlegen mit dem Benutzer-Client an (Rollenprüfung, Datei muss mit dieser Größe vorliegen).
+ * Pfad nur in der Form {organisation_id}/{geraet_id}/{dokument_id}.pdf, nie überschreibend.
+ */
+export async function legeDokumentDateiAb(pfad: string, inhalt: Uint8Array): Promise<void> {
+  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  if (!new RegExp(`^${uuid}/${uuid}/${uuid}\\.pdf$`).test(pfad)) throw new RepositoryFehler('Ungültiger Dokumentpfad.');
+  const { erzeugeSystemClient } = await import('../../supabase/system');
+  const hoch = await erzeugeSystemClient()
+    .storage.from(DOKUMENT_BUCKET)
+    .upload(pfad, inhalt, { contentType: 'application/pdf', upsert: false });
+  if (hoch.error) {
+    console.error('supabase dokument-upload', hoch.error.message);
+    throw new RepositoryFehler('Die Datei konnte nicht gespeichert werden.');
+  }
 }

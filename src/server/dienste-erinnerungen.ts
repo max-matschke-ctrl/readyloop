@@ -10,6 +10,8 @@ import {
   MAIL_ART_BESCHREIBUNG,
   MAIL_ART_FUER_ROLLE,
   MAIL_ART_LABEL,
+  MANGEL_SOFORT_BEGRUENDUNG,
+  SOFORT_MAIL_ARTEN_FUER_ROLLE,
   PFLICHTMAIL_BEGRUENDUNG,
   PROTOKOLL_PRO_SEITE,
   VERSAND_PROBLEME,
@@ -196,6 +198,15 @@ export async function holeEigeneBenachrichtigungen(sitzung: Sitzung, repo: Repos
       abgemeldet: abbestellbar && abmeldungen.includes(art as AbbestellbareMailArt),
       pflichtBegruendung: abbestellbar ? null : PFLICHTMAIL_BEGRUENDUNG,
     },
+    // F-78: Sofortmeldung als zweite Pflicht-Karte für ADM/SIF/VER
+    weitere: SOFORT_MAIL_ARTEN_FUER_ROLLE[sitzung.rolle].map((a) => ({
+      art: a,
+      label: MAIL_ART_LABEL[a],
+      beschreibung: MAIL_ART_BESCHREIBUNG[a],
+      abbestellbar: false,
+      abgemeldet: false,
+      pflichtBegruendung: MANGEL_SOFORT_BEGRUENDUNG,
+    })),
     bereichsRegeln,
     mailModus: modus,
   };
@@ -284,8 +295,9 @@ export async function listeMailProtokoll(
                   pruefartBezeichnung: p.geraetPruefartId ? (pruefart.get(p.geraetPruefartId) ?? null) : null,
                   stufe: p.stufe,
                   stufeLabel: stufeLabel(p.stufe),
-                  faelligAm: p.art === 'frist' ? p.bezugDatum : null,
+                  faelligAm: p.art === 'frist' || p.art === 'mangel_sofort' ? p.bezugDatum : null, // mangel_sofort: Meldedatum (FE: „Gemeldet am“)
                   rolle: p.rolle,
+                  inSumme: p.inSumme, // R-I3-1
                 };
               }),
       };

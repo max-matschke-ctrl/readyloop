@@ -1,0 +1,82 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`renderMangelSofort (F-76) > Snapshot Text und HTML > html 1`] = `"<!DOCTYPE html><html lang="de" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Readyloop · Elbtal Fördertechnik GmbH: Gefährlicher Mangel – Elektro-Hubwagen nicht verwenden</title><style>.m{font-family:Menlo,Consolas,'Courier New',monospace}</style><!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><style>table,td,div,p,a,span,b,h1,h2{font-family:'Segoe UI',Arial,sans-serif !important}.m{font-family:Consolas,'Courier New',monospace !important}</style><![endif]--></head><body style="margin:0;padding:0;background:#f5f3ee;color:#1e2328;-webkit-text-size-adjust:100%"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f5f3ee">Elektro-Hubwagen (Lager): Gefährlicher Mangel gemeldet. Gerät nicht verwenden lassen und Mangel bearbeiten.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f5f3ee" style="background:#f5f3ee"><tr><td align="center" style="padding:16px 8px"><!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]--><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1e2328;text-align:left"><tr><td bgcolor="#44546a" style="background:#44546a;padding:14px 24px;border-radius:6px 6px 0 0;color:#ffffff"><div style="font-size:18px;line-height:24px;font-weight:700;color:#ffffff">Readyloop</div><div style="font-size:14px;line-height:20px;color:#ffffff">Elbtal Fördertechnik GmbH</div><h1 style="margin:0;font-size:14px;line-height:20px;font-weight:400;color:#ffffff">Sofortmeldung gefährlicher Mangel vom 01.12.2026, 09:14 Uhr</h1></td></tr><tr><td bgcolor="#ffffff" style="background:#ffffff;padding:24px;border:1px solid #c5ccd5;border-top:0;border-radius:0 0 6px 6px"><p style="margin:0 0 12px;font-size:16px;line-height:24px">Guten Tag,</p><p style="margin:0 0 16px;font-size:16px;line-height:24px">an einem Gerät im Bereich Lager wurde ein gefährlicher Mangel gemeldet.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#a6452f" style="background:#a6452f;border-radius:6px;padding:16px 20px;color:#ffffff"><p style="margin:0;font-size:22px;line-height:28px;font-weight:700;color:#ffffff">✕ Nicht verwenden</p><p style="margin:4px 0 0;font-size:16px;line-height:24px;color:#ffffff">Gefährlicher Mangel gemeldet</p></td></tr><tr><td height="16" style="font-size:0;line-height:0">&nbsp;</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="56" valign="top" style="padding:12px 12px 12px 0;border-top:1px solid #c5ccd5;border-bottom:1px solid #c5ccd5"><div style="width:40px;height:40px;border:2px solid #a6452f;border-radius:50%;background:#f9ece8;text-align:center;font-size:20px;line-height:40px;font-weight:700;color:#a6452f">!</div></td><td valign="top" style="padding:12px 0;border-top:1px solid #c5ccd5;border-bottom:1px solid #c5ccd5"><b style="font-size:16px;line-height:24px">Elektro-Hubwagen</b><br><span class="m">L-002</span> · Lager<br><b>Gefährlich – Weiterbetrieb nicht zulässig</b><br>Gemeldet am: 01.12.2026, 09:14 Uhr<br>Gemeldet von: Mitarbeiter/in<br><b>Sie sind zuständig</b></td></tr></table><p style="margin:16px 0;font-size:16px;line-height:24px">Bitte sorgen Sie dafür, dass das Gerät nicht verwendet wird, und bearbeiten Sie den Mangel in Readyloop.</p><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#44546a" style="background:#44546a;border-radius:4px"><a href="https://app.readyloop.example/maengel/mg-1" style="display:inline-block;border-top:12px solid #44546a;border-bottom:12px solid #44546a;border-left:20px solid #44546a;border-right:20px solid #44546a;border-radius:4px;background:#44546a;color:#ffffff;font-size:16px;line-height:20px;font-weight:700;text-decoration:none">Mangel öffnen</a></td></tr></table><p style="margin:12px 0 0;font-size:14px;line-height:20px;color:#44546a">Zum Öffnen ist eine Anmeldung nötig. Beschreibung und meldende Person stehen aus Datenschutzgründen nur in Readyloop.</p></td></tr><tr><td style="padding:16px 24px 24px;font-size:13px;line-height:18px;color:#44546a"><p style="margin:0 0 8px">Sie erhalten diese Mail als Verantwortlicher bei Elbtal Fördertechnik GmbH.</p><p style="margin:0 0 8px">Diese Sofortmeldung gehört zur Organisation des Arbeitsschutzes Ihres Betriebs (§ 16 ArbSchG) und kann nicht abbestellt werden. Empfänger legt der Admin je Bereich fest. <a href="https://app.readyloop.example/einstellungen/benachrichtigungen" style="color:#44546a">Ihre Benachrichtigungen</a></p><p style="margin:0">Readyloop – Prüffristen für Arbeitsmittel. Stand: Meldung vom 01.12.2026, 09:14 Uhr. Den aktuellen Stand zeigt Readyloop.</p></td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>"`;
+
+exports[`renderMangelSofort (F-76) > Snapshot Text und HTML > text 1`] = `
+"Readyloop · Elbtal Fördertechnik GmbH
+Sofortmeldung gefährlicher Mangel vom 01.12.2026, 09:14 Uhr
+
+Guten Tag,
+
+an einem Gerät im Bereich Lager wurde ein gefährlicher Mangel gemeldet.
+
+✕ NICHT VERWENDEN – Gefährlicher Mangel gemeldet
+
+[!] Elektro-Hubwagen · L-002 · Lager
+  Schwere:       Gefährlich – Weiterbetrieb nicht zulässig
+  Gemeldet am:   01.12.2026, 09:14 Uhr
+  Gemeldet von:  Mitarbeiter/in
+  Rolle:         Sie sind zuständig
+
+Bitte sorgen Sie dafür, dass das Gerät nicht verwendet wird, und
+bearbeiten Sie den Mangel in Readyloop.
+
+Mangel öffnen (Anmeldung nötig):
+https://app.readyloop.example/maengel/mg-1
+
+Beschreibung und meldende Person stehen aus Datenschutzgründen nur in
+Readyloop.
+
+------------------------------------------------------------------------
+Sie erhalten diese Mail als Verantwortlicher bei Elbtal Fördertechnik
+GmbH.
+Diese Sofortmeldung gehört zur Organisation des Arbeitsschutzes Ihres
+Betriebs (§ 16 ArbSchG) und kann nicht abbestellt werden. Empfänger legt
+der Admin je Bereich fest.
+Ihre Benachrichtigungen:
+https://app.readyloop.example/einstellungen/benachrichtigungen
+
+Readyloop – Prüffristen für Arbeitsmittel. Stand: Meldung vom
+01.12.2026, 09:14 Uhr. Den aktuellen Stand zeigt Readyloop.
+"
+`;
+
+exports[`renderMangelSofort (F-76) > Snapshot Text und HTML > text-kopie 1`] = `
+"Readyloop · Elbtal Fördertechnik GmbH
+Sofortmeldung gefährlicher Mangel vom 01.12.2026, 09:14 Uhr
+
+Guten Tag,
+
+an einem Gerät im Bereich Lager wurde ein gefährlicher Mangel gemeldet.
+
+✕ NICHT VERWENDEN – Gefährlicher Mangel gemeldet
+
+[!] Elektro-Hubwagen · L-002 · Lager
+  Prüfung:       Wiederkehrende Prüfung
+  Schwere:       Gefährlich – Weiterbetrieb nicht zulässig
+  Gemeldet am:   01.12.2026, 09:14 Uhr
+  Gemeldet von:  Mitarbeiter/in
+  Rolle:         Zur Kenntnis · Bereich ohne Verantwortlichen
+
+Bitte sorgen Sie dafür, dass das Gerät nicht verwendet wird, und
+bearbeiten Sie den Mangel in Readyloop.
+
+Mangel öffnen (Anmeldung nötig):
+https://app.readyloop.example/maengel/mg-1
+
+Beschreibung und meldende Person stehen aus Datenschutzgründen nur in
+Readyloop.
+
+------------------------------------------------------------------------
+Sie erhalten diese Mail als Verantwortlicher bei Elbtal Fördertechnik
+GmbH.
+Diese Sofortmeldung gehört zur Organisation des Arbeitsschutzes Ihres
+Betriebs (§ 16 ArbSchG) und kann nicht abbestellt werden. Empfänger legt
+der Admin je Bereich fest.
+Ihre Benachrichtigungen:
+https://app.readyloop.example/einstellungen/benachrichtigungen
+
+Readyloop – Prüffristen für Arbeitsmittel. Stand: Meldung vom
+01.12.2026, 09:14 Uhr. Den aktuellen Stand zeigt Readyloop.
+"
+`;

@@ -5,6 +5,8 @@ import { postenSchluessel } from '@/domain/erinnerungen';
 import { ermittleFristVorschlag, waehleKatalogEintrag } from '@/domain/fristen';
 import type {
   Anlass,
+  AufbewahrungEinstellung,
+  GeraetDokument,
   Benutzer,
   Bereich,
   DemoRolle,
@@ -31,10 +33,12 @@ import type {
   Mitgliedschaft,
   Nachweis,
   Organisation,
+  Rolle,
   PruefErgebnis,
   Standort,
   Uebernahme,
 } from '@/domain/types';
+import { MAIL_MAX_POSTEN } from '@/domain/types';
 import { PRUEFKATALOG_ENTWURF } from '@/server/katalog/pruefkatalog.entwurf';
 import { platzhalterPdf, sha256Hex } from '@/server/pdf';
 
@@ -65,6 +69,12 @@ export interface DemoStand {
   // I4b (F-58, F-63): Einstellung je Organisation (fehlt = aus), Zähler ohne Personenbezug
   kiEinstellungen: KiEinstellung[];
   kiAufrufe: DemoKiAufruf[];
+  // I4e (F-82, F-84): Nachfrist je Organisation (fehlt = unbegrenzt), Betriebsanleitungen (unveränderlich) + Inhalte
+  aufbewahrungen: AufbewahrungEinstellung[];
+  dokumente: GeraetDokument[];
+  dokumentInhalte: Map<Id, Uint8Array>;
+  // F-76 (wie mangel.erfasst_rolle): Rolle des Melders zum Meldezeitpunkt je Mangel-ID; fehlt = unbekannt
+  melderRollen?: Record<Id, Rolle>;
 }
 
 /** I4b (F-63): wie Tabelle ki_aufruf – ohne Benutzer. */
@@ -329,6 +339,8 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
       angelegtAm: zeit(angelegtDatum, `${String(8 + (gi % 8)).padStart(2, '0')}:${String((gi * 2) % 60).padStart(2, '0')}`),
       zugeordnetAn: null,
       importId: null,
+      ausgemustertAm: null,
+      ausgemustertGrund: null,
     };
     geraete.push(geraet);
     geraetVon.set(g.inv, geraet);
@@ -570,6 +582,40 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
   mangel('L-003', { beschreibung: 'Anfahrschutz Stütze A3 lose', schwere: 'gering', termin: addTage(heute, -5),
     verantwortlichId: b.marco, nachweisId: null, erfasstTage: 40, erfasstVon: b.marco });
 
+  // ---- I4c (F-73): Fälle für den Export zum Stichtag; Statusverteilung von heute unverändert ----
+  // (1) Frist-Neufestlegung P-003: Erstfreigabe 12 Monate, vor 150 Tagen auf 6 Monate verkürzt (älterer + neuerer Snapshot).
+  const p003Pa = pruefarten.find((p) => p.id === pruefartenVon.get('P-003')![0])!;
+  const p003Neu: FestgelegteFrist = { ...p003Pa.frist!, freigegebenAm: zeit(addTage(heute, -150), '10:00'),
+    begruendung: 'Nach Kabelschaden an Ladegeräten Frist verkürzt; Einsatzbedingungen im Bereich Produktion neu bewertet.' };
+  const p003Alt: FestgelegteFrist = { ...p003Pa.frist!, monate: 12 };
+  p003Pa.frist = p003Neu;
+  const p003Erst = ereignisse.find((e) => e.typ === 'frist_freigegeben' && e.daten.pruefartId === p003Pa.id)!;
+  p003Erst.daten = { ...p003Erst.daten, neu: p003Alt };
+  ereignis(DEMO_ORG_ID, {
+    geraetId: p003Pa.geraetId, typ: 'frist_freigegeben', akteurId: p003Neu.freigegebenVon, akteurName: p003Neu.freigegebenVonName,
+    zeitpunkt: p003Neu.freigegebenAm,
+    daten: { pruefartId: p003Pa.id, pruefart: p003Pa.bezeichnung, alt: p003Alt, neu: p003Neu, nachweisId: null, richtung: 'kuerzer' },
+  });
+  // (2) Verschobenes Gerät: Feuerlöscher L-007 vor 100 Tagen von Produktion ins Lager.
+  ereignis(DEMO_ORG_ID, {
+    geraetId: geraetVon.get('L-007')!.id, typ: 'geraet_verschoben', akteurId: b.katrin, akteurName: name(b.katrin),
+    zeitpunkt: zeit(addTage(heute, -100), '07:45'),
+    daten: { vonBereichId: DEMO_BEREICH_IDS.produktion, vonBereich: 'Produktion', nachBereichId: DEMO_BEREICH_IDS.lager, nachBereich: 'Lager',
+      begruendung: 'Feuerlöscher an die Rampe umgesetzt' },
+  });
+  // (3) Außer Betrieb vor 30 Tagen: V-003 (Ereignis oben, Zeitpunkt hier verschoben).
+  const v003Ereignis = ereignisse.find((e) => e.typ === 'betriebsstatus_geaendert' && e.geraetId === geraetVon.get('V-003')!.id)!;
+  v003Ereignis.zeitpunkt = zeit(addTage(heute, -30), '08:30');
+  // (4) Mangel vor 20 Tagen behoben: P-002, erheblich.
+  mangel('P-002', { beschreibung: 'Endschalter Hubwerk schaltet verzögert', schwere: 'erheblich', termin: addTage(heute, -20),
+    verantwortlichId: b.sabine, nachweisId: null, erfasstTage: 50, erfasstVon: b.tobias, kenntnisTage: 49,
+    behoben: { tage: 20, durch: 'Demag Service', behebung: 'Endschalter getauscht und Funktion geprüft' } });
+  // (5) Nachweis nach dem Prüfdatum erfasst: V-002, fünf Tage später nachgetragen.
+  const v002Nachweis = nachweiseVon.get('V-002')![0];
+  v002Nachweis.erfasstAm = zeit(addTage(v002Nachweis.pruefdatum, 5), '15:00');
+  const v002Ereignis = ereignisse.find((e) => e.typ === 'nachweis_erfasst' && e.daten.nachweisId === v002Nachweis.id)!;
+  v002Ereignis.zeitpunkt = v002Nachweis.erfasstAm;
+
   // ---- I3M: Zuordnung, Übernahmen, Tokens (F-22, F-23, F-24) ----
   const p008 = geraetVon.get('P-008')!;
   p008.zugeordnetAn = b.jonas;
@@ -689,6 +735,34 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
     { inv: 'P-003', art: 'ma_hinweis', stufe: 'nicht_verwenden', bezug: null, rolle: 'zustaendig', kennung: 'demo:beispiel' },
   ]);
 
+  // US-68 (R-I3-1): Sammelmail mit 51 Posten an die Sifa vor 20 Tagen; der 51. steht nur „in Summe genannt“ (MAIL_MAX_POSTEN).
+  {
+    const datum = addTage(heute, -20);
+    const id = uuid('e2000000', mailVersand.length + 1);
+    const alle = [...pruefartenVon.entries()].flatMap(([inv, ids]) => ids.map((pa) => ({ g: geraetVon.get(inv)!, pa })));
+    // Nach Prüfart sortiert und mit steigender Fälligkeit (40–90 Tage): die Reihenfolge im Protokoll (nach Schlüssel) ist
+    // dann gleich der Reihenfolge in der Mail (Fälligkeit), und der 51. – der späteste – ist der gekappte.
+    const posten = Array.from({ length: MAIL_MAX_POSTEN + 1 }, (_, i) => alle[i % alle.length])
+      .sort((a, b) => a.pa.localeCompare(b.pa))
+      .map(({ g, pa }, i) => {
+        const rest = 40 + i;
+        return { g, pa, stufe: rest > 60 ? 'v90' : 'v60', bezug: addTage(datum, rest), inSumme: i >= MAIL_MAX_POSTEN };
+      });
+    mailVersand.push({
+      id, organisationId: DEMO_ORG_ID, laufId: lauf(datum, 'vercel_cron'), laufDatum: datum, art: 'frist_digest', empfaengerBenutzerId: b.jens,
+      status: 'zugestellt', versuche: 1, anbieterId: `demo-${mailVersand.length + 1}`, fehlerCode: null, postenAnzahl: posten.length,
+      erstelltAm: zeit(datum, '06:00'), versendetAm: zeit(datum, '06:00'), statusAm: zeit(datum, '06:05'),
+    });
+    for (const p of posten) {
+      erinnerungPosten.push({
+        id: uuid('e3000000', erinnerungPosten.length + 1), organisationId: DEMO_ORG_ID, versandId: id,
+        schluessel: postenSchluessel({ art: 'frist', geraetPruefartId: p.pa, stufe: p.stufe, faelligAm: p.bezug, empfaengerId: b.jens }),
+        art: 'frist', stufe: p.stufe, geraetId: p.g.id, geraetPruefartId: p.pa, bereichId: p.g.bereichId, bezugDatum: p.bezug, rolle: 'kopie',
+        empfaengerBenutzerId: b.jens, inSumme: p.inSumme, erstelltAm: zeit(datum, '06:00'),
+      });
+    }
+  }
+
   return {
     organisationen,
     standorte,
@@ -713,5 +787,14 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
     importe: [],
     kiEinstellungen: [],
     kiAufrufe: [],
+    aufbewahrungen: [],
+    dokumente: [],
+    dokumentInhalte: new Map(),
+    melderRollen: Object.fromEntries(
+      maengel.flatMap((m) => {
+        const r = mitgliedschaften.find((x) => x.organisationId === m.organisationId && x.benutzerId === m.erfasstVon)?.rolle;
+        return r ? [[m.id, r] as const] : [];
+      }),
+    ),
   };
 }

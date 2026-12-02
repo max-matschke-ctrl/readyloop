@@ -10,6 +10,7 @@ import {
   ESKALATIONS_EBENEN,
   MAIL_ART_FUER_ROLLE,
   MAIL_MAX_POSTEN,
+  MANGEL_SOFORT_STUFE,
   STAFFEL_MAX_TAGE,
   type AbbestellbareMailArt,
   type Betriebsstatus,
@@ -22,6 +23,7 @@ import {
   type GeraeteKategorie,
   type Id,
   type IsoDate,
+  type LaufMailArt,
   type MailArt,
   type Nutzung,
   type OeffentlicheFrist,
@@ -106,6 +108,8 @@ export function stufeLabel(code: string): string {
       return 'Wochenübersicht';
     case 'nicht_verwenden':
       return 'Hinweis „Nicht verwenden“';
+    case MANGEL_SOFORT_STUFE: // I4d (F-78)
+      return 'Gefährlicher Mangel';
   }
   const s = stufeAusCode(code);
   if (s?.art === 'vorlauf') return `Vorlauf ${s.tage} Tage`;
@@ -273,7 +277,7 @@ export interface PostenPlan {
 }
 
 export interface DigestPlan {
-  art: MailArt;
+  art: LaufMailArt;
   empfaenger: PlanMitglied;
   posten: PostenPlan[]; // DRINGLICHKEITEN, dann faelligAm (null zuletzt), bereichName, geraetBezeichnung, pruefartBezeichnung
   abbestellbar: boolean;

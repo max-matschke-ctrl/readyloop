@@ -1,7 +1,7 @@
 // Vertrag §3.4/§5.7 – Statusampel (F-5, F-6; Rangfolge F-9 über FRIST_STATUS).
 import { addMonate, tageZwischen } from './datum';
-import { FRIST_STATUS } from './types';
-import type { Betriebsstatus, FestgelegteFrist, FristStatus, IsoDate, StatusErgebnis } from './types';
+import { FRIST_STATUS, VOR_NUTZUNG_GRUENDE } from './types';
+import type { Betriebsstatus, FestgelegteFrist, FristStatus, IsoDate, StatusErgebnis, VorNutzungGrund } from './types';
 
 /** Strukturell kompatibel zu Pick<GeraetPruefart, 'frist' | 'letztePruefung'> (I3M: auch Rohdaten der Kurzansicht). */
 export interface StatusEingabe {
@@ -62,6 +62,21 @@ export function gesamtStatus(status: readonly FristStatus[], gefaehrlicherMangel
   return liste.reduce((schlechtester, s) =>
     FRIST_STATUS.indexOf(s) < FRIST_STATUS.indexOf(schlechtester) ? s : schlechtester,
   );
+}
+
+/** F-9: schlechtester Status; Grund bei vor_nutzung_pruefen nach Reihenfolge VOR_NUTZUNG_GRUENDE. */
+export function gesamtMitGrund(
+  ergebnisse: readonly Pick<StatusErgebnis, 'status' | 'grund'>[],
+  gefaehrlicherMangelOffen: boolean,
+): { status: FristStatus; grund: VorNutzungGrund | null } {
+  const status = gesamtStatus(
+    ergebnisse.map((e) => e.status),
+    gefaehrlicherMangelOffen,
+  );
+  if (status !== 'vor_nutzung_pruefen') return { status, grund: null };
+  const gruende = new Set<VorNutzungGrund>(ergebnisse.map((e) => e.grund).filter((g): g is VorNutzungGrund => !!g));
+  if (gefaehrlicherMangelOffen) gruende.add('gefaehrlicher_mangel');
+  return { status, grund: VOR_NUTZUNG_GRUENDE.find((g) => gruende.has(g)) ?? null };
 }
 
 /** Frühestes faelligAm oder null. */

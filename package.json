@@ -26,6 +26,7 @@
     "read-excel-file": "9.3.20",
     "resend": "^6.39.0",
     "unpdf": "2.2.3",
+    "write-excel-file": "4.1.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -39,7 +40,6 @@
     "eslint-config-next": "15.5.29",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^5.1.1",
-    "write-excel-file": "^4.1.1"
+    "vitest": "^5.1.1"
   }
 }

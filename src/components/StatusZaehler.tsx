@@ -8,7 +8,7 @@ interface Props {
   gesamt: number;
   aktiv?: FristStatus;
   /** Weitere Filterparameter, die beim Klick erhalten bleiben. */
-  params: { bereich?: string; q?: string };
+  params: { bereich?: string; q?: string; ausgemustert?: boolean };
 }
 
 function href(params: Props['params'], status?: FristStatus): string {
@@ -16,6 +16,7 @@ function href(params: Props['params'], status?: FristStatus): string {
   if (params.bereich) sp.set('bereich', params.bereich);
   if (status) sp.set('status', status);
   if (params.q) sp.set('q', params.q);
+  if (params.ausgemustert) sp.set('ausgemustert', '1');
   const s = sp.toString();
   return s ? `/geraete?${s}` : '/geraete';
 }

@@ -181,7 +181,7 @@ describe('Versandprotokoll (F-41)', () => {
   it('als SIF: MA-Hinweis maskiert (empfaenger null, posten []), Bounce-Zeile des Prüfers mit Name', async () => {
     const seite = await listeMailProtokoll(await sitzung('sifa'), repo, HEUTE, {}, 'vorschau');
     expect(seite.filter).toMatchObject({ von: '2026-10-31', bis: HEUTE, seite: 1 });
-    expect(seite.gesamt).toBe(3);
+    expect(seite.gesamt).toBe(4); // I4d: + Sammelmail mit 51 Posten an die Sifa (US-68)
     expect(seite.eintraege.map((e) => e.laufDatum)).toEqual([...seite.eintraege.map((e) => e.laufDatum)].sort().reverse());
     const ma = seite.eintraege.find((e) => e.art === 'ma_hinweis')!;
     expect(ma).toMatchObject({ empfaenger: null, posten: [], status: 'versendet', postenAnzahl: 1 });
@@ -206,7 +206,7 @@ describe('Versandprotokoll (F-41)', () => {
     const sif = await sitzung('sifa');
     expect((await listeMailProtokoll(sif, repo, HEUTE, { status: 'probleme' }, 'resend')).eintraege.map((e) => e.status)).toEqual(['bounce']);
     const lager = await listeMailProtokoll(sif, repo, HEUTE, { bereichId: DEMO_BEREICH_IDS.lager }, 'resend');
-    expect(lager.eintraege.map((e) => e.art)).toEqual(['frist_digest']);
+    expect(lager.eintraege.map((e) => e.art)).toEqual(['frist_digest', 'frist_digest']);
     expect((await listeMailProtokoll(sif, repo, HEUTE, { art: 'pruefer_woche' }, 'resend')).gesamt).toBe(1);
     expect((await listeMailProtokoll(sif, repo, HEUTE, { von: '2026-11-29', bis: HEUTE }, 'resend')).gesamt).toBe(1);
   });

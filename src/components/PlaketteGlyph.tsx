@@ -33,8 +33,8 @@ export function PlaketteGlyph({ groesse = 24, ton = 'steel', segmentNr = 1, clas
 }
 
 interface LeerProps {
-  /** Leer 64 oder 96 (§5.3). */
-  groesse?: 64 | 96;
+  /** Leer 40, 64 oder 96 (§5.3; 40 und 96 auch für ausgemusterte Geräte, DS4 §5.3, E-19). */
+  groesse?: 40 | 64 | 96;
   /** Mittenzeichen, Standard „–“ (z. B. „!“ für Fehler/kein Zugriff). */
   zeichen?: string;
   /** erledigt: Ring in moss mit ✓ (Leerzustand „alles erledigt“, §6.12). */

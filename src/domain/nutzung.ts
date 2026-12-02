@@ -10,7 +10,7 @@ import {
   type UebernahmeHinweis,
 } from './types';
 
-/** F-21. Reihenfolge: Betriebsstatus ≠ in_betrieb → nicht_verwenden; ueberfaellig/vor_nutzung_pruefen → nicht_verwenden;
+/** F-21. Reihenfolge: Betriebsstatus ≠ in_betrieb (auch 'ausgemustert', F-80; Grund „Ausgemustert“ in kompakt.ts) → nicht_verwenden; ueberfaellig/vor_nutzung_pruefen → nicht_verwenden;
  *  unbekannt/gbu → unklar; bald_faellig/ok → verwendbar. */
 export function nutzungAus(gesamtStatus: FristStatus, betriebsstatus: Betriebsstatus): Nutzung {
   if (betriebsstatus !== 'in_betrieb') return 'nicht_verwenden';
@@ -27,7 +27,8 @@ export function nutzungAus(gesamtStatus: FristStatus, betriebsstatus: Betriebsst
   }
 }
 
-/** F-23. null = Übernahme möglich. Reihenfolge wie UEBERNAHME_HINWEISE. 'unklar' blockiert nicht (Q-30). */
+/** F-23. null = Übernahme möglich. Reihenfolge wie UEBERNAHME_HINWEISE. 'unklar' blockiert nicht (Q-30).
+ *  I4e (F-80): 'ausgemustert' lehnt wie 'ausser_betrieb' ab. */
 export function uebernahmeHinweis(
   geraet: Pick<Geraet, 'kategorie' | 'betriebsstatus'>,
   nutzung: Nutzung,

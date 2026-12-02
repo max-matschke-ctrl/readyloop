@@ -9,13 +9,15 @@ interface Props {
   bereich?: string;
   status?: FristStatus;
   q?: string;
+  /** I4e (DS4 §8.4a): „?ausgemustert=1“ bleibt bei Suche und Bereichswahl erhalten. */
+  ausgemustert?: boolean;
 }
 
 /**
  * Filterleiste (§6.9) als GET-Formular: Suche und Bereich. Der Status kommt aus der Zählerleiste
  * und bleibt als verstecktes Feld erhalten, damit eine Suche ihn nicht verwirft.
  */
-export function GeraeteFilter({ bereiche, bereich, status, q }: Props) {
+export function GeraeteFilter({ bereiche, bereich, status, q, ausgemustert = false }: Props) {
   const absenden = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
 
   return (
@@ -26,6 +28,7 @@ export function GeraeteFilter({ bereiche, bereich, status, q }: Props) {
       aria-label="Geräte filtern"
     >
       {status && <input type="hidden" name="status" value={status} />}
+      {ausgemustert && <input type="hidden" name="ausgemustert" value="1" />}
       <div className="min-w-0 sm:flex-1 sm:basis-72">
         <label htmlFor="filter-q" className="label">
           Suche

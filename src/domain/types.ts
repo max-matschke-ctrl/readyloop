@@ -1,4 +1,4 @@
-// Vertrag Inkrement 1 + 2 + I3M + I3 – siehe docs/backlog.md §3.1, §5.1, §7.1 und §9.1
+// Vertrag Inkrement 1 + 2 + I3M + I3 + I4 – siehe docs/backlog.md §3.1, §5.1, §7.1, §9.1 und §17.1
 
 export type Id = string; // UUID
 export type IsoDate = string; // 'YYYY-MM-DD'
@@ -215,6 +215,10 @@ export const EREIGNIS_TYPEN = [
   'erinnerung_einstellung_gespeichert', // I3 (F-42)
   'geraete_importiert', // I4a (F-56)
   'ki_import_eingestellt', // I4b (F-65)
+  'export_erstellt', // I4c (F-71)
+  'stammdaten_geaendert', // I4e (F-83)
+  'aufbewahrung_eingestellt', // I4e (F-82)
+  'dokument_hochgeladen', // I4e (F-84)
 ] as const;
 export type EreignisTyp = (typeof EREIGNIS_TYPEN)[number];
 
@@ -238,6 +242,10 @@ export const EREIGNIS_LABEL: Record<EreignisTyp, string> = {
   erinnerung_einstellung_gespeichert: 'Erinnerungen eingestellt',
   geraete_importiert: 'Geräte importiert',
   ki_import_eingestellt: 'KI-Import eingestellt',
+  export_erstellt: 'Export erstellt',
+  stammdaten_geaendert: 'Stammdaten geändert',
+  aufbewahrung_eingestellt: 'Aufbewahrung eingestellt',
+  dokument_hochgeladen: 'Betriebsanleitung hochgeladen',
 };
 
 export const AKTIONEN = [
@@ -271,6 +279,9 @@ export const AKTIONEN = [
   'benachrichtigung.eigene', // I3: eigene Mails ansehen, abbestellbare ab-/anbestellen (F-40)
   'geraet.importieren', // I4a: Excel/CSV-Import (F-49–F-57)
   'ki.einstellen', // I4b: KI-Import ein-/ausschalten (F-58), nur ADM
+  'export.erstellen', // I4c: Export zum Stichtag (F-66); VER nur eigene Bereiche
+  'geraet.reaktivieren', // I4e: Ausmusterung zurücknehmen (F-81), nur ADM
+  'aufbewahrung.einstellen', // I4e: Aufbewahrungs-Nachfrist (F-82), nur ADM
 ] as const;
 export type Aktion = (typeof AKTIONEN)[number];
 
@@ -368,6 +379,8 @@ export interface Geraet {
   angelegtAm: IsoDateTime;
   zugeordnetAn: Id | null; // Benutzer-ID eines Mitarbeiters; nur kategorie 'personenbezogen' (F-22)
   importId: Id | null; // I4a: gesetzt nur bei Anlage durch Import
+  ausgemustertAm: IsoDateTime | null; // I4e (F-79): nur bei 'ausgemustert'; null dort = Bestand vor I4e, Zeitpunkt unbekannt
+  ausgemustertGrund: string | null; // I4e (F-79): gesetzt ⇔ betriebsstatus 'ausgemustert'
 }
 
 /** Snapshot einer freigegebenen Frist (R-04). */
@@ -615,6 +628,13 @@ export interface GeraetDetail {
   anlaesse: AnlassAnsicht[]; // absteigend nach datum
   verlauf: Ereignis[]; // absteigend nach zeitpunkt; leer ohne 'verlauf.lesen'
   nutzung: GeraetNutzung | null; // null für Rolle pruefer (F-27)
+  // I4e (§17.1 Teil C)
+  dokumente: GeraetDokument[]; // neueste zuerst
+  ausmusterung: Ausmusterung | null;
+  folgen: LebenszyklusFolgen; // für den Ausmustern-Dialog (ohne Namen)
+  darfAusmustern: boolean;
+  darfReaktivieren: boolean;
+  darfDokumentHochladen: boolean;
 }
 
 export interface PrueferAufgabe {
@@ -640,6 +660,7 @@ export interface GeraeteFilter {
   bereichId?: Id;
   status?: FristStatus;
   suche?: string; // Bezeichnung, Inventarnummer, Hersteller, Seriennummer; case-insensitiv
+  ausgemustert?: boolean; // I4e (F-80): true = ausgemusterte zusätzlich anzeigen (Default: ausblenden)
 }
 
 // ---------- Nutzbarkeit (F-21) ----------
@@ -806,7 +827,7 @@ export type PruefAussage =
   | { art: 'unbekannt' } // Prüfdatum unbekannt
   | { art: 'nicht_festgelegt' }; // keine freigegebene Frist oder keine Prüfart
 
-export const KOMPAKT_NUTZUNG_GRUENDE = ['ausser_betrieb', 'gefaehrlicher_mangel', 'pruefung_ueberfaellig', 'nicht_bestanden', 'anlass'] as const;
+export const KOMPAKT_NUTZUNG_GRUENDE = ['ausgemustert', 'ausser_betrieb', 'gefaehrlicher_mangel', 'pruefung_ueberfaellig', 'nicht_bestanden', 'anlass'] as const;
 export type KompaktNutzungGrund = (typeof KOMPAKT_NUTZUNG_GRUENDE)[number];
 
 export interface KompaktAussagen {
@@ -830,6 +851,7 @@ export const KOMPAKT_NUTZUNG_LABEL: Record<Nutzung, string> = {
 };
 
 export const KOMPAKT_NUTZUNG_GRUND_LABEL: Record<KompaktNutzungGrund, string> = {
+  ausgemustert: 'Ausgemustert',
   ausser_betrieb: 'Außer Betrieb',
   gefaehrlicher_mangel: 'Gefährlicher Mangel gemeldet',
   pruefung_ueberfaellig: 'Prüfung überfällig',
@@ -900,26 +922,30 @@ export type ErinnerungStufe = { art: 'vorlauf'; tage: number } | { art: 'eskalat
 
 // ---------- Erinnerungen: Mails und Posten (F-30, F-33, F-38) ----------
 
-export const MAIL_ARTEN = ['frist_digest', 'pruefer_woche', 'ma_hinweis'] as const;
+export const MAIL_ARTEN = ['frist_digest', 'pruefer_woche', 'ma_hinweis', 'mangel_sofort'] as const; // I4d: + mangel_sofort (F-74)
 export type MailArt = (typeof MAIL_ARTEN)[number];
+/** Mailarten des täglichen Erinnerungslaufs (Sammelmails, F-30); `mangel_sofort` wird einzeln versendet (F-77). */
+export type LaufMailArt = Exclude<MailArt, 'mangel_sofort'>;
 
 export const MAIL_ART_LABEL: Record<MailArt, string> = {
   frist_digest: 'Fristen-Erinnerung',
   pruefer_woche: 'Wochenübersicht für Prüfer',
   ma_hinweis: 'Hinweis „Nicht verwenden“',
+  mangel_sofort: 'Sofortmeldung gefährlicher Mangel',
 };
 
 export const MAIL_ART_BESCHREIBUNG: Record<MailArt, string> = {
   frist_digest: 'Vorlauf vor Fälligkeiten und Eskalation überfälliger Prüfungen in Ihren Bereichen.',
   pruefer_woche: 'Montags eine Übersicht der Ihnen zugewiesenen fälligen Prüfungen.',
   ma_hinweis: 'Nachricht, wenn ein Gerät, das Sie haben, nicht mehr verwendet werden darf.',
+  mangel_sofort: 'Sofort, wenn an einem Gerät Ihrer Bereiche ein gefährlicher Mangel gemeldet wird.',
 };
 
 export const ABBESTELLBARE_MAIL_ARTEN = ['pruefer_woche', 'ma_hinweis'] as const;
 export type AbbestellbareMailArt = (typeof ABBESTELLBARE_MAIL_ARTEN)[number];
 
-/** F-30: Rollen sind je Organisation exklusiv → genau eine Mailart je Mitgliedschaft. */
-export const MAIL_ART_FUER_ROLLE: Record<Rolle, MailArt> = {
+/** F-30: Rollen sind je Organisation exklusiv → genau eine Lauf-Mailart je Mitgliedschaft (Sofort-Arten: SOFORT_MAIL_ARTEN_FUER_ROLLE). */
+export const MAIL_ART_FUER_ROLLE: Record<Rolle, LaufMailArt> = {
   admin: 'frist_digest',
   sifa: 'frist_digest',
   verantwortlicher: 'frist_digest',
@@ -930,7 +956,7 @@ export const MAIL_ART_FUER_ROLLE: Record<Rolle, MailArt> = {
 export const PFLICHTMAIL_BEGRUENDUNG =
   'Diese Erinnerung gehört zur Fristenüberwachung Ihres Betriebs (§ 3 Abs. 6, § 14 BetrSichV) und kann nicht abbestellt werden. Empfänger und Zeitpunkte legt der Admin je Bereich fest.';
 
-export const POSTEN_ARTEN = ['frist', 'pruefer_woche', 'ma_hinweis'] as const;
+export const POSTEN_ARTEN = ['frist', 'pruefer_woche', 'ma_hinweis', 'mangel_sofort'] as const; // I4d: + mangel_sofort
 export type PostenArt = (typeof POSTEN_ARTEN)[number];
 
 export const POSTEN_ROLLEN = ['zustaendig', 'kopie'] as const;
@@ -999,7 +1025,7 @@ export const MAIL_FEHLER_LABEL: Record<MailFehlerCode, string> = {
 export interface MailVersand {
   id: Id;
   organisationId: Id;
-  laufId: Id;
+  laufId: Id | null; // null nur bei art 'mangel_sofort' (F-77)
   laufDatum: IsoDate;
   art: MailArt;
   empfaengerBenutzerId: Id | null; // null nach Pseudonymisierung (nur ma_hinweis)
@@ -1070,7 +1096,7 @@ export interface EigeneBenachrichtigung {
   beschreibung: string; // MAIL_ART_BESCHREIBUNG
   abbestellbar: boolean;
   abgemeldet: boolean; // immer false bei Pflicht
-  pflichtBegruendung: string | null; // PFLICHTMAIL_BEGRUENDUNG bei frist_digest
+  pflichtBegruendung: string | null; // PFLICHTMAIL_BEGRUENDUNG bei frist_digest, MANGEL_SOFORT_BEGRUENDUNG bei mangel_sofort
 }
 
 export interface BereichsRegel {
@@ -1086,6 +1112,7 @@ export interface EigeneBenachrichtigungen {
   email: string;
   rolle: Rolle;
   benachrichtigung: EigeneBenachrichtigung; // genau eine (MAIL_ART_FUER_ROLLE)
+  weitere: EigeneBenachrichtigung[]; // F-78: ADM/SIF/VER [mangel_sofort], sonst []
   bereichsRegeln: BereichsRegel[]; // ADM/SIF alle Bereiche, VER eigene, PRF/MA []
   mailModus: MailModus;
 }
@@ -1109,8 +1136,9 @@ export interface ProtokollPosten {
   pruefartBezeichnung: string | null;
   stufe: string;
   stufeLabel: string; // stufeLabel()
-  faelligAm: IsoDate | null; // bezugDatum bei art 'frist'
+  faelligAm: IsoDate | null; // bezugDatum bei art 'frist'; bei 'mangel_sofort' das Meldedatum (Spaltenkopf „Gemeldet am“)
   rolle: PostenRolle;
+  inSumme: boolean; // R-I3-1: Kennzeichen POSTEN_IN_SUMME_LABEL
 }
 
 export interface ProtokollEintrag {
@@ -1467,3 +1495,245 @@ export interface KiGeraetVorschlag {
 export type KiAusgabe =
   | { art: 'spalten'; zuordnung: { zielfeld: ImportZielfeld; spalte: number; konfidenz: number }[]; kopfzeile: number | null }
   | { art: 'geraete'; geraete: KiGeraetVorschlag[] };
+
+// ===================== I4c: Export zum Stichtag (F-66–F-73, §17.1 Teil A) =====================
+
+export const EXPORT_FORMATE = ['xlsx', 'bericht', 'zip'] as const;
+export type ExportFormat = (typeof EXPORT_FORMATE)[number];
+export const EXPORT_FORMAT_LABEL: Record<ExportFormat, string> = {
+  xlsx: 'Excel',
+  bericht: 'Prüfbericht (PDF)',
+  zip: 'ZIP mit Nachweisen',
+};
+
+export const EXPORT_MAX_JAHRE_ZURUECK = 10;
+export const EXPORT_XLSX_MAX_ZEILEN = 5_000; // Prüfart-Zeilen
+export const EXPORT_BERICHT_MAX_ZEILEN = 1_000;
+export const EXPORT_ZIP_MAX_DATEIEN = 500;
+export const EXPORT_ZIP_MAX_BYTES = 300 * 1024 * 1024;
+
+export type ExportNachweisUmfang = { umfang: 'letzte' } | { umfang: 'zeitraum'; von: IsoDate };
+
+export interface ExportAuswahl {
+  stichtag: IsoDate;
+  bereichIds: Id[]; // leer = alle im Geltungsbereich
+  mitAusgemusterten: boolean;
+  nachweise: ExportNachweisUmfang; // für xlsx allein immer 'letzte'
+}
+
+export interface StichtagNachweis {
+  id: Id;
+  pruefartId: Id;
+  pruefdatum: IsoDate;
+  ergebnis: PruefErgebnis;
+  pruefumfang: string;
+  prueferName: string; // Pflichtinhalt § 14 Abs. 7 BetrSichV
+  fristEmpfehlungMonate: number | null;
+  erfasstAm: IsoDateTime;
+  pdfDateiname: string;
+  pdfSha256: string;
+}
+
+export interface StichtagPruefart {
+  pruefartId: Id;
+  bezeichnung: string;
+  katalogSchluessel: string | null;
+  katalogEntwurf: boolean; // Schlüssel gesetzt, kein freigegebener Eintrag (wie F-38)
+  frist: FestgelegteFrist | null; // am Stichtag (F-67 Nr. 2); null = „Frist über GBU festlegen“
+  herstellerfrist: { monate: number; quelle: string } | null;
+  gbuDokument: GbuDokument | null;
+  letztePruefung: IsoDate | null; // F-67 Nr. 3
+  letztePruefungHerkunft: Datumsherkunft;
+  status: StatusErgebnis; // F-9 mit heute = Stichtag
+  letzterNachweis: StichtagNachweis | null; // neuester mit Prüfdatum ≤ Stichtag
+  offeneAnlaesse: number;
+}
+
+export interface StichtagMangel {
+  id: Id;
+  pruefartBezeichnung: string | null;
+  schwere: MangelSchwere;
+  beschreibung: string;
+  erfasstAm: IsoDateTime;
+  termin: IsoDate;
+  terminUeberschritten: boolean; // termin < Stichtag
+  statusAmStichtag: 'offen' | 'in_bearbeitung';
+  verantwortlichName: string | null; // nie der Melder (F-68)
+  ausNachweisVom: IsoDate | null;
+}
+
+export interface StichtagGeraet {
+  geraetId: Id;
+  bezeichnung: string;
+  inventarnummer: string | null;
+  geraetegruppe: string;
+  geraetegruppeLabel: string;
+  kategorie: GeraeteKategorie;
+  hersteller: string | null;
+  typ: string | null;
+  seriennummer: string | null;
+  baujahr: number | null;
+  bereichId: Id; // aktuell (Filter, Geltungsbereich)
+  bereichName: string;
+  bereichAmStichtag: { id: Id; name: string } | null; // nur bei Abweichung
+  betriebsstatus: Betriebsstatus; // am Stichtag
+  ausgemustertAm: IsoDate | null; // nur wenn ≤ Stichtag
+  aufbewahrungBis: IsoDate | 'unbegrenzt' | null; // null = nicht ausgemustert
+  gesamtStatus: FristStatus;
+  gesamtStatusGrund: VorNutzungGrund | null;
+  naechsteFaelligkeit: IsoDate | null;
+  pruefarten: StichtagPruefart[]; // nach Bezeichnung
+  offeneMaengel: StichtagMangel[];
+}
+
+export interface ExportStand {
+  organisation: { name: string; bg: string | null };
+  auswahl: ExportAuswahl;
+  heute: IsoDate;
+  erstelltAm: IsoDateTime;
+  erstelltVonName: string;
+  bereiche: { id: Id; name: string }[]; // tatsächlich exportierte Bereiche
+  rekonstruiert: boolean; // stichtag < heute
+  geraete: StichtagGeraet[]; // Bereich, Inventarnummer, Bezeichnung
+  zaehler: Record<FristStatus, number> & { ausgemustert: number; offeneMaengel: number; gefaehrlich: number };
+  katalogEntwuerfe: number;
+  aufbewahrungJahre: number | null; // bis I4e immer null
+}
+
+export interface ExportKontext {
+  heute: IsoDate;
+  minStichtag: IsoDate; // heute − 10 Jahre
+  bereiche: Bereich[]; // im Geltungsbereich
+  grenzen: { xlsxZeilen: number; berichtZeilen: number; zipDateien: number; zipBytes: number };
+}
+
+export interface ExportManifestDatei {
+  nachweisId: Id;
+  pfad: string; // im ZIP, nach zipPfade()
+  sha256: string;
+  url: string; // '/api/nachweise/{id}'
+}
+
+export interface ExportManifest {
+  zipDateiname: string;
+  xlsxPfad: string; // 'pruefstand_{S}.xlsx'
+  xlsxUrl: string; // '/api/export/xlsx?…&zip=1'
+  dateien: ExportManifestDatei[];
+  liesmich: string; // ohne Abschnitt „Nicht enthalten / Abweichung“ (ergänzt der Browser)
+  pruefsummen: string;
+}
+
+export type ExportErgebnis<T> = { ok: true; wert: T } | { ok: false; meldung: string; feldfehler: Record<string, string> };
+
+// ===================== I4d: Sofortmeldung gefährlicher Mangel (F-74–F-78, §17.1 Teil B) =====================
+// MAIL_ART_FUER_ROLLE bleibt die Lauf-Art je Rolle; ABBESTELLBARE_MAIL_ARTEN unverändert (mangel_sofort ist Pflicht).
+
+export const SOFORT_MAIL_ARTEN_FUER_ROLLE: Record<Rolle, readonly MailArt[]> = {
+  admin: ['mangel_sofort'],
+  sifa: ['mangel_sofort'],
+  verantwortlicher: ['mangel_sofort'],
+  pruefer: [],
+  mitarbeiter: [],
+};
+
+export const MANGEL_SOFORT_STUFE = 'gefaehrlich'; // ErinnerungPosten.stufe; stufeLabel → 'Gefährlicher Mangel'
+export const MANGEL_SOFORT_VERSUCHE = 2;
+export const MANGEL_SOFORT_NACHHOLEN_TAGE = 7;
+export const MANGEL_SOFORT_MAX_STUNDE = 30;
+export const MANGEL_SOFORT_BEGRUENDUNG =
+  'Diese Sofortmeldung gehört zur Organisation des Arbeitsschutzes Ihres Betriebs (§ 16 ArbSchG) und kann nicht abbestellt werden. Empfänger legt der Admin je Bereich fest.';
+export const MANGEL_GEMELDET_MIT_MAIL =
+  'Mangel gemeldet. Der Verantwortliche erhält sofort eine E-Mail. Bei unmittelbarer Gefahr bitte zusätzlich direkt Bescheid geben.';
+
+/** F-76: Rolle des Melders unbekannt (ohne Sitzung erfasst, Mitgliedschaft fehlt). */
+export const MELDER_UNBEKANNT = 'Mitglied des Betriebs';
+/** F-76: Rolle statt Name in der Sofortmail. */
+export const MELDER_ROLLE_LABEL: Record<Rolle, string> = {
+  admin: 'Admin',
+  sifa: 'Sifa',
+  verantwortlicher: 'Verantwortliche/r',
+  pruefer: 'Prüfer/in',
+  mitarbeiter: 'Mitarbeiter/in',
+};
+
+// ===================== I4e: Gerätelebenszyklus (F-79–F-85, §17.1 Teil C) =====================
+
+export const AUSGEMUSTERT_FEHLER = 'Das Gerät ist ausgemustert.';
+export const AUSMUSTERUNG_BESTAETIGUNG = 'Das Gerät wird nicht mehr verwendet. Nachweise und Verlauf bleiben erhalten.';
+export const AUFBEWAHRUNG_MAX_JAHRE = 30;
+export const AUFBEWAHRUNG_HINWEIS =
+  'Readyloop löscht keine Nachweise. Die Nachfrist dokumentiert, wie lange Sie Nachweise ausgemusterter Geräte mindestens aufbewahren. Eine Löschfunktion folgt erst nach rechtlicher Klärung.';
+/** F-82: Anzeige nach Ablauf der Nachfrist (keine Löschfunktion in I4, Q-100). */
+export const NACHFRIST_ABGELAUFEN_HINWEIS =
+  'Nachfrist abgelaufen – Löschung nach Ihrem Löschkonzept (Funktion folgt nach rechtlicher Klärung)';
+/** F-83: Hinweis bei geänderter Bezeichnung oder Inventarnummer. */
+export const ETIKETT_NEUDRUCK_HINWEIS = 'Aufkleber zeigen die alten Angaben, bis Sie sie neu drucken.';
+/** F-84: Hinweis nach dem Upload einer Betriebsanleitung. */
+export const DOKUMENT_HERSTELLERFRIST_HINWEIS =
+  'Enthält die Anleitung eine Prüffrist des Herstellers? Diese wirkt nur, wenn sie an der Prüfart als Herstellerfrist eingetragen und freigegeben ist.';
+
+export interface LebenszyklusFolgen {
+  zuordnungLoesen: boolean;
+  uebernahmeBeenden: boolean;
+  offeneMaengel: number;
+  offeneAnlaesse: number;
+}
+
+export interface Ausmusterung {
+  am: IsoDate | null; // null = vor I4e ausgemustert, Zeitpunkt unbekannt (Aufbewahrung dann unbegrenzt)
+  grund: string;
+  aufbewahrungBis: IsoDate | 'unbegrenzt';
+  nachfristAbgelaufen: boolean;
+}
+
+export const STAMMDATEN_FELDER = ['bezeichnung', 'inventarnummer', 'hersteller', 'typ', 'seriennummer', 'baujahr', 'einsatzort', 'kategorie'] as const;
+export type StammdatenFeld = (typeof STAMMDATEN_FELDER)[number];
+export const STAMMDATEN_FELD_LABEL: Record<StammdatenFeld, string> = {
+  bezeichnung: 'Bezeichnung',
+  inventarnummer: 'Inventarnummer',
+  hersteller: 'Hersteller',
+  typ: 'Typ',
+  seriennummer: 'Seriennummer',
+  baujahr: 'Baujahr',
+  einsatzort: 'Einsatzort',
+  kategorie: 'Kategorie',
+};
+
+export interface StammdatenAenderung {
+  feld: StammdatenFeld;
+  alt: string | number | null;
+  neu: string | number | null;
+}
+
+export interface AufbewahrungEinstellung {
+  organisationId: Id;
+  jahre: number | null; // null = unbegrenzt
+  geaendertVon: Id | null;
+  geaendertVonName: string | null;
+  geaendertAm: IsoDateTime | null;
+}
+
+export const DOKUMENT_ARTEN = ['betriebsanleitung'] as const;
+export type DokumentArt = (typeof DOKUMENT_ARTEN)[number];
+export const DOKUMENT_ART_LABEL: Record<DokumentArt, string> = { betriebsanleitung: 'Betriebsanleitung' };
+export const DOKUMENT_MAX_BYTES = 10 * 1024 * 1024;
+export const DOKUMENT_MAX_JE_GERAET = 10;
+/** Q-104: Vercel begrenzt Anfragen und Antworten auf 4,5 MB. Ohne signierten Direkt-Upload (eigenes Paket) erreichen
+ *  größere Dateien dort den Server nicht. Gilt für Nachweise und Dokumente; Demo und andere Hosts unverändert. */
+export const HOSTING_UPLOAD_GRENZE_BYTES = 4.5 * 1024 * 1024;
+export const HOSTING_UPLOAD_HINWEIS =
+  'Die Datei ist größer als 4,5 MB. Auf dem aktuellen Hosting sind größere Uploads noch nicht möglich. Bitte die PDF verkleinern (z. B. „Als PDF speichern“ mit geringerer Auflösung).';
+
+export interface GeraetDokument {
+  id: Id;
+  organisationId: Id;
+  geraetId: Id;
+  art: DokumentArt;
+  titel: string;
+  dateiname: string;
+  groesse: number;
+  sha256: string;
+  hochgeladenVon: Id;
+  hochgeladenVonName: string;
+  hochgeladenAm: IsoDateTime;
+}

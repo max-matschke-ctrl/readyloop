@@ -390,3 +390,251 @@ describe('Mapping und Repository I4b (BE-41)', () => {
     expect(ki.aufrufe()).toBe(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// BE-51: Supabase-System-Repository Sofortmeldung (F-75, F-77) gegen den Fake-Client
+// ---------------------------------------------------------------------------
+describe('I4d: Supabase-System-Repository Sofortmeldung (BE-51)', async () => {
+  const { erzeugeDemoStand, DEMO_ORG_ID, DEMO_BENUTZER_IDS } = await import('@/server/repo/demo/daten');
+  const { supabaseSystemRepository } = await import('@/server/repo/supabase/system-repository');
+  const m = await import('@/server/repo/supabase/mapping');
+  const st = erzeugeDemoStand('2026-11-30');
+  const ORG = DEMO_ORG_ID;
+  const mangel = st.maengel.find((x) => x.schwere === 'gefaehrlich' && x.organisationId === ORG)!; // P-004, Produktion, von Sabine
+  const geraet = st.geraete.find((g) => g.id === mangel.geraetId)!;
+  const bereich = st.bereiche.find((b) => b.id === geraet.bereichId)!;
+  const benutzer = new Map(st.benutzer.map((b) => [b.id, b]));
+  const mitglieder = st.mitgliedschaften.filter((x) => x.organisationId === ORG).map((x) => m.vonMitgliedschaft(x, benutzer.get(x.benutzerId)!));
+  const verantwortung = st.mitgliedschaften
+    .filter((x) => x.organisationId === ORG)
+    .flatMap((x) => x.bereichIds.map((b, i) => ({ id: `${x.id}-${i}`, mitgliedschaft_id: x.id, bereich_id: b })));
+  const einstellung = st.erinnerungEinstellungen.find((e) => e.bereichId === bereich.id)!;
+
+  const handler = (a: import('./hilfen/fake-supabase').Aufruf) => {
+    switch (a.tabelle) {
+      case 'mangel':
+        return {
+          data: a.spalten?.startsWith('id, geraet_id')
+            ? [{ id: mangel.id, geraet_id: geraet.id, erfasst_am: mangel.erfasstAm }]
+            : [{ ...m.vonMangel(mangel), erfasst_rolle: 'verantwortlicher' }],
+        };
+      case 'organisation':
+        return { data: [{ id: ORG, name: 'Elbtal Fördertechnik GmbH', bg: null }] };
+      case 'geraet':
+        return { data: a.spalten === 'id, betriebsstatus' ? [{ id: geraet.id, betriebsstatus: geraet.betriebsstatus }] : [m.vonGeraet(geraet)] };
+      case 'bereich':
+        return { data: [m.vonBereich(bereich)] };
+      case 'erinnerung_einstellung':
+        return { data: [m.vonErinnerungEinstellung(einstellung)] };
+      case 'mitgliedschaft':
+        return { data: mitglieder };
+      case 'bereich_verantwortung':
+        return { data: verantwortung };
+      case 'erinnerung_posten':
+        return { data: [{ id: 'p1', schluessel: `mangel:${mangel.id}:${DEMO_BENUTZER_IDS.jens}`, mail_versand: { status: 'versendet' } }] };
+      default:
+        return { data: [] };
+    }
+  };
+
+  it('holeMangelSofortDaten: Eingabe für planeMangelSofort, jede Abfrage mit organisation_id, nur lesend', async () => {
+    const { client, aufrufe } = fakeSupabase(handler);
+    const d = (await supabaseSystemRepository(client).holeMangelSofortDaten(ORG, mangel.id, '2026-11-30'))!;
+    expect(d.mangel).toMatchObject({ id: mangel.id, schwere: 'gefaehrlich', erfasstVon: mangel.erfasstVon });
+    expect(d.melderRolle).toBe('verantwortlicher');
+    expect(d.geraet).toEqual({ id: geraet.id, bezeichnung: geraet.bezeichnung, inventarnummer: geraet.inventarnummer, bereichId: bereich.id, betriebsstatus: geraet.betriebsstatus });
+    expect(d.bereich.name).toBe('Produktion');
+    expect(d.einstellung?.sifaInKopie).toBe(false);
+    expect(d.mitglieder.every((x) => x.email !== '')).toBe(true);
+    expect(d.mitglieder.find((x) => x.benutzerId === DEMO_BENUTZER_IDS.sabine)?.bereichIds).toEqual([bereich.id]);
+    expect(d.bisherigeErfolgreich).toEqual([`mangel:${mangel.id}:${DEMO_BENUTZER_IDS.jens}`]);
+    for (const a of aufrufe) {
+      expect(a.art, a.tabelle).toBe('from');
+      expect(a.op).toBe('select');
+      const orgFilter = a.filter.some(([op, s, w]) => op === 'eq' && (s === 'organisation_id' || (a.tabelle === 'organisation' && s === 'id')) && w === ORG);
+      expect(orgFilter, a.tabelle).toBe(true);
+    }
+    const posten = aufrufe.find((a) => a.tabelle === 'erinnerung_posten')!;
+    expect(posten.filter).toContainEqual(['eq', 'art', 'mangel_sofort']);
+    expect(posten.filter).toContainEqual(['in', 'mail_versand.status', ['vorbereitet', 'versendet', 'zugestellt', 'bounce', 'beschwerde']]);
+  });
+
+  it('holeMangelSofortDaten: fremder Mangel → null', async () => {
+    const { client } = fakeSupabase((a) => (a.tabelle === 'mangel' ? { data: [] } : handler(a)));
+    expect(await supabaseSystemRepository(client).holeMangelSofortDaten(ORG, mangel.id, '2026-11-30')).toBeNull();
+  });
+
+  it('offeneGefaehrlicheMaengel: Filter Schwere/Status/Zeitraum mit organisation_id, ausgemustert entfällt', async () => {
+    const { client, aufrufe } = fakeSupabase(handler);
+    const repo = supabaseSystemRepository(client);
+    expect(await repo.offeneGefaehrlicheMaengel(ORG, '2026-11-15')).toEqual([mangel.id]);
+    const q = aufrufe.find((a) => a.tabelle === 'mangel')!;
+    expect(q.filter).toEqual(
+      expect.arrayContaining([
+        ['eq', 'organisation_id', ORG],
+        ['eq', 'schwere', 'gefaehrlich'],
+        ['in', 'status', ['offen', 'in_bearbeitung']],
+        ['gte', 'erfasst_am', '2026-11-14T00:00:00Z'],
+      ]),
+    );
+    expect(aufrufe.find((a) => a.tabelle === 'geraet')!.filter).toContainEqual(['eq', 'organisation_id', ORG]);
+    // Meldedatum vor „seit“ (Berlin) → nicht enthalten
+    expect(await repo.offeneGefaehrlicheMaengel(ORG, '2026-11-30')).toEqual([]);
+    const { client: c2 } = fakeSupabase((a) => (a.tabelle === 'geraet' ? { data: [{ id: geraet.id, betriebsstatus: 'ausgemustert' }] } : handler(a)));
+    expect(await supabaseSystemRepository(c2).offeneGefaehrlicheMaengel(ORG, '2026-11-15')).toEqual([]);
+  });
+
+  it('reserviereMangelSofort → RPC mangel_sofort_reservieren; Mapping laufId null; Antwort geprüft', async () => {
+    const antwort = { wert: 'bereits' as unknown };
+    const { client, aufrufe } = fakeSupabase((a) => (a.art === 'rpc' ? { data: antwort.wert } : { data: [] }));
+    const repo = supabaseSystemRepository(client);
+    const versand = {
+      id: 'v1', organisationId: ORG, laufId: null, laufDatum: '2026-11-30', art: 'mangel_sofort' as const, empfaengerBenutzerId: DEMO_BENUTZER_IDS.marco,
+      status: 'vorbereitet' as const, versuche: 0, anbieterId: null, fehlerCode: null, postenAnzahl: 1, erstelltAm: '2026-11-30T08:00:00.000Z', versendetAm: null, statusAm: '2026-11-30T08:00:00.000Z',
+    };
+    const posten = [{
+      id: 'p1', organisationId: ORG, versandId: 'v1', schluessel: `mangel:${mangel.id}:${DEMO_BENUTZER_IDS.marco}`, art: 'mangel_sofort' as const, stufe: 'gefaehrlich',
+      geraetId: geraet.id, geraetPruefartId: null, bereichId: bereich.id, bezugDatum: '2026-11-30', rolle: 'zustaendig' as const, empfaengerBenutzerId: DEMO_BENUTZER_IDS.marco, inSumme: false, erstelltAm: '2026-11-30T08:00:00.000Z',
+    }];
+    expect(await repo.reserviereMangelSofort({ versand, posten })).toBe('bereits');
+    expect(aufrufe).toHaveLength(1);
+    expect(aufrufe[0]).toMatchObject({
+      art: 'rpc',
+      name: 'mangel_sofort_reservieren',
+      args: {
+        p_versand: { id: 'v1', organisation_id: ORG, lauf_id: null, lauf_datum: '2026-11-30', art: 'mangel_sofort', empfaenger_benutzer_id: DEMO_BENUTZER_IDS.marco },
+        p_posten: [{ id: 'p1', schluessel: posten[0].schluessel, geraet_id: geraet.id, geraet_pruefart_id: null, bereich_id: bereich.id, bezug_datum: '2026-11-30', rolle: 'zustaendig' }],
+      },
+    });
+    antwort.wert = 'ok';
+    expect(await repo.reserviereMangelSofort({ versand, posten })).toBe('ok');
+    antwort.wert = 'limit';
+    expect(await repo.reserviereMangelSofort({ versand, posten })).toBe('limit');
+    antwort.wert = true;
+    await expect(repo.reserviereMangelSofort({ versand, posten })).rejects.toThrow(m.RepositoryFehler);
+    expect(() => m.vonMangelSofortReservierung({ ...versand, laufId: 'l1' }, posten)).toThrow(m.RepositoryFehler);
+    expect(() => m.vonMangelSofortReservierung({ ...versand, art: 'frist_digest' }, posten)).toThrow(m.RepositoryFehler);
+  });
+
+  it('Mapping: laufId null und inSumme hin und zurück', () => {
+    const v = { ...st.mailVersand[0], laufId: null, art: 'mangel_sofort' as const };
+    expect(m.zuMailVersand(m.vonMailVersand(v))).toEqual(v);
+    const p = { ...st.erinnerungPosten[0], inSumme: true };
+    expect(m.zuErinnerungPosten(m.vonErinnerungPosten(p))).toEqual(p);
+    expect(m.zuErinnerungPosten({ ...m.vonErinnerungPosten(p), in_summe: undefined }).inSumme).toBe(false);
+  });
+});
+
+describe('Mapping und Repository I4e (BE-59)', async () => {
+  const m = await import('@/server/repo/supabase/mapping');
+  const { AUSGEMUSTERT_FEHLER } = await import('@/domain/types');
+  const { erzeugeDemoRepository } = await import('@/server/repo/demo/repository');
+  const lz = await import('@/server/dienste-lebenszyklus');
+  const { platzhalterPdf } = await import('@/server/pdf');
+  const ORG = '10000000-0000-4000-8000-000000000001';
+  const GERAET = '50000000-0000-4000-8000-000000000001';
+
+  it('Geraet.ausgemustert* aus der Zeile; vonGeraet schreibt sie nicht', () => {
+    const zeile = {
+      id: GERAET, organisation_id: ORG, bereich_id: ORG, bezeichnung: 'Stehleiter', inventarnummer: 'L-008', geraetegruppe: 'leiter',
+      kategorie: 'wechselnd', hersteller: null, typ: null, seriennummer: null, baujahr: null, einsatzort: null, betriebsstatus: 'ausgemustert',
+      angelegt_am: '2026-01-01T00:00:00Z', zugeordnet_an: null, import_id: null, ausgemustert_am: '2026-12-01T09:30:00Z', ausgemustert_grund: 'Holm verbogen und gerissen',
+    } as unknown as Parameters<typeof m.zuGeraet>[0];
+    const g = m.zuGeraet(zeile);
+    expect(g).toMatchObject({ ausgemustertAm: '2026-12-01T09:30:00.000Z', ausgemustertGrund: 'Holm verbogen und gerissen' });
+    expect(m.zuGeraet({ ...zeile, ausgemustert_am: undefined, ausgemustert_grund: undefined } as never)).toMatchObject({ ausgemustertAm: null, ausgemustertGrund: null });
+    expect(Object.keys(m.vonGeraet(g))).not.toContain('ausgemustert_am');
+    expect(m.SPALTEN.geraet).toContain('ausgemustert_am');
+  });
+
+  it('GeraetDokument und AufbewahrungEinstellung hin und zurück; Pfad aus Organisation/Gerät/ID', () => {
+    const d = {
+      id: '70000000-0000-4000-8000-000000000001', organisationId: ORG, geraetId: GERAET, art: 'betriebsanleitung' as const, titel: 'Anleitung',
+      dateiname: 'a.pdf', groesse: 123, sha256: 'a'.repeat(64), hochgeladenVon: '40000000-0000-4000-8000-000000000003', hochgeladenVonName: 'Marco Lindner',
+      hochgeladenAm: '2026-12-01T09:30:00Z',
+    };
+    const zeile = m.vonGeraetDokument(d);
+    expect(zeile.pfad).toBe(`${ORG}/${GERAET}/${d.id}.pdf`);
+    expect(m.zuGeraetDokument({ ...zeile, hochgeladen_von_name: d.hochgeladenVonName, hochgeladen_am: d.hochgeladenAm })).toEqual(d);
+    expect(m.zuAufbewahrung({ organisation_id: ORG, nachweis_aufbewahrung_jahre: 10, geaendert_von: null, geaendert_von_name: 'Katrin', geaendert_am: null }))
+      .toEqual({ organisationId: ORG, jahre: 10, geaendertVon: null, geaendertVonName: 'Katrin', geaendertAm: null });
+    expect(m.aufbewahrungStandard(ORG).jahre).toBeNull();
+    expect(m.EXPORT_EREIGNIS_TYPEN).toContain('stammdaten_geaendert');
+  });
+
+  it('pgFehlerText: P0001 → AUSGEMUSTERT_FEHLER, 23505 Inventarnummer', () => {
+    expect(m.pgFehlerText('P0001', AUSGEMUSTERT_FEHLER)).toBe(AUSGEMUSTERT_FEHLER);
+    expect(m.pgFehlerText('P0001', 'anderes')).not.toBe(AUSGEMUSTERT_FEHLER);
+    expect(m.pgFehlerText('23505', 'Diese Inventarnummer gibt es schon.')).toBe('Diese Inventarnummer gibt es schon.');
+    expect(m.pgFehlerText('23505', 'duplicate key')).toBe('Eintrag bereits vorhanden.');
+  });
+
+  it('Repository: RPCs ausmustern/reaktivieren/stammdaten mit Argumenten; Aufbewahrung Upsert; fehlende Zeile → unbegrenzt', async () => {
+    const { client, aufrufe } = fakeSupabase(() => ({ data: null }));
+    const repo = supabaseRepository(client, ORG);
+    await repo.ausmustern({ geraetId: GERAET, grund: 'Holm verbogen', jetzt: '2026-12-01T09:30:00Z', ereignisse: [] });
+    await repo.reaktivieren({ geraetId: GERAET, grund: 'Versehentlich', ereignis: {} as never });
+    const werte = { bezeichnung: 'Leiter', inventarnummer: null, hersteller: null, typ: null, seriennummer: null, baujahr: 2016, einsatzort: 'baustelle', kategorie: 'ortsgebunden' };
+    await repo.speichereStammdaten({ geraetId: GERAET, werte, folgenBestaetigt: true, jetzt: '2026-12-01T09:30:00Z', ereignisse: [] });
+    expect(aufrufe.map((a) => [a.name, a.args])).toEqual([
+      ['geraet_ausmustern', { p_geraet: GERAET, p_grund: 'Holm verbogen' }],
+      ['geraet_reaktivieren', { p_geraet: GERAET, p_grund: 'Versehentlich' }],
+      ['geraet_stammdaten_speichern', { p_geraet: GERAET, p_daten: werte, p_folgen_bestaetigt: true }],
+    ]);
+    expect(await repo.holeAufbewahrung(ORG)).toEqual(m.aufbewahrungStandard(ORG));
+    await repo.speichereAufbewahrung(ORG, 10, {} as never);
+    expect(aufrufe.at(-1)).toMatchObject({ tabelle: 'aufbewahrung_einstellung', op: 'upsert', werte: { organisation_id: ORG, nachweis_aufbewahrung_jahre: 10 }, optionen: { onConflict: 'organisation_id' } });
+  });
+
+  it('Repository: Dokument erst Ablage per Service-Role, dann RPC geraet_dokument_anlegen; Download über die Zeile', async () => {
+    const pdf = platzhalterPdf('x');
+    const zeile = {
+      id: '70000000-0000-4000-8000-000000000001', organisation_id: ORG, geraet_id: GERAET, art: 'betriebsanleitung', titel: 'Anleitung', dateiname: 'a.pdf',
+      groesse: pdf.length, sha256: 'a'.repeat(64), pfad: `${ORG}/${GERAET}/70000000-0000-4000-8000-000000000001.pdf`, hochgeladen_von: null,
+      hochgeladen_von_name: 'Marco', hochgeladen_am: '2026-12-01T09:30:00Z',
+    };
+    const { client, aufrufe } = fakeSupabase((a) =>
+      a.art === 'download' ? { data: new Blob([new Uint8Array(pdf)]) } : a.tabelle === 'geraet_dokument' && a.op === 'select' ? { data: a.einzeln ? zeile : [zeile] } : { data: null },
+    );
+    const abgelegt: [string, Uint8Array][] = [];
+    const repo = supabaseRepository(client, ORG, { dokumentAblegen: async (pfad, inhalt) => void abgelegt.push([pfad, inhalt]) });
+    await repo.speichereDokument(m.zuGeraetDokument(zeile as never), pdf, {} as never);
+    // Q-104: Datei per Service-Role, Zeile per RPC; kein Storage-Upload und kein INSERT über den Benutzer-Client.
+    expect(abgelegt).toEqual([[zeile.pfad, pdf]]);
+    expect(aufrufe.map((a) => [a.art, a.name ?? a.tabelle])).toEqual([['rpc', 'geraet_dokument_anlegen']]);
+    expect(aufrufe[0].args).toEqual({
+      p_id: zeile.id, p_geraet: GERAET, p_titel: 'Anleitung', p_dateiname: 'a.pdf', p_groesse: pdf.length, p_sha256: 'a'.repeat(64),
+    });
+    const geladen = await repo.holeDokumentInhalt(zeile.id);
+    expect(geladen?.inhalt).toEqual(pdf);
+    expect(aufrufe.at(-1)).toMatchObject({ art: 'download', tabelle: 'dokumente', pfad: zeile.pfad });
+    expect((await repo.listeDokumente(GERAET))[0].titel).toBe('Anleitung');
+  });
+
+  it('Dienste mit Fake-Supabase: P0001 → AUSGEMUSTERT_FEHLER; 22023 → Feldfehler folgenBestaetigt; 23505 → inventarnummer', async () => {
+    // Stand und Sitzung aus dem Demo-Repository, Schreiben über das Supabase-Repository (Rennen: DB lehnt ab).
+    const demo = erzeugeDemoRepository('2026-12-01');
+    const sitzung = (await sitzungFuerDemoRolle(demo, 'admin'))!;
+    const geraete = await demo.listeGeraete(sitzung.organisation.id);
+    const l003 = geraete.find((g) => g.inventarnummer === 'L-003')!;
+    const mitFehler = (code: string, message: string): Repository => {
+      const { client } = fakeSupabase((a) => (a.art === 'rpc' || a.art === 'upload' ? { error: { code, message } } : { data: [] }));
+      const sb = supabaseRepository(client, sitzung.organisation.id);
+      const ersetzt: Partial<Repository> = { ausmustern: sb.ausmustern, speichereStammdaten: sb.speichereStammdaten, speichereDokument: sb.speichereDokument };
+      return new Proxy(demo, {
+        get: (ziel, name, empf) => (name in ersetzt ? ersetzt[name as keyof Repository] : Reflect.get(ziel, name, empf)),
+      }) as Repository;
+    };
+    const jetzt = new Date('2026-12-01T09:30:00Z');
+    await expect(lz.geraetAusmustern(sitzung, mitFehler('P0001', AUSGEMUSTERT_FEHLER), { geraetId: l003.id, begruendung: 'Regal abgebaut und entsorgt', bestaetigt: true }, jetzt))
+      .rejects.toMatchObject({ meldung: AUSGEMUSTERT_FEHLER, code: 'P0001' });
+    const eingabe = {
+      geraetId: l003.id, bezeichnung: 'Regal A', inventarnummer: 'L-003', hersteller: l003.hersteller, typ: l003.typ, seriennummer: l003.seriennummer,
+      baujahr: l003.baujahr, einsatzort: '' as const, kategorie: l003.kategorie, folgenBestaetigt: false,
+    };
+    expect(await lz.stammdatenSpeichern(sitzung, mitFehler('22023', 'Folgen des Kategoriewechsels nicht bestätigt'), eingabe, jetzt))
+      .toEqual({ ok: false, fehler: 'Bitte die Folgen bestätigen.', feld: 'folgenBestaetigt' });
+    expect(await lz.stammdatenSpeichern(sitzung, mitFehler('23505', 'Diese Inventarnummer gibt es schon.'), eingabe, jetzt))
+      .toEqual({ ok: false, fehler: lz.INVENTARNUMMER_VERGEBEN, feld: 'inventarnummer' });
+  });
+});

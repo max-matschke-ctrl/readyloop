@@ -62,6 +62,7 @@ function nutzungGrund(
   kern: Pick<GeraetStatusKern, 'betriebsstatus' | 'gefaehrlicherMangelOffen'>,
   pruefung: PruefAussage,
 ): KompaktNutzungGrund | null {
+  if (kern.betriebsstatus === 'ausgemustert') return 'ausgemustert'; // I4e (F-80): vor „Außer Betrieb“
   if (kern.betriebsstatus !== 'in_betrieb') return 'ausser_betrieb';
   if (kern.gefaehrlicherMangelOffen) return 'gefaehrlicher_mangel';
   if (pruefung.art === 'ueberfaellig') return 'pruefung_ueberfaellig';

@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { anlassErledigtDurch } from '@/domain/anlass';
 import { istIsoDate } from '@/domain/datum';
 import { ermittleFristVorschlag, fristRichtung, legeFristFest, wirksamerEinsatzort } from '@/domain/fristen';
+import { aufbewahrungBis, ausgemustertSperre, lebenszyklusFolgen, nachfristAbgelaufen } from '@/domain/lebenszyklus';
+import { istMangelOffen } from '@/domain/maengel';
 import { imUebernahmeVerlauf } from '@/domain/nutzung';
 import { can, darfVerschieben, imGeltungsbereich } from '@/domain/rechte';
 import type {
@@ -48,6 +50,7 @@ import {
   aktivesMitglied,
   anlassAnsicht,
   baueAnsicht,
+  datumVon,
   fehler,
   geraetGesamt,
   geraetImBereich,
@@ -148,6 +151,7 @@ export async function listeGeraete(
   const eintraege: GeraetListenEintrag[] = [];
   for (const g of ctx.geraete.values()) {
     if (!geraetSichtbar(sitzung, g, ctx.pruefarten)) continue;
+    if (g.betriebsstatus === 'ausgemustert' && filter.ausgemustert !== true) continue; // F-80: Default ausblenden
     if (filter.bereichId && g.bereichId !== filter.bereichId) continue;
     if (suche) {
       const felder = [g.bezeichnung, g.inventarnummer, g.hersteller, g.seriennummer];
@@ -240,6 +244,8 @@ export async function holeGeraetDetail(
     : [];
 
   const gesamt = geraetGesamt(ansichten, sichtbareMaengel);
+  const lebenszyklus = await lebenszyklusDetail(sitzung, repo, ctx, geraet, heute);
+  const nutzung = await geraetNutzung(sitzung, repo, ctx, geraet, jetzt);
   return {
     geraet,
     bereich,
@@ -252,7 +258,55 @@ export async function holeGeraetDetail(
     maengel,
     anlaesse,
     verlauf,
-    nutzung: await geraetNutzung(sitzung, repo, ctx, geraet, jetzt),
+    // F-80: ausgemustert → keine Zuordnung mehr
+    nutzung: nutzung && geraet.betriebsstatus === 'ausgemustert' ? { ...nutzung, darfZuordnen: false } : nutzung,
+    ...lebenszyklus,
+  };
+}
+
+/** I4e (F-79–F-84): Dokumente, Ausmusterung (mit Nachfrist), Folgen des Ausmusterns (ohne Namen) und Rechte. */
+async function lebenszyklusDetail(
+  sitzung: Sitzung,
+  repo: Repository,
+  ctx: Awaited<ReturnType<typeof ladeKontext>>,
+  geraet: Geraet,
+  heute: IsoDate,
+): Promise<Pick<GeraetDetail, 'dokumente' | 'ausmusterung' | 'folgen' | 'darfAusmustern' | 'darfReaktivieren' | 'darfDokumentHochladen'>> {
+  const ausgemustert = geraet.betriebsstatus === 'ausgemustert';
+  const imBereich = geraetImBereich(sitzung, geraet);
+  const darfBearbeiten = can(sitzung.rolle, 'geraet.bearbeiten') && imBereich;
+  const [dokumente, offene, aufbewahrung] = await Promise.all([
+    repo.listeDokumente(geraet.id),
+    darfBearbeiten && !ausgemustert ? repo.listeOffeneUebernahmen(sitzung.organisation.id, geraet.id) : Promise.resolve([]),
+    ausgemustert ? repo.holeAufbewahrung(sitzung.organisation.id) : Promise.resolve(null),
+  ]);
+  let ausmusterung: GeraetDetail['ausmusterung'] = null;
+  if (ausgemustert) {
+    // Bestand vor I4e ohne bekannten Zeitpunkt: keine Schätzung, Aufbewahrung unbegrenzt (nie „abgelaufen“).
+    const bis = geraet.ausgemustertAm !== null ? aufbewahrungBis(geraet.ausgemustertAm, aufbewahrung?.jahre ?? null) : 'unbegrenzt';
+    ausmusterung = {
+      am: geraet.ausgemustertAm !== null ? datumVon(geraet.ausgemustertAm) : null,
+      grund: geraet.ausgemustertGrund ?? '',
+      aufbewahrungBis: bis,
+      nachfristAbgelaufen: nachfristAbgelaufen(bis, heute),
+    };
+  }
+  const folgen = lebenszyklusFolgen(
+    geraet,
+    offene.some((u) => u.geraetId === geraet.id && u.bis === null),
+    { art: 'ausmustern' },
+    {
+      offeneMaengel: ctx.maengel.filter((m) => m.geraetId === geraet.id && istMangelOffen(m)).length,
+      offeneAnlaesse: ctx.anlaesse.filter((a) => a.geraetId === geraet.id && anlassErledigtDurch(a, ctx.nachweise).offen).length,
+    },
+  );
+  return {
+    dokumente: dokumente.filter((d) => d.geraetId === geraet.id).sort((a, b) => b.hochgeladenAm.localeCompare(a.hochgeladenAm) || b.id.localeCompare(a.id)),
+    ausmusterung,
+    folgen,
+    darfAusmustern: darfBearbeiten && !ausgemustert,
+    darfReaktivieren: ausgemustert && imBereich && can(sitzung.rolle, 'geraet.reaktivieren'),
+    darfDokumentHochladen: darfBearbeiten && !ausgemustert,
   };
 }
 
@@ -348,6 +402,7 @@ async function aufgabenFuer(
     if (nurPruefartId !== undefined && p.id !== nurPruefartId) continue;
     const g = ctx.geraete.get(p.geraetId);
     if (!g || !pruefartSichtbar(sitzung, g, p)) continue;
+    if (g.betriebsstatus === 'ausgemustert') continue; // F-80: nicht in der Prüfer-Ansicht, kein Nachweisformular
     const ansicht = baueAnsicht(p, g, ctx, heute);
     aufgaben.push({
       pruefartAnsicht: ansicht,
@@ -470,6 +525,8 @@ export async function geraetAnlegen(
     angelegtAm: jetzt,
     zugeordnetAn: null,
     importId: null,
+    ausgemustertAm: null,
+    ausgemustertGrund: null,
   };
   const pruefarten: GeraetPruefart[] = eingabe.pruefartenJson.map((p) => ({
     id: randomUUID(),
@@ -522,6 +579,8 @@ export async function fristFreigeben(
   const geladen = await ladePruefartImBereich(sitzung, repo, eingabe.geraetPruefartId);
   if (!geladen) return fehler('Prüfart nicht gefunden.');
   const { pruefart, geraet } = geladen;
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
   const bereich = (await repo.listeBereiche(sitzung.organisation.id)).find((b) => b.id === geraet.bereichId);
   if (!bereich) return fehler('Bereich nicht gefunden.');
 
@@ -596,6 +655,8 @@ export async function nachweisErfassen(
   const geladen = await ladePruefartImBereich(sitzung, repo, eingabe.geraetPruefartId);
   if (!geladen) return fehler('Prüfart nicht gefunden.');
   const { pruefart, geraet } = geladen;
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
 
   if (!istIsoDate(eingabe.pruefdatum)) return fehler('Ungültiges Datum.', 'pruefdatum');
   if (eingabe.pruefdatum > zeit.heute) return fehler('Das Prüfdatum darf nicht in der Zukunft liegen.', 'pruefdatum');
@@ -669,6 +730,8 @@ export async function prueferZuweisen(
   const pruefart = await repo.holePruefart(eingabe.geraetPruefartId);
   const geraet = pruefart && pruefart.organisationId === sitzung.organisation.id ? await repo.holeGeraet(pruefart.geraetId) : null;
   if (!pruefart || !geraet || !geraetImBereich(sitzung, geraet)) return fehler('Prüfart nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
 
   let neuName: string | null = null;
   if (eingabe.prueferId !== null) {
@@ -706,6 +769,8 @@ export async function gbuDokumentSetzen(
   const geladen = await ladePruefartImBereich(sitzung, repo, eingabe.geraetPruefartId);
   if (!geladen) return fehler('Prüfart nicht gefunden.');
   const { pruefart, geraet } = geladen;
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
   if (eingabe.url !== null && !eingabe.url.startsWith('https://')) return fehler('Nur https-Links.', 'url');
   if (eingabe.titel === null && eingabe.url !== null) return fehler('Link nur mit Titel.', 'titel');
   const neu: GbuDokument | null = eingabe.titel === null ? null : { titel: eingabe.titel, url: eingabe.url };
@@ -738,6 +803,9 @@ export async function betriebsstatusSetzen(
   }
   const geraet = await ladeGeraetImBereich(sitzung, repo, eingabe.geraetId);
   if (!geraet) return fehler('Gerät nicht gefunden.');
+  // F-80: 'ausgemustert' ist als Quelle gesperrt; Rücknahme nur über geraetReaktivieren (F-81)
+  const gesperrt = ausgemustertSperre(geraet);
+  if (gesperrt) return fehler(gesperrt);
   if (geraet.betriebsstatus === eingabe.betriebsstatus) return fehler('Der Betriebsstatus ist bereits gesetzt.', 'betriebsstatus');
   await repo.setzeBetriebsstatus({
     geraetId: geraet.id,
@@ -764,6 +832,8 @@ export async function geraetVerschieben(
   if (!can(sitzung.rolle, 'geraet.bearbeiten')) return fehler('Keine Berechtigung, Geräte zu verschieben.');
   const geraet = await ladeGeraetImBereich(sitzung, repo, eingabe.geraetId);
   if (!geraet) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
   const bereiche = await repo.listeBereiche(sitzung.organisation.id);
   const von = bereiche.find((b) => b.id === geraet.bereichId);
   const nach = bereiche.find((b) => b.id === eingabe.bereichId);
@@ -794,6 +864,8 @@ export async function anlassErfassen(
   if (!can(sitzung.rolle, 'anlass.erfassen')) return fehler('Keine Berechtigung, Anlässe zu erfassen.');
   const geraet = await ladeGeraetImBereich(sitzung, repo, eingabe.geraetId);
   if (!geraet) return fehler('Gerät nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
   if (!istIsoDate(eingabe.datum)) return fehler('Ungültiges Datum.', 'datum');
   if (eingabe.datum > zeit.heute) return fehler('Das Anlassdatum darf nicht in der Zukunft liegen.', 'datum');
   const pruefarten = (await repo.listePruefarten(sitzung.organisation.id)).filter((p) => p.geraetId === geraet.id);
@@ -846,6 +918,8 @@ export async function anlassAufheben(
   if (!anlass || anlass.organisationId !== sitzung.organisation.id) return fehler('Anlass nicht gefunden.');
   const geraet = await ladeGeraetImBereich(sitzung, repo, anlass.geraetId);
   if (!geraet) return fehler('Anlass nicht gefunden.');
+  const gesperrt = ausgemustertSperre(geraet); // F-80
+  if (gesperrt) return fehler(gesperrt);
   const nachweise = (await repo.listeNachweise(sitzung.organisation.id)).filter((n) => n.geraetPruefartId === anlass.geraetPruefartId);
   if (!anlassErledigtDurch(anlass, nachweise).offen) return fehler('Der Anlass ist nicht mehr offen.');
   const aufgehoben: Anlass = {

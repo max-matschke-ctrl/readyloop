@@ -5,15 +5,20 @@ import { normalisiereNummer, type ImportBestand, type ImportGeraetAnlage } from 
 import { mangelUebergangErlaubt } from '@/domain/maengel';
 import { imUebernahmeVerlauf } from '@/domain/nutzung';
 import {
+  AUFBEWAHRUNG_MAX_JAHRE,
+  AUSGEMUSTERT_FEHLER,
+  DOKUMENT_MAX_JE_GERAET,
   IMPORT_MAX_ZEILEN,
   KI_MAX_AUFRUFE_TAG,
   PROTOKOLL_PRO_SEITE,
   VERSAND_PROBLEME,
   type AbbestellbareMailArt,
   type Anlass,
+  type AufbewahrungEinstellung,
   type ErinnerungEinstellung,
   type Ereignis,
   type Geraet,
+  type GeraetDokument,
   type GeraetImport,
   type GeraetPruefart,
   type GeraetToken,
@@ -27,6 +32,8 @@ import {
 } from '@/domain/types';
 import {
   SUCHE_MAX,
+  type ExportProtokollDaten,
+  type ExportRohdaten,
   type KurzAuswahl,
   type KurzRohdaten,
   type ProtokollRohdaten,
@@ -40,6 +47,8 @@ import { neuerToken } from '../../token';
 import { erzeugeDemoStand, type DemoStand } from './daten';
 
 const kopie = <T>(wert: T): T => structuredClone(wert);
+/** Ereignistypen für die Rekonstruktion zum Stichtag (F-67). */
+const EXPORT_EREIGNIS_TYPEN: readonly Ereignis['typ'][] = ['frist_freigegeben', 'betriebsstatus_geaendert', 'geraet_verschoben', 'stammdaten_geaendert'];
 const nachNeuestem = (a: Nachweis, b: Nachweis) => b.pruefdatum.localeCompare(a.pruefdatum) || b.erfasstAm.localeCompare(a.erfasstAm);
 
 /** Höchstzahl hochgeladener PDFs im Speicher; danach wird das älteste verworfen. Demo-PDFs bleiben erhalten. */
@@ -48,6 +57,8 @@ export const DEMO_MAX_HOCHGELADENE_PDFS = 50;
 export class DemoRepository implements Repository {
   /** Reihenfolge der hochgeladenen PDFs (älteste zuerst). */
   private readonly hochgeladen: Id[] = [];
+  /** I4e: Reihenfolge der hochgeladenen Betriebsanleitungen (älteste zuerst), gleiche Höchstzahl wie Nachweise. */
+  private readonly hochgeladeneDokumente: Id[] = [];
 
   constructor(
     private readonly stand: DemoStand,
@@ -229,6 +240,9 @@ export class DemoRepository implements Repository {
   }
   async erfasseMangel({ mangel, ereignis }: Parameters<Repository['erfasseMangel']>[0]) {
     this.stand.maengel.push(kopie(mangel));
+    // F-76: Rolle des Melders zum Meldezeitpunkt festhalten (wie Trigger mangel_erfasst_rolle).
+    const rolle = this.stand.mitgliedschaften.find((m) => m.organisationId === mangel.organisationId && m.benutzerId === mangel.erfasstVon)?.rolle;
+    if (rolle) this.stand.melderRollen = { ...this.stand.melderRollen, [mangel.id]: rolle };
     this.stand.ereignisse.push(kopie(ereignis));
   }
   async aktualisiereMangel({ mangel, ereignis }: Parameters<Repository['aktualisiereMangel']>[0]) {
@@ -282,11 +296,13 @@ export class DemoRepository implements Repository {
       const uebernommen = new Set(
         this.stand.uebernahmen.filter((u) => u.bis === null && u.benutzerId === fuerBenutzerId).map((u) => u.geraetId),
       );
-      treffer = geraete.filter((g) => g.zugeordnetAn === fuerBenutzerId || uebernommen.has(g.id));
+      // F-80: ausgemustert nicht in „Meine Geräte“ und nicht in der Suche (wie ma_kurzansichten)
+      treffer = geraete.filter((g) => g.betriebsstatus !== 'ausgemustert' && (g.zugeordnetAn === fuerBenutzerId || uebernommen.has(g.id)));
     } else if (auswahl.art === 'suche') {
       const q = auswahl.suche.trim().toLocaleLowerCase('de');
       if (q.length < 2) return [];
       treffer = geraete
+        .filter((g) => g.betriebsstatus !== 'ausgemustert')
         .filter((g) => [g.bezeichnung, g.inventarnummer, g.seriennummer, g.hersteller].some((f) => f?.toLocaleLowerCase('de').includes(q)))
         .sort((a, b) => a.bezeichnung.localeCompare(b.bezeichnung, 'de'))
         .slice(0, SUCHE_MAX);
@@ -554,6 +570,8 @@ export class DemoRepository implements Repository {
         angelegtAm: jetzt,
         zugeordnetAn: null,
         importId: imp.id,
+        ausgemustertAm: null,
+        ausgemustertGrund: null,
       };
       geraete.push(g);
       for (const p of a.pruefarten) {
@@ -674,6 +692,174 @@ export class DemoRepository implements Repository {
     for (const b of this.stand.benutzer) if (ids.has(b.id) && b.name.trim() !== '') namen.add(b.name.trim());
     for (const n of this.stand.nachweise) if (n.organisationId === organisationId && n.prueferName.trim() !== '') namen.add(n.prueferName.trim());
     return [...namen].sort((a, b) => a.localeCompare(b, 'de'));
+  }
+
+  // ---------- I4c (§17.7 Teil A, BE-45)
+
+  /** Wie Supabase (RLS + Filter): Geräte der Organisation, bei Auswahl nur mit aktuellem Bereich in der Liste. */
+  async holeExportRohdaten(organisationId: Id, bereichIds: readonly Id[] | null): Promise<ExportRohdaten> {
+    const organisation = this.stand.organisationen.find((o) => o.id === organisationId);
+    if (!organisation) throw new Error('Organisation nicht gefunden');
+    const geraete = this.stand.geraete.filter(
+      (g) => g.organisationId === organisationId && (bereichIds === null || bereichIds.includes(g.bereichId)),
+    );
+    const ids = new Set(geraete.map((g) => g.id));
+    const maengel = this.stand.maengel.filter((m) => m.organisationId === organisationId && ids.has(m.geraetId));
+    const namen: Record<Id, string> = {};
+    for (const m of maengel) {
+      if (m.verantwortlichId === null) continue;
+      const b = this.stand.benutzer.find((x) => x.id === m.verantwortlichId);
+      if (b) namen[b.id] = b.name;
+    }
+    return kopie({
+      organisation,
+      bereiche: this.stand.bereiche.filter((b) => b.organisationId === organisationId),
+      geraete,
+      pruefarten: this.stand.pruefarten.filter((p) => p.organisationId === organisationId && ids.has(p.geraetId)),
+      nachweise: this.stand.nachweise.filter((n) => n.organisationId === organisationId && ids.has(n.geraetId)),
+      anlaesse: this.stand.anlaesse.filter((a) => a.organisationId === organisationId && ids.has(a.geraetId)),
+      maengel,
+      ereignisse: this.stand.ereignisse.filter(
+        (e) => e.organisationId === organisationId && e.geraetId !== null && ids.has(e.geraetId) && EXPORT_EREIGNIS_TYPEN.includes(e.typ),
+      ),
+      katalog: this.stand.katalog,
+      namen,
+      aufbewahrungJahre: this.stand.aufbewahrungen.find((x) => x.organisationId === organisationId)?.jahre ?? null, // I4e (F-82)
+    });
+  }
+
+  /** Wie RPC export_protokollieren: genau ein Ereignis export_erstellt ohne Gerät. */
+  async protokolliereExport(organisationId: Id, daten: ExportProtokollDaten, ereignis: Ereignis): Promise<void> {
+    if (ereignis.organisationId !== organisationId || ereignis.typ !== 'export_erstellt' || ereignis.geraetId !== null) {
+      throw new Error('Export-Ereignis ungültig');
+    }
+    this.stand.ereignisse.push(kopie({ ...ereignis, daten: { ...daten } }));
+  }
+
+  // ---------- I4e (§17.7 Teil C, BE-54/BE-55/BE-57)
+
+  private nichtAusgemustert(geraetId: Id): Geraet {
+    const g = this.geraet(geraetId);
+    if (g.betriebsstatus === 'ausgemustert') throw new Error(AUSGEMUSTERT_FEHLER);
+    return g;
+  }
+
+  /** Wie RPC geraet_ausmustern (eine „Transaktion“: erst prüfen, dann schreiben). Akteur aus dem ersten Ereignis. */
+  async ausmustern({ geraetId, grund, jetzt, ereignisse }: Parameters<Repository['ausmustern']>[0]): Promise<void> {
+    const g = this.nichtAusgemustert(geraetId);
+    const begruendung = grund.trim();
+    if (begruendung.length < 10 || begruendung.length > 500) throw new Error('Begründung 10 bis 500 Zeichen');
+    const akteur = ereignisse[0]?.akteurId ?? null;
+    g.betriebsstatus = 'ausgemustert';
+    g.ausgemustertAm = jetzt;
+    g.ausgemustertGrund = begruendung;
+    g.zugeordnetAn = null;
+    for (const u of this.stand.uebernahmen) {
+      if (u.geraetId === geraetId && u.bis === null) {
+        u.bis = jetzt;
+        u.endeArt = 'beendet_verwaltung';
+        u.beendetVon = akteur;
+      }
+    }
+    this.stand.ereignisse.push(...kopie(ereignisse));
+  }
+
+  /** Wie RPC geraet_reaktivieren: nur aus 'ausgemustert', Ergebnis immer 'ausser_betrieb' (F-81). */
+  async reaktivieren({ geraetId, grund, ereignis }: Parameters<Repository['reaktivieren']>[0]): Promise<void> {
+    const g = this.geraet(geraetId);
+    if (g.betriebsstatus !== 'ausgemustert') throw new Error('Das Gerät ist nicht ausgemustert.');
+    if (grund.trim().length < 10) throw new Error('Begründung mindestens 10 Zeichen');
+    g.betriebsstatus = 'ausser_betrieb';
+    g.ausgemustertAm = null;
+    g.ausgemustertGrund = null;
+    this.stand.ereignisse.push(kopie(ereignis));
+  }
+
+  /** Wie RPC geraet_stammdaten_speichern: nur erlaubte Felder, Folgen nach F-83 nur mit Bestätigung, Dublette normalisiert. */
+  async speichereStammdaten({ geraetId, werte, folgenBestaetigt, jetzt, ereignisse }: Parameters<Repository['speichereStammdaten']>[0]): Promise<void> {
+    const g = this.nichtAusgemustert(geraetId);
+    const neueKategorie = werte.kategorie as Geraet['kategorie'];
+    const offen = this.stand.uebernahmen.find((u) => u.geraetId === geraetId && u.bis === null);
+    const zuordnungLoesen = neueKategorie !== g.kategorie && g.kategorie === 'personenbezogen' && g.zugeordnetAn !== null;
+    const uebernahmeBeenden = neueKategorie !== g.kategorie && g.kategorie === 'wechselnd' && offen !== undefined;
+    if ((zuordnungLoesen || uebernahmeBeenden) && !folgenBestaetigt) throw new Error('Folgen nicht bestätigt');
+    const nummer = typeof werte.inventarnummer === 'string' ? normalisiereNummer(werte.inventarnummer) : '';
+    if (
+      nummer !== '' &&
+      this.stand.geraete.some(
+        (x) => x.organisationId === g.organisationId && x.id !== g.id && x.inventarnummer !== null && normalisiereNummer(x.inventarnummer) === nummer,
+      )
+    ) {
+      throw new Error('Inventarnummer bereits vergeben');
+    }
+    const text = (v: string | number | null) => (v === null ? null : String(v));
+    g.bezeichnung = String(werte.bezeichnung);
+    g.inventarnummer = text(werte.inventarnummer);
+    g.hersteller = text(werte.hersteller);
+    g.typ = text(werte.typ);
+    g.seriennummer = text(werte.seriennummer);
+    g.baujahr = werte.baujahr === null ? null : Number(werte.baujahr);
+    g.einsatzort = (werte.einsatzort as Geraet['einsatzort']) ?? null;
+    g.kategorie = neueKategorie;
+    if (zuordnungLoesen || neueKategorie !== 'personenbezogen') g.zugeordnetAn = null;
+    if (uebernahmeBeenden && offen) {
+      offen.bis = jetzt;
+      offen.endeArt = 'beendet_verwaltung';
+      offen.beendetVon = ereignisse[0]?.akteurId ?? null;
+    }
+    this.stand.ereignisse.push(...kopie(ereignisse));
+  }
+
+  async holeAufbewahrung(organisationId: Id): Promise<AufbewahrungEinstellung> {
+    const e = this.stand.aufbewahrungen.find((x) => x.organisationId === organisationId);
+    return kopie(e ?? { organisationId, jahre: null, geaendertVon: null, geaendertVonName: null, geaendertAm: null });
+  }
+
+  /** Wie Tabelle aufbewahrung_einstellung + Trigger: stempelt geaendert_* aus dem Ereignis und speichert es. */
+  async speichereAufbewahrung(organisationId: Id, jahre: number | null, ereignis: Ereignis): Promise<AufbewahrungEinstellung> {
+    if (jahre !== null && (!Number.isInteger(jahre) || jahre < 1 || jahre > AUFBEWAHRUNG_MAX_JAHRE)) throw new Error('Jahre 1 bis 30');
+    const neu: AufbewahrungEinstellung = {
+      organisationId,
+      jahre,
+      geaendertVon: ereignis.akteurId,
+      geaendertVonName: ereignis.akteurName,
+      geaendertAm: ereignis.zeitpunkt,
+    };
+    this.stand.aufbewahrungen = [...this.stand.aufbewahrungen.filter((x) => x.organisationId !== organisationId), neu];
+    this.stand.ereignisse.push(kopie(ereignis));
+    return kopie(neu);
+  }
+
+  async listeDokumente(geraetId: Id): Promise<GeraetDokument[]> {
+    return kopie(
+      this.stand.dokumente
+        .filter((d) => d.geraetId === geraetId)
+        .sort((a, b) => b.hochgeladenAm.localeCompare(a.hochgeladenAm) || b.id.localeCompare(a.id)),
+    );
+  }
+
+  /** Wie Tabelle geraet_dokument + Trigger: nicht ausgemustert, ≤ DOKUMENT_MAX_JE_GERAET, unveränderlich. */
+  async speichereDokument(dokument: GeraetDokument, inhalt: Uint8Array, ereignis: Ereignis): Promise<void> {
+    const g = this.nichtAusgemustert(dokument.geraetId);
+    if (g.organisationId !== dokument.organisationId) throw new Error('Gerät gehört nicht zur Organisation');
+    if (this.stand.dokumente.some((d) => d.id === dokument.id)) throw new Error('Dokument existiert bereits');
+    if (this.stand.dokumente.filter((d) => d.geraetId === dokument.geraetId).length >= DOKUMENT_MAX_JE_GERAET) {
+      throw new Error('Höchstens 10 Dokumente je Gerät');
+    }
+    this.stand.dokumente.push(kopie(dokument));
+    this.stand.dokumentInhalte.set(dokument.id, new Uint8Array(inhalt));
+    this.hochgeladeneDokumente.push(dokument.id);
+    while (this.hochgeladeneDokumente.length > this.maxPdfs) {
+      const aeltestes = this.hochgeladeneDokumente.shift();
+      if (aeltestes !== undefined) this.stand.dokumentInhalte.delete(aeltestes);
+    }
+    this.stand.ereignisse.push(kopie(ereignis));
+  }
+
+  async holeDokumentInhalt(dokumentId: Id): Promise<{ dokument: GeraetDokument; inhalt: Uint8Array } | null> {
+    const dokument = this.stand.dokumente.find((d) => d.id === dokumentId);
+    const inhalt = this.stand.dokumentInhalte.get(dokumentId);
+    return dokument && inhalt ? { dokument: kopie(dokument), inhalt: new Uint8Array(inhalt) } : null;
   }
 }
 

@@ -9,6 +9,7 @@ export type NavSchluessel =
   | 'geraete'
   | 'pruefer'
   | 'maengel'
+  | 'export'
   | 'verwaltung'
   | 'meine_geraete'
   | 'suchen'
@@ -29,6 +30,7 @@ interface Props {
  * mitarbeiter.einladen ohne mitglied.verwalten (Admin lädt über die Verwaltung ein). Ziele mobil 48 px (§6.1).
  * I3 (E-8): ein Punkt „Erinnerungen“ bei erinnerung.protokoll; Ziel ADM /admin/erinnerungen, SIF /erinnerungen/protokoll.
  * Aktiv auf allen Unterseiten (Seiten übergeben aktiv="erinnerungen"). Menü: „Benachrichtigungen“ für alle Rollen.
+ * I4c (E-20): „Export“ bei export.erstellen nach „Mängel“, vor „Etiketten“; aktiv auf /export und /export/bericht.
  */
 export function AppHeader({ sitzung, aktiv }: Props) {
   const nav: { href: string; label: string; key: NavSchluessel }[] = [];
@@ -40,6 +42,9 @@ export function AppHeader({ sitzung, aktiv }: Props) {
   }
   if (can(sitzung.rolle, 'mangel.lesen')) {
     nav.push({ href: '/maengel', label: 'Mängel', key: 'maengel' });
+  }
+  if (can(sitzung.rolle, 'export.erstellen')) {
+    nav.push({ href: '/export', label: 'Export', key: 'export' });
   }
   if (can(sitzung.rolle, 'meine_geraete.lesen')) {
     nav.push({ href: '/meine-geraete', label: 'Meine Geräte', key: 'meine_geraete' });

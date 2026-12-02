@@ -10,6 +10,11 @@ import { z } from 'zod';
 import { can } from '@/domain/rechte';
 import {
   abmeldenTokenSchema,
+  aufbewahrungSchema,
+  ausmusternSchema,
+  dokumentHochladenSchema,
+  reaktivierenSchema,
+  stammdatenSchema,
   anlassAufhebenSchema,
   benachrichtigungSchema,
   anlassErfassenSchema,
@@ -42,21 +47,37 @@ import {
   organisationWaehlenSchema,
   prueferZuweisenSchema,
 } from '@/domain/schemas';
-import { IMPORT_MAX_BYTES, KI_BILD_MAX_BYTES, KI_PDF_MAX_BYTES, type Aktion, type ActionState, type ImportDateiState, type ImportVorschauState, type Sitzung } from '@/domain/types';
+import {
+  HOSTING_UPLOAD_GRENZE_BYTES,
+  HOSTING_UPLOAD_HINWEIS,
+  IMPORT_MAX_BYTES,
+  KI_BILD_MAX_BYTES,
+  KI_PDF_MAX_BYTES,
+  MANGEL_GEMELDET_MIT_MAIL,
+  type Aktion,
+  type ActionState,
+  type ImportDateiState,
+  type ImportVorschauState,
+  type Sitzung,
+} from '@/domain/types';
 import * as auth from './auth';
 import * as dienste from './dienste';
 import * as erinnerungen from './dienste-erinnerungen';
 import type { DienstErgebnis } from './dienste-basis';
 import * as etiketten from './dienste-etiketten';
+import * as dokumentDienste from './dienste-dokumente';
 import * as importDienste from './dienste-import';
+import * as lebenszyklus from './dienste-lebenszyklus';
 import * as kiDienste from './dienste-ki';
 import * as maengel from './dienste-maengel';
 import * as mitarbeiter from './dienste-mitarbeiter';
 import * as verwaltung from './dienste-verwaltung';
 import { fuehreErinnerungslaufAus } from './erinnerungen/lauf';
+import { sendeMangelSofort } from './erinnerungen/mangel-sofort';
 import { holeSystemRepository, istTrockenlauf } from './erinnerungen/system';
 import { holeKiAdapter } from './ki/index';
 import { holeMailAdapter, mailModus } from './mail/index';
+import { nachDerAntwort } from './nach-antwort';
 import { sichererRuecksprung } from './pfade';
 import { RepositoryFehler } from './repo/supabase/mapping';
 import { DEMO_COOKIE, DEMO_COOKIE_OPTIONEN, ORG_COOKIE, ORG_COOKIE_OPTIONEN, heute, holeRepository, istDemoModus, leseSitzung } from './sitzung';
@@ -123,6 +144,19 @@ async function fuehreAus<S extends z.ZodType, T extends object>(
 }
 
 const zeit = () => ({ heute: heute(), jetzt: new Date() });
+
+/** F-74/F-77: Sofortmeldung nach der Antwort; übergibt nur IDs, die Prüfung macht sendeMangelSofort (Service-Role). */
+function sofortmeldungNachDerAntwort(sitzung: Sitzung, mangelId: string, z: { heute: string; jetzt: Date }): void {
+  nachDerAntwort(async () =>
+    sendeMangelSofort(await holeSystemRepository(), holeMailAdapter(), {
+      organisationId: sitzung.organisation.id,
+      mangelId,
+      melderBenutzerId: sitzung.benutzer.id,
+      jetzt: z.jetzt,
+      heute: z.heute,
+    }),
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Sitzung und Anmeldung
@@ -374,14 +408,20 @@ export async function mangelErfassen(prev: ActionState, formData: FormData): Pro
   void prev;
   const s = await leseSitzung();
   if (s?.rolle === 'mitarbeiter') return KEIN_RECHT;
+  const z = zeit();
+  let gefaehrlich = false;
   const r = await fuehreAus(
     'mangel.erfassen',
     mangelErfassenSchema,
     felder(formData, ['geraetId', 'geraetPruefartId', 'nachweisId', 'beschreibung', 'schwere', 'termin', 'verantwortlichId', 'zurueck']),
-    async (s, e) => maengel.mangelErfassen(s, await holeRepository(s), e, zeit()),
+    async (s, e) => {
+      gefaehrlich = e.schwere === 'gefaehrlich';
+      return maengel.mangelErfassen(s, await holeRepository(s), e, z);
+    },
     'mangelErfassen',
   );
   if (!r.ok) return r.state;
+  if (gefaehrlich) sofortmeldungNachDerAntwort(r.sitzung, r.ergebnis.id, z);
   revalidatePath('/maengel');
   revalidatePath(`/geraete/${r.ergebnis.geraetId}`);
   revalidatePath('/geraete');
@@ -526,17 +566,25 @@ export async function geraetZurueckgeben(prev: ActionState, formData: FormData):
 /** mangel.erfassen + Rolle mitarbeiter; F-26. Erfolg: { status: 'ok', id: mangelId, meldung: MANGEL_GEMELDET }. */
 export async function mangelMelden(prev: ActionState, formData: FormData): Promise<ActionState> {
   void prev;
+  const z = zeit();
+  let gefaehrlich = false;
   const r = await fuehreAus(
     'mangel.erfassen',
     mangelMeldenSchema,
     felder(formData, ['geraetId', 'schwere', 'beschreibung']),
-    async (s, e) => mitarbeiter.mangelMelden(s, await holeRepository(s), e, zeit()),
+    async (s, e) => {
+      gefaehrlich = e.schwere === 'gefaehrlich';
+      return mitarbeiter.mangelMelden(s, await holeRepository(s), e, z);
+    },
     'mangelMelden',
   );
   if (!r.ok) return r.state;
   revalidiereNutzung(r.ergebnis.geraetId);
   revalidatePath('/maengel');
-  return { status: 'ok', id: r.ergebnis.id, meldung: 'Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.' };
+  if (gefaehrlich) sofortmeldungNachDerAntwort(r.sitzung, r.ergebnis.id, z);
+  // F-78: Hinweis auf die Mail nur, wenn überhaupt Mails versendet werden
+  const meldung = gefaehrlich && mailModus() !== 'aus' ? MANGEL_GEMELDET_MIT_MAIL : 'Mangel gemeldet. Er steht beim Verantwortlichen in der Mängelliste.';
+  return { status: 'ok', id: r.ergebnis.id, meldung };
 }
 
 /** geraet.zuordnen + Geltungsbereich; F-22. Erfolg: meldung 'Zuordnung gespeichert' | 'Zuordnung gelöst'. */
@@ -889,4 +937,118 @@ export async function kiDokumentLesen(prev: ImportDateiState, formData: FormData
       heute(),
     ),
   );
+}
+
+// ---------------------------------------------------------------------------
+// Gerätelebenszyklus (I4e, §17.9 Teil C)
+// ---------------------------------------------------------------------------
+
+/** Seiten, auf denen ein Gerät erscheint (Liste, Akte, Prüfer, Etiketten, MA-Ansichten, QR). */
+function revalidiereGeraet(geraetId: string) {
+  revalidatePath('/geraete');
+  revalidatePath(`/geraete/${geraetId}`);
+  revalidatePath('/pruefer');
+  revalidatePath('/etiketten');
+  revalidatePath('/meine-geraete');
+  revalidatePath('/meine-geraete/suchen');
+  revalidatePath('/g/[token]', 'page');
+}
+
+/** geraet.bearbeiten + Geltungsbereich; F-79. Felder geraetId, begruendung, bestaetigt. */
+export async function geraetAusmustern(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'geraet.bearbeiten',
+    ausmusternSchema,
+    felder(formData, ['geraetId', 'begruendung', 'bestaetigt']),
+    async (s, e) => lebenszyklus.geraetAusmustern(s, await holeRepository(s), e, new Date()),
+    'geraetAusmustern',
+  );
+  if (!r.ok) return r.state;
+  revalidiereGeraet(r.ergebnis.geraetId);
+  return { status: 'ok', meldung: 'Gerät ausgemustert', id: r.ergebnis.geraetId };
+}
+
+/** geraet.reaktivieren (nur ADM); F-81. Felder geraetId, begruendung. Ergebnis immer „außer Betrieb“. */
+export async function geraetReaktivieren(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'geraet.reaktivieren',
+    reaktivierenSchema,
+    felder(formData, ['geraetId', 'begruendung']),
+    async (s, e) => lebenszyklus.geraetReaktivieren(s, await holeRepository(s), e, new Date()),
+    'geraetReaktivieren',
+  );
+  if (!r.ok) return r.state;
+  revalidiereGeraet(r.ergebnis.geraetId);
+  return { status: 'ok', meldung: 'Ausmusterung zurückgenommen – Gerät ist außer Betrieb', id: r.ergebnis.geraetId };
+}
+
+/** geraet.bearbeiten + Geltungsbereich, nicht ausgemustert; F-83. Felder nach stammdatenSchema.
+ *  Erfolg: redirect(`/geraete/${id}?gespeichert=1` + ggf. '&etikett=1'). */
+export async function stammdatenSpeichern(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'geraet.bearbeiten',
+    stammdatenSchema,
+    felder(formData, ['geraetId', 'bezeichnung', 'inventarnummer', 'hersteller', 'typ', 'seriennummer', 'baujahr', 'einsatzort', 'kategorie', 'folgenBestaetigt']),
+    async (s, e) => lebenszyklus.stammdatenSpeichern(s, await holeRepository(s), e, new Date()),
+    'stammdatenSpeichern',
+  );
+  if (!r.ok) return r.state;
+  revalidiereGeraet(r.ergebnis.geraetId);
+  redirect(`/geraete/${r.ergebnis.geraetId}?gespeichert=1${r.ergebnis.etikettHinweis ? '&etikett=1' : ''}`);
+}
+
+/** aufbewahrung.einstellen (nur ADM); F-82. Felder modus ('unbegrenzt' | 'jahre'), jahre (1–30). */
+export async function aufbewahrungSetzen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'aufbewahrung.einstellen',
+    aufbewahrungSchema,
+    felder(formData, ['modus', 'jahre']),
+    async (s, e) =>
+      lebenszyklus.aufbewahrungSetzen(s, await holeRepository(s), e.modus === 'unbegrenzt' ? null : (e.jahre ?? null), new Date()),
+    'aufbewahrungSetzen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath('/admin/aufbewahrung');
+  revalidatePath('/geraete', 'layout');
+  revalidatePath('/export');
+  const jahre = r.ergebnis.jahre;
+  return {
+    status: 'ok',
+    meldung: jahre === null ? 'Gespeichert: Nachweise werden unbegrenzt aufbewahrt.' : `Gespeichert: Nachfrist ${jahre} ${jahre === 1 ? 'Jahr' : 'Jahre'}.`,
+  };
+}
+
+/** geraet.bearbeiten + Geltungsbereich, nicht ausgemustert; F-84. Felder geraetId, titel, datei (PDF ≤ 10 MB).
+ *  Erfolg: { status: 'ok', id: dokumentId, meldung: 'Betriebsanleitung gespeichert' }. Q-104: auf Vercel Grenze 4,5 MB
+ *  je Anfrage – größere Dateien erreichen die Action dort nicht; Hinweis HOSTING_UPLOAD_HINWEIS. */
+export async function dokumentHochladen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'geraet.bearbeiten',
+    dokumentHochladenSchema,
+    felder(formData, ['geraetId', 'titel', 'datei']),
+    async (s, e) => {
+      if (process.env.VERCEL === '1' && e.datei.size > HOSTING_UPLOAD_GRENZE_BYTES) {
+        return { ok: false as const, fehler: HOSTING_UPLOAD_HINWEIS, feld: 'datei' };
+      }
+      return dokumentDienste.dokumentHochladen(
+        s,
+        await holeRepository(s),
+        {
+          geraetId: e.geraetId,
+          titel: e.titel ?? null,
+          datei: { name: e.datei.name, groesse: e.datei.size, inhalt: new Uint8Array(await e.datei.arrayBuffer()) },
+        },
+        new Date(),
+      );
+    },
+    'dokumentHochladen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath(`/geraete/${r.ergebnis.geraetId}`);
+  return { status: 'ok', meldung: 'Betriebsanleitung gespeichert', id: r.ergebnis.id };
 }

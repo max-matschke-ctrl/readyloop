@@ -1,7 +1,8 @@
 // Service-Role-Client für den Systemzugriff ohne Benutzersitzung (F-43, Q-54): Erinnerungslauf, One-Click-Abmeldung,
 // Webhook. Darf NUR von src/server/repo/supabase/system-repository.ts importiert werden (statischer Test
 // tests/service-role.test.ts). Jede Abfrage filtert dort ausdrücklich nach organisation_id; geschrieben wird nur über
-// System-RPCs, die ausschließlich service_role ausführen darf.
+// System-RPCs, die ausschließlich service_role ausführen darf. Einzige Storage-Schreibstelle: legeDokumentDateiAb
+// (Betriebsanleitung nach serverseitiger PDF-Prüfung, Q-104).
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { RepositoryFehler } from '../repo/supabase/mapping';
 import { supabaseUrl } from './umgebung';

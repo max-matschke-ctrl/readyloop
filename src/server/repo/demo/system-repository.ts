@@ -1,23 +1,29 @@
 // Demo-System-Repository (BE-25): Lauf, One-Click-Abmeldung und Webhook ohne Sitzung (F-43), In-Memory über alle
 // Organisationen. Spiegelt die Regeln der System-RPCs (Lauf-Sperre, Reservierung, Statusübergänge F-41).
 import { randomUUID } from 'node:crypto';
-import { addTage, isoWocheMontag } from '@/domain/datum';
+import { addTage, heuteBerlin, isoWocheMontag } from '@/domain/datum';
+import type { LaufMitglied } from '@/domain/mangel-sofort';
 import {
   MA_HINWEIS_AUFBEWAHRUNG_TAGE,
   MAIL_ART_FUER_ROLLE,
+  MANGEL_SOFORT_MAX_STUNDE,
+  SOFORT_MAIL_ARTEN_FUER_ROLLE,
   VERSAND_ERFOLGREICH_DEMO,
   type AbbestellbareMailArt,
   type Id,
   type IsoDate,
   type VersandStatus,
 } from '@/domain/types';
-import type { ErinnerungsSystemRepository, LaufDaten } from '../types';
+import type { ErinnerungsSystemRepository, LaufDaten, MangelSofortDaten } from '../types';
 import type { DemoStand } from './daten';
 import { setzeAbmeldung } from './repository';
 
 const kopie = <T>(wert: T): T => structuredClone(wert);
 const TAG_MS = 24 * 60 * 60 * 1000;
 const HAENGT_MS = 15 * 60 * 1000;
+const STUNDE_MS = 60 * 60 * 1000;
+/** F-77: Posten dieser Versände blockieren eine neue Sofort-Reservierung (Demo: vorschau zählt als erfolgreich). */
+const SOFORT_BLOCKIEREND: readonly VersandStatus[] = ['vorbereitet', ...VERSAND_ERFOLGREICH_DEMO];
 
 /** F-41: erlaubte Statusübergänge (gleich wie Trigger app.mail_versand_pruefen). */
 export function versandUebergangErlaubt(alt: VersandStatus, neu: VersandStatus): boolean {
@@ -37,7 +43,9 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
 
   async listeOrganisationIds(heute: IsoDate): Promise<Id[]> {
     const ids = [...new Set(this.stand.mitgliedschaften.filter((m) => m.aktiv).map((m) => m.organisationId))].sort();
-    const mitVersand = new Set(this.stand.mailVersand.filter((v) => v.laufDatum === heute).map((v) => v.organisationId));
+    const mitVersand = new Set(
+      this.stand.mailVersand.filter((v) => v.laufDatum === heute && v.art !== 'mangel_sofort').map((v) => v.organisationId),
+    );
     return [...ids.filter((id) => !mitVersand.has(id)), ...ids.filter((id) => mitVersand.has(id))];
   }
 
@@ -107,7 +115,10 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
     // Abgebrochene Läufe: „vorbereitet“ → fehler (abgebrochen); Posten kommen nach F-33/F-36 erneut.
     const laufend = new Set(laeufe.filter((l) => l.status === 'laeuft').map((l) => l.id));
     for (const v of this.stand.mailVersand) {
-      if (v.status === 'vorbereitet' && !laufend.has(v.laufId)) {
+      if (v.status !== 'vorbereitet') continue;
+      // Lauf-Versände abgebrochener Läufe; Sofortmeldungen ohne Lauf erst nach 15 Minuten (F-77).
+      const haengt = v.laufId === null ? jetztMs - new Date(v.erstelltAm).getTime() > HAENGT_MS : !laufend.has(v.laufId);
+      if (haengt) {
         v.status = 'fehler';
         v.fehlerCode = 'abgebrochen';
         v.statusAm = jetzt;
@@ -132,6 +143,7 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
   async reserviereVersand({ versand, posten }: Parameters<ErinnerungsSystemRepository['reserviereVersand']>[0]): Promise<boolean> {
     const s = this.stand;
     if (versand.empfaengerBenutzerId === null || posten.length === 0) throw new Error('Versand braucht Empfänger und Posten');
+    if (versand.art === 'mangel_sofort' || versand.laufId === null) throw new Error('Sofortmeldungen nur über reserviereMangelSofort');
     const lauf = s.erinnerungLaeufe.find((l) => l.id === versand.laufId && l.laufDatum === versand.laufDatum && l.status === 'laeuft');
     if (!lauf) throw new Error('Kein laufender Lauf für dieses Datum');
     const m = this.aktivesMitglied(versand.organisationId, versand.empfaengerBenutzerId);
@@ -142,6 +154,7 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
     }
     const konflikt = s.mailVersand.some(
       (v) =>
+        v.art !== 'mangel_sofort' && // partieller Unique-Index (BE-50)
         v.organisationId === versand.organisationId &&
         v.empfaengerBenutzerId === versand.empfaengerBenutzerId &&
         v.laufDatum === versand.laufDatum,
@@ -206,5 +219,96 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
     for (const p of this.stand.erinnerungPosten) {
       if (p.art === 'ma_hinweis' && p.empfaengerBenutzerId !== null && new Date(p.erstelltAm).getTime() < grenze) p.empfaengerBenutzerId = null;
     }
+  }
+
+  // ---------- I4d (§17.7 Teil B, F-75, F-77) – BE-49
+
+  async holeMangelSofortDaten(organisationId: Id, mangelId: Id, heute: IsoDate): Promise<MangelSofortDaten | null> {
+    void heute;
+    const s = this.stand;
+    const mangel = s.maengel.find((m) => m.id === mangelId && m.organisationId === organisationId);
+    if (!mangel) return null;
+    const organisation = s.organisationen.find((o) => o.id === organisationId);
+    const geraet = s.geraete.find((g) => g.id === mangel.geraetId && g.organisationId === organisationId);
+    const bereich = geraet ? s.bereiche.find((b) => b.id === geraet.bereichId && b.organisationId === organisationId) : undefined;
+    if (!organisation || !geraet || !bereich) return null;
+    const pruefart = mangel.geraetPruefartId ? s.pruefarten.find((p) => p.id === mangel.geraetPruefartId) : undefined;
+    const benutzer = new Map(s.benutzer.map((b) => [b.id, b]));
+    const mitglieder: LaufMitglied[] = s.mitgliedschaften
+      .filter((m) => m.organisationId === organisationId && m.aktiv)
+      .flatMap((m) => {
+        const b = benutzer.get(m.benutzerId);
+        if (!b || b.email.trim() === '') return [];
+        return [{ benutzerId: m.benutzerId, name: b.name, email: b.email, rolle: m.rolle, bereichIds: m.rolle === 'verantwortlicher' ? [...m.bereichIds] : [] }];
+      });
+    const blockierend = new Set(
+      s.mailVersand.filter((v) => v.organisationId === organisationId && v.art === 'mangel_sofort' && SOFORT_BLOCKIEREND.includes(v.status)).map((v) => v.id),
+    );
+    const praefix = `mangel:${mangelId}:`;
+    return kopie({
+      organisation,
+      mangel: {
+        id: mangel.id,
+        geraetId: mangel.geraetId,
+        geraetPruefartId: mangel.geraetPruefartId,
+        schwere: mangel.schwere,
+        status: mangel.status,
+        erfasstVon: mangel.erfasstVon,
+        erfasstAm: mangel.erfasstAm,
+      },
+      melderRolle: s.melderRollen?.[mangel.id] ?? null, // F-76: zum Meldezeitpunkt; fehlt = unbekannt
+      geraet: { id: geraet.id, bezeichnung: geraet.bezeichnung, inventarnummer: geraet.inventarnummer, bereichId: geraet.bereichId, betriebsstatus: geraet.betriebsstatus },
+      bereich,
+      pruefartBezeichnung: pruefart?.bezeichnung ?? null,
+      einstellung: s.erinnerungEinstellungen.find((e) => e.organisationId === organisationId && e.bereichId === bereich.id) ?? null,
+      mitglieder,
+      bisherigeErfolgreich: s.erinnerungPosten
+        .filter((p) => p.art === 'mangel_sofort' && blockierend.has(p.versandId) && p.schluessel.startsWith(praefix))
+        .map((p) => p.schluessel),
+    });
+  }
+
+  async offeneGefaehrlicheMaengel(organisationId: Id, seit: IsoDate): Promise<Id[]> {
+    const s = this.stand;
+    const ausgemustert = new Set(s.geraete.filter((g) => g.organisationId === organisationId && g.betriebsstatus === 'ausgemustert').map((g) => g.id));
+    return s.maengel
+      .filter(
+        (m) =>
+          m.organisationId === organisationId &&
+          m.schwere === 'gefaehrlich' &&
+          (m.status === 'offen' || m.status === 'in_bearbeitung') &&
+          heuteBerlin(new Date(m.erfasstAm)) >= seit &&
+          !ausgemustert.has(m.geraetId),
+      )
+      .sort((a, b) => (a.erfasstAm < b.erfasstAm ? -1 : a.erfasstAm > b.erfasstAm ? 1 : a.id < b.id ? -1 : 1))
+      .map((m) => m.id);
+  }
+
+  /** Spiegelt RPC mangel_sofort_reservieren (BE-50): 'bereits' vor 'limit', dann Versand + Posten. */
+  async reserviereMangelSofort({ versand, posten }: Parameters<ErinnerungsSystemRepository['reserviereMangelSofort']>[0]): Promise<'ok' | 'bereits' | 'limit'> {
+    const s = this.stand;
+    if (versand.art !== 'mangel_sofort' || versand.laufId !== null) throw new Error('Nur Sofortmeldungen ohne Lauf');
+    if (versand.empfaengerBenutzerId === null || posten.length === 0) throw new Error('Versand braucht Empfänger und Posten');
+    const m = this.aktivesMitglied(versand.organisationId, versand.empfaengerBenutzerId);
+    if (!m || !SOFORT_MAIL_ARTEN_FUER_ROLLE[m.rolle].includes('mangel_sofort')) throw new Error('Empfänger ist kein aktives Mitglied mit passender Rolle');
+    for (const p of posten) {
+      const g = s.geraete.find((x) => x.id === p.geraetId);
+      if (!g || g.organisationId !== versand.organisationId || p.art !== 'mangel_sofort') throw new Error('Posten passen nicht zur Sofortmeldung');
+    }
+    const blockierend = new Set(s.mailVersand.filter((v) => SOFORT_BLOCKIEREND.includes(v.status)).map((v) => v.id));
+    const schluessel = new Set(posten.map((p) => p.schluessel));
+    if (s.erinnerungPosten.some((p) => schluessel.has(p.schluessel) && blockierend.has(p.versandId))) return 'bereits';
+    const grenze = new Date(versand.erstelltAm).getTime() - STUNDE_MS;
+    const inDerStunde = s.mailVersand.filter(
+      (v) => v.organisationId === versand.organisationId && v.art === 'mangel_sofort' && new Date(v.erstelltAm).getTime() > grenze,
+    ).length;
+    if (inDerStunde >= MANGEL_SOFORT_MAX_STUNDE) return 'limit';
+    s.mailVersand.push(kopie({ ...versand, status: 'vorbereitet' as const, versuche: 0, postenAnzahl: posten.length }));
+    s.erinnerungPosten.push(
+      ...posten.map((p) =>
+        kopie({ ...p, organisationId: versand.organisationId, versandId: versand.id, empfaengerBenutzerId: versand.empfaengerBenutzerId }),
+      ),
+    );
+    return 'ok';
   }
 }

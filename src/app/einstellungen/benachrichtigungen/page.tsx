@@ -8,7 +8,11 @@ import { erfordereSitzung, holeEigeneBenachrichtigungen } from '@/server/data';
 
 export const metadata: Metadata = { title: 'Benachrichtigungen' };
 
-/** Eigene Mails (§8.20, F-40, US-40): genau eine Mailart je Rolle, Regeln der Bereiche nur lesend (VER, SIF, ADM). */
+/**
+ * Eigene Mails (§8.20, F-40, US-40): die Lauf-Mailart der Rolle; ADM/SIF/VER sehen dazu die Sofortmeldung
+ * gefährlicher Mangel als Pflicht-Karte ohne Schalter (F-78, US-60), PRF/MA weiter genau eine Karte.
+ * Regeln der Bereiche nur lesend (VER, SIF, ADM).
+ */
 export default async function BenachrichtigungenSeite() {
   const sitzung = await erfordereSitzung('benachrichtigung.eigene');
   const daten = await holeEigeneBenachrichtigungen();
@@ -27,6 +31,9 @@ export default async function BenachrichtigungenSeite() {
         </dl>
         <MailModusMeldung modus={daten.mailModus} />
         <BenachrichtigungKarte benachrichtigung={daten.benachrichtigung} />
+        {daten.weitere.map((b) => (
+          <BenachrichtigungKarte key={b.art} benachrichtigung={b} />
+        ))}
         {daten.bereichsRegeln.length > 0 && (
           <section aria-labelledby="regeln-titel" className="space-y-3">
             <h2 id="regeln-titel" className="text-xl font-semibold leading-7 tracking-[-0.01em]">

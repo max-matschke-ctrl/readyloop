@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { kompaktAussagen } from '@/domain/kompakt';
 import type { OeffentlicheGeraeteansicht as Ansicht } from '@/domain/types';
 import { KompaktAussagen, KompaktNutzung, kompaktPlakette } from './KompaktAussagen';
+import { PlaketteLeer } from './PlaketteGlyph';
 import { PruefnachweisAufklapper } from './PruefnachweisAufklapper';
 import { Pruefplakette } from './Pruefplakette';
 import { zeitpunkt } from './format';
@@ -28,7 +29,12 @@ export function OeffentlicheGeraeteansicht({ ansicht, aktionen }: Props) {
 
       <header className="mt-6 flex items-start gap-4">
         <figure className="flex shrink-0 flex-col items-center gap-1">
-          <Pruefplakette status={plakette.status} faelligAm={plakette.faelligAm} groesse={96} />
+          {ansicht.betriebsstatus === 'ausgemustert' ? (
+            // I4e (DS4 §5.3): kein Termin mehr – Leer-Plakette; die Bedeutung trägt das Band darüber.
+            <PlaketteLeer groesse={96} />
+          ) : (
+            <Pruefplakette status={plakette.status} faelligAm={plakette.faelligAm} groesse={96} />
+          )}
           <figcaption className="text-xs text-steel">Aktueller Stand</figcaption>
         </figure>
         <div className="min-w-0 space-y-1 pt-1">

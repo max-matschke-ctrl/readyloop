@@ -1,7 +1,9 @@
-// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a + I4b – siehe docs/backlog.md §3.2, §5.2, §7.2, §9.2, §13.2 und §15.2
+// Vertrag Inkrement 1 + 2 + I3M + I3 + I4a + I4b + I4c – siehe docs/backlog.md §3.2, §5.2, §7.2, §9.2, §13.2, §15.2 und §17.2
 import { z } from 'zod';
 import {
   ABBESTELLBARE_MAIL_ARTEN,
+  AUFBEWAHRUNG_MAX_JAHRE,
+  DOKUMENT_MAX_BYTES,
   ANLASS_ARTEN,
   DEMO_ROLLEN,
   EINLADBARE_ROLLEN,
@@ -480,3 +482,97 @@ export const kiEinstellungSchema = z
 /** Pflicht der Bestätigung nur bei Bildern (prüft der Dienst). */
 export const kiDokumentSchema = z.object({ keineNamenBestaetigt: checkbox });
 // kiSpaltenVorschlagen nutzt importPruefenSchema (entwurfJson)
+
+// ---------- Export zum Stichtag (I4c, §17.2 Teil A, F-66–F-72) ----------
+
+const uuid = z.uuid();
+const leerZuUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+/** GET-Parameter kommen einzeln als string oder mehrfach als string[]. */
+const alsListe = (v: unknown) => (v === undefined ? [] : typeof v === 'string' ? [v] : v);
+
+/** GET-Parameter der Export-Seite und -Routen; `bereich` mehrfach. Grenzen des Stichtags prüft der Dienst
+ *  (heute − 10 Jahre … heute, `stichtagGueltig`); Default heute setzt der Dienst vor dem Parsen. */
+export const exportAuswahlSchema = z
+  .object({
+    stichtag: isoDate,
+    bereich: z.preprocess(alsListe, z.array(uuid).max(50)),
+    ausgemustert: z.preprocess(leerZuUndefined, z.enum(['1']).optional()),
+    nachweise: z.preprocess(leerZuUndefined, z.enum(['letzte', 'zeitraum']).default('letzte')),
+    von: z.preprocess(leerZuUndefined, isoDate.optional()), // Pflicht bei 'zeitraum', ≤ stichtag
+    zip: z.preprocess(leerZuUndefined, z.enum(['1']).optional()), // nur /api/export/xlsx: kein Protokoll (F-71)
+  })
+  .refine((v) => v.nachweise !== 'zeitraum' || (v.von !== undefined && v.von <= v.stichtag), {
+    message: 'Bitte ein Startdatum vor dem Stichtag angeben.',
+    path: ['von'],
+  });
+export type ExportAuswahlEingabe = z.infer<typeof exportAuswahlSchema>;
+
+// ---------- Gerätelebenszyklus (I4e, §17.2 Teil C, F-79–F-84) ----------
+
+const begruendung10 = z.string().trim().min(10, 'Mindestens 10 Zeichen').max(500, 'Höchstens 500 Zeichen');
+
+/** F-79: Begründung 10–500, Pflicht-Checkbox AUSMUSTERUNG_BESTAETIGUNG. */
+export const ausmusternSchema = z.object({
+  geraetId: uuid,
+  begruendung: begruendung10,
+  bestaetigt: checkbox.refine((v) => v, 'Bitte bestätigen.'),
+});
+export type AusmusternEingabe = z.infer<typeof ausmusternSchema>;
+
+/** F-81: nur ADM, Begründung 10–500. */
+export const reaktivierenSchema = z.object({ geraetId: uuid, begruendung: begruendung10 });
+export type ReaktivierenEingabe = z.infer<typeof reaktivierenSchema>;
+
+/** F-83: Baujahr 1900 … aktuelles Jahr (zur Laufzeit). */
+const optionalJahr = z.preprocess(
+  leerZuNull,
+  z.coerce
+    .number({ error: 'Bitte ein Jahr angeben.' })
+    .int('Bitte ein Jahr angeben.')
+    .min(1900, 'Baujahr ab 1900')
+    .refine((j) => j <= new Date().getFullYear(), 'Baujahr nicht in der Zukunft')
+    .nullable(),
+);
+
+/** F-83: änderbare Stammdaten. einsatzort '' = wie Bereich. Gerätegruppe, Bereich, Prüfarten sind nicht änderbar (Q-101). */
+export const stammdatenSchema = z.object({
+  geraetId: uuid,
+  bezeichnung: z.string().trim().min(2, 'Mindestens 2 Zeichen').max(120, 'Höchstens 120 Zeichen'),
+  inventarnummer: optText(40),
+  hersteller: optText(120),
+  typ: optText(120),
+  seriennummer: optText(120),
+  baujahr: optionalJahr,
+  einsatzort: z.preprocess((v) => (v === null || v === undefined ? '' : v), z.enum(['', ...EINSATZORTE])),
+  kategorie: z.enum(GERAETE_KATEGORIEN),
+  folgenBestaetigt: checkbox,
+});
+export type StammdatenEingabe = z.infer<typeof stammdatenSchema>;
+
+/** F-82: 'unbegrenzt' oder 1–30 Jahre. */
+export const aufbewahrungSchema = z
+  .object({
+    modus: z.enum(['unbegrenzt', 'jahre']),
+    jahre: z.preprocess(
+      leerZuUndefined,
+      z.coerce
+        .number({ error: 'Bitte 1 bis 30 Jahre angeben.' })
+        .int('Bitte 1 bis 30 Jahre angeben.')
+        .min(1, 'Bitte 1 bis 30 Jahre angeben.')
+        .max(AUFBEWAHRUNG_MAX_JAHRE, 'Bitte 1 bis 30 Jahre angeben.')
+        .optional(),
+    ),
+  })
+  .refine((v) => v.modus === 'unbegrenzt' || v.jahre !== undefined, { message: 'Bitte 1 bis 30 Jahre angeben.', path: ['jahre'] });
+export type AufbewahrungEingabe = z.infer<typeof aufbewahrungSchema>;
+
+export const DOKUMENT_FEHLT = 'Bitte eine PDF-Datei wählen.';
+export const DOKUMENT_ZU_GROSS = 'Die Datei ist größer als 10 MB.';
+
+/** F-84: Titel leer → Dateiname ohne Endung (dann 3–200, prüft der Dienst); Datei wie Nachweis-PDF. */
+export const dokumentHochladenSchema = z.object({
+  geraetId: uuid,
+  titel: z.preprocess((v) => (v === null || v === undefined ? undefined : v), z.string().trim().max(200, 'Höchstens 200 Zeichen').optional()),
+  datei: z.file({ error: DOKUMENT_FEHLT }).min(1, DOKUMENT_FEHLT).max(DOKUMENT_MAX_BYTES, DOKUMENT_ZU_GROSS),
+});
+export type DokumentHochladenEingabe = z.infer<typeof dokumentHochladenSchema>;

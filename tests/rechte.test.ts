@@ -3,6 +3,7 @@ import {
   can,
   darfAbbestellen,
   darfEinladen,
+  darfExportBereiche,
   darfImportSehen,
   darfVerschieben,
   imGeltungsbereich,
@@ -15,6 +16,7 @@ import {
   MAIL_ART_FUER_ROLLE,
   MAIL_ARTEN,
   ROLLEN,
+  SOFORT_MAIL_ARTEN_FUER_ROLLE,
   type Aktion,
   type MailArt,
   type Rolle,
@@ -52,6 +54,9 @@ const MATRIX: Record<Aktion, Record<Rolle, boolean>> = {
   'benachrichtigung.eigene':{ admin: true, sifa: true,  verantwortlicher: true,  pruefer: true,  mitarbeiter: true },
   'geraet.importieren':     { admin: true, sifa: false, verantwortlicher: true,  pruefer: false, mitarbeiter: false },
   'ki.einstellen':          { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4b
+  'export.erstellen':       { admin: true, sifa: true,  verantwortlicher: true,  pruefer: false, mitarbeiter: false }, // I4c (F-66)
+  'geraet.reaktivieren':    { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4e (F-81)
+  'aufbewahrung.einstellen':{ admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4e (F-82)
 };
 
 describe('can', () => {
@@ -187,5 +192,40 @@ describe('darfImportSehen (F-56)', () => {
       expect(darfImportSehen(s(r), eigener)).toBe(false);
       expect(darfImportSehen(s(r), fremder)).toBe(false);
     }
+  });
+});
+
+describe('darfExportBereiche (F-66)', () => {
+  it('admin und sifa: alle Bereiche', () => {
+    for (const rolle of ['admin', 'sifa'] as const) {
+      expect(darfExportBereiche({ rolle, bereichIds: [] }, ['b1', 'b2'])).toBe(true);
+      expect(darfExportBereiche({ rolle, bereichIds: [] }, [])).toBe(true);
+    }
+  });
+  it('verantwortlicher: nur eigene Bereiche, leere Auswahl erlaubt', () => {
+    const ver = { rolle: 'verantwortlicher' as const, bereichIds: ['b1', 'b2'] };
+    expect(darfExportBereiche(ver, [])).toBe(true);
+    expect(darfExportBereiche(ver, ['b1'])).toBe(true);
+    expect(darfExportBereiche(ver, ['b1', 'b2'])).toBe(true);
+    expect(darfExportBereiche(ver, ['b1', 'b3'])).toBe(false);
+  });
+  it('pruefer und mitarbeiter: nie', () => {
+    for (const rolle of ['pruefer', 'mitarbeiter'] as const) {
+      expect(darfExportBereiche({ rolle, bereichIds: ['b1'] }, [])).toBe(false);
+      expect(darfExportBereiche({ rolle, bereichIds: ['b1'] }, ['b1'])).toBe(false);
+    }
+  });
+});
+
+describe('Sofortmeldung mangel_sofort (F-75, F-78)', () => {
+  it('ist für keine Rolle abbestellbar', () => {
+    for (const rolle of ROLLEN) expect(darfAbbestellen(rolle, 'mangel_sofort')).toBe(false);
+  });
+  it('geht an ADM, SIF, VER, nicht an PRF und MA', () => {
+    expect(SOFORT_MAIL_ARTEN_FUER_ROLLE.admin).toEqual(['mangel_sofort']);
+    expect(SOFORT_MAIL_ARTEN_FUER_ROLLE.sifa).toEqual(['mangel_sofort']);
+    expect(SOFORT_MAIL_ARTEN_FUER_ROLLE.verantwortlicher).toEqual(['mangel_sofort']);
+    expect(SOFORT_MAIL_ARTEN_FUER_ROLLE.pruefer).toEqual([]);
+    expect(SOFORT_MAIL_ARTEN_FUER_ROLLE.mitarbeiter).toEqual([]);
   });
 });
