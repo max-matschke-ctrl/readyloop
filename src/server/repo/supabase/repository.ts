@@ -9,7 +9,6 @@ import {
   DOKUMENT_BUCKET,
   dokumentPfad,
   SPALTEN_I4E,
-  vonGeraetDokument,
   vonStammdaten,
   zuAufbewahrung,
   zuGeraetDokument,
@@ -105,11 +104,18 @@ export function pruefe<T>(antwort: { data: T; error: PgFehler | null }, kontext:
 export interface SupabaseRepositoryOptionen {
   /** Einladung per Service-Role (Standard: src/server/supabase/admin.ts); für Tests ersetzbar. */
   einladen?: Repository['ladeBenutzerEin'];
+  /** Ablage einer geprüften Dokument-PDF per Service-Role (Standard: legeDokumentDateiAb, Q-104); für Tests ersetzbar. */
+  dokumentAblegen?: (pfad: string, inhalt: Uint8Array) => Promise<void>;
 }
 
 async function standardEinladen(daten: { email: string; name: string }) {
   const { ladeBenutzerEinPerServiceRole } = await import('../../supabase/admin');
   return ladeBenutzerEinPerServiceRole(daten);
+}
+
+async function standardDokumentAblegen(pfad: string, inhalt: Uint8Array) {
+  const { legeDokumentDateiAb } = await import('./system-repository');
+  return legeDokumentDateiAb(pfad, inhalt);
 }
 
 export function supabaseRepository(
@@ -118,6 +124,7 @@ export function supabaseRepository(
   optionen: SupabaseRepositoryOptionen = {},
 ): Repository {
   const einladen = optionen.einladen ?? standardEinladen;
+  const dokumentAblegen = optionen.dokumentAblegen ?? standardDokumentAblegen;
   const liste = async <Z>(tabelle: string, spalten: string, filter: [string, unknown][] = []): Promise<Z[]> => {
     let q = client.from(tabelle).select(spalten);
     for (const [s, w] of filter) q = q.eq(s, w);
@@ -687,17 +694,22 @@ export function supabaseRepository(
       return zeilen.map(zuGeraetDokument);
     },
     /**
-     * Erst PDF in den Bucket `dokumente` (Pfad aus neuer UUID, upsert: false), dann die Zeile. Scheitert das Einfügen,
-     * bleibt die Datei verwaist (kein Löschrecht, unschädlich: nur über die Zeile lesbar) und wird geloggt (G-5b).
+     * Q-104: kein direkter Upload. Die Datei ist im Dienst geprüft (%PDF-, Größe, SHA-256) und wird per Service-Role
+     * abgelegt (upsert: false); danach legt die RPC geraet_dokument_anlegen die Zeile an (Rolle ADM/VER-Bereich, Datei
+     * mit dieser Größe muss vorliegen). Scheitert die RPC, bleibt die Datei verwaist (unschädlich: nur über die Zeile
+     * lesbar) und wird geloggt (G-5b).
      */
     async speichereDokument(dokument, inhalt) {
       const pfad = dokumentPfad(dokument);
-      const hoch = await client.storage.from(DOKUMENT_BUCKET).upload(pfad, inhalt, { contentType: 'application/pdf', upsert: false });
-      if (hoch.error) {
-        console.error('supabase dokument-upload', hoch.error.message);
-        throw new RepositoryFehler('Die Datei konnte nicht gespeichert werden.');
-      }
-      const antwort = await client.from('geraet_dokument').insert(vonGeraetDokument(dokument));
+      await dokumentAblegen(pfad, inhalt);
+      const antwort = await client.rpc('geraet_dokument_anlegen', {
+        p_id: dokument.id,
+        p_geraet: dokument.geraetId,
+        p_titel: dokument.titel,
+        p_dateiname: dokument.dateiname,
+        p_groesse: dokument.groesse,
+        p_sha256: dokument.sha256,
+      });
       if (antwort.error) {
         console.error('supabase dokument: Datei verwaist', pfad, antwort.error.code, antwort.error.message);
         throw new RepositoryFehler(pgFehlerText(antwort.error.code, antwort.error.message), antwort.error.code);

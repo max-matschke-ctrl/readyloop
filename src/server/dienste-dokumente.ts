@@ -79,16 +79,21 @@ export async function dokumentHochladen(
   return { ok: true, id, geraetId: geraet.id };
 }
 
+/** Q-104: Auslieferung nur, wenn die Datei mit `%PDF-` beginnt und ihre SHA-256 der Zeile entspricht. */
+export function dokumentUnversehrt(pdf: { inhalt: Uint8Array; sha256: string }): boolean {
+  return istPdf(pdf.inhalt) && sha256Hex(pdf.inhalt) === pdf.sha256;
+}
+
 /** F-84: geraet.lesen + Geltungsbereich (auch bei ausgemustertem Gerät); sonst null. */
 export async function holeDokumentPdf(
   sitzung: Sitzung,
   repo: Repository,
   id: Id,
-): Promise<{ dateiname: string; inhalt: Uint8Array } | null> {
+): Promise<{ dateiname: string; inhalt: Uint8Array; sha256: string } | null> {
   if (!can(sitzung.rolle, 'geraet.lesen')) return null;
   const geladen = await repo.holeDokumentInhalt(id);
   if (!geladen || geladen.dokument.organisationId !== sitzung.organisation.id) return null;
   const [geraet, pruefarten] = await Promise.all([repo.holeGeraet(geladen.dokument.geraetId), repo.listePruefarten(sitzung.organisation.id)]);
   if (!geraet || !geraetSichtbar(sitzung, geraet, pruefarten)) return null;
-  return { dateiname: geladen.dokument.dateiname, inhalt: geladen.inhalt };
+  return { dateiname: geladen.dokument.dateiname, inhalt: geladen.inhalt, sha256: geladen.dokument.sha256 };
 }

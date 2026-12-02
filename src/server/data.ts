@@ -390,7 +390,7 @@ export async function holeAufbewahrung(): Promise<AufbewahrungEinstellung> {
 }
 
 /** Nur für src/app/api/dokumente/[id]/route.ts. geraet.lesen + Geltungsbereich; sonst null (auch ohne Sitzung). */
-export async function holeDokumentPdf(id: Id): Promise<{ dateiname: string; inhalt: Uint8Array } | null> {
+export async function holeDokumentPdf(id: Id): Promise<{ dateiname: string; inhalt: Uint8Array; sha256: string } | null> {
   const sitzung = await leseSitzung();
   if (!sitzung) return null;
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;

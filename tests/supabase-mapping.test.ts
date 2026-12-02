@@ -413,7 +413,11 @@ describe('I4d: Supabase-System-Repository Sofortmeldung (BE-51)', async () => {
   const handler = (a: import('./hilfen/fake-supabase').Aufruf) => {
     switch (a.tabelle) {
       case 'mangel':
-        return { data: a.spalten?.startsWith('id, geraet_id') ? [{ id: mangel.id, geraet_id: geraet.id, erfasst_am: mangel.erfasstAm }] : [m.vonMangel(mangel)] };
+        return {
+          data: a.spalten?.startsWith('id, geraet_id')
+            ? [{ id: mangel.id, geraet_id: geraet.id, erfasst_am: mangel.erfasstAm }]
+            : [{ ...m.vonMangel(mangel), erfasst_rolle: 'verantwortlicher' }],
+        };
       case 'organisation':
         return { data: [{ id: ORG, name: 'Elbtal Fördertechnik GmbH', bg: null }] };
       case 'geraet':
@@ -582,7 +586,7 @@ describe('Mapping und Repository I4e (BE-59)', async () => {
     expect(aufrufe.at(-1)).toMatchObject({ tabelle: 'aufbewahrung_einstellung', op: 'upsert', werte: { organisation_id: ORG, nachweis_aufbewahrung_jahre: 10 }, optionen: { onConflict: 'organisation_id' } });
   });
 
-  it('Repository: Dokument erst Upload in den Bucket dokumente, dann INSERT; Download über die Zeile', async () => {
+  it('Repository: Dokument erst Ablage per Service-Role, dann RPC geraet_dokument_anlegen; Download über die Zeile', async () => {
     const pdf = platzhalterPdf('x');
     const zeile = {
       id: '70000000-0000-4000-8000-000000000001', organisation_id: ORG, geraet_id: GERAET, art: 'betriebsanleitung', titel: 'Anleitung', dateiname: 'a.pdf',
@@ -592,13 +596,15 @@ describe('Mapping und Repository I4e (BE-59)', async () => {
     const { client, aufrufe } = fakeSupabase((a) =>
       a.art === 'download' ? { data: new Blob([new Uint8Array(pdf)]) } : a.tabelle === 'geraet_dokument' && a.op === 'select' ? { data: a.einzeln ? zeile : [zeile] } : { data: null },
     );
-    const repo = supabaseRepository(client, ORG);
+    const abgelegt: [string, Uint8Array][] = [];
+    const repo = supabaseRepository(client, ORG, { dokumentAblegen: async (pfad, inhalt) => void abgelegt.push([pfad, inhalt]) });
     await repo.speichereDokument(m.zuGeraetDokument(zeile as never), pdf, {} as never);
-    expect(aufrufe.map((a) => [a.art, a.tabelle, a.op ?? a.pfad])).toEqual([
-      ['upload', 'dokumente', zeile.pfad],
-      ['from', 'geraet_dokument', 'insert'],
-    ]);
-    expect(aufrufe[0].optionen).toEqual({ contentType: 'application/pdf', upsert: false });
+    // Q-104: Datei per Service-Role, Zeile per RPC; kein Storage-Upload und kein INSERT über den Benutzer-Client.
+    expect(abgelegt).toEqual([[zeile.pfad, pdf]]);
+    expect(aufrufe.map((a) => [a.art, a.name ?? a.tabelle])).toEqual([['rpc', 'geraet_dokument_anlegen']]);
+    expect(aufrufe[0].args).toEqual({
+      p_id: zeile.id, p_geraet: GERAET, p_titel: 'Anleitung', p_dateiname: 'a.pdf', p_groesse: pdf.length, p_sha256: 'a'.repeat(64),
+    });
     const geladen = await repo.holeDokumentInhalt(zeile.id);
     expect(geladen?.inhalt).toEqual(pdf);
     expect(aufrufe.at(-1)).toMatchObject({ art: 'download', tabelle: 'dokumente', pfad: zeile.pfad });

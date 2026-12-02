@@ -29,14 +29,24 @@ function psql(verbindung: string, datei: string, stopp = true): string {
   });
 }
 
-/** Legt `db` neu an, spielt alle Migrationen bis einschließlich `bis` ein und liefert die Zeilen aller Szenarien. */
-export function szenarioZeilen(pg: string, db: string, bis: string, szenarien: readonly string[]): SzenarioZeile[] {
+/**
+ * Legt `db` neu an, spielt alle Migrationen bis einschließlich `bis` ein und liefert die Zeilen aller Szenarien.
+ * `bestand`: Datei, die unmittelbar vor der Migration `bestand.vor` läuft (Altdaten für Backfill-Tests).
+ */
+export function szenarioZeilen(
+  pg: string,
+  db: string,
+  bis: string,
+  szenarien: readonly string[],
+  bestand?: { vor: string; datei: string },
+): SzenarioZeile[] {
   execFileSync('psql', [`${pg} dbname=postgres`, '-q', '-c', `drop database if exists ${db}`, '-c', `create database ${db}`], {
     stdio: 'ignore',
   });
   const ziel = `${pg} dbname=${db}`;
   psql(ziel, 'sql/supabase-stub.sql', false);
   for (const f of readdirSync(MIGRATIONEN).filter((x) => x.endsWith('.sql') && x.split('_')[0] <= bis).sort()) {
+    if (bestand && f.split('_')[0] === bestand.vor) psql(ziel, bestand.datei);
     psql(ziel, path.join('../supabase/migrations', f));
   }
   return szenarien

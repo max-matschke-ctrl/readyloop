@@ -20,11 +20,11 @@ describe('Migration Lebenszyklus (statisch)', () => {
     for (const t of ['export_erstellt', 'stammdaten_geaendert', 'aufbewahrung_eingestellt', 'dokument_hochgeladen']) expect(werte).toContain(t);
   });
 
-  it('Spalten ausgemustert_am/_grund mit Check Status ⇔ Zeitpunkt ⇔ Grund, Grund 10–500', () => {
+  it('Spalten ausgemustert_am/_grund mit Check Status ⇔ Grund, Zeitpunkt nur bei ausgemustert, Grund 10–500', () => {
     expect(klein).toContain('add column ausgemustert_am timestamptz');
     expect(klein).toContain('add column ausgemustert_grund text');
-    expect(klein).toContain("(betriebsstatus = 'ausgemustert') = (ausgemustert_am is not null)");
-    expect(klein).toContain('(ausgemustert_am is null) = (ausgemustert_grund is null)');
+    expect(klein).toContain("(betriebsstatus = 'ausgemustert') = (ausgemustert_grund is not null)");
+    expect(klein).toContain("(ausgemustert_am is null or betriebsstatus = 'ausgemustert')");
     expect(klein).toContain('length(trim(ausgemustert_grund)) between 10 and 500');
   });
 
@@ -90,6 +90,31 @@ describe('Migration Lebenszyklus (statisch)', () => {
 });
 
 const PG = process.env.RL_TEST_PG;
+
+describe('Migration Lebenszyklus: Bestand (statisch)', () => {
+  it('kein geschätzter Zeitpunkt; Zuordnung gelöst', () => {
+    const backfill = klein.split("where betriebsstatus = 'ausgemustert' and ausgemustert_grund is null")[0].split('update public.geraet').at(-1)!;
+    expect(backfill).not.toContain('ausgemustert_am');
+    expect(backfill).not.toContain('angelegt_am');
+    expect(backfill).toContain('zugeordnet_an = null');
+  });
+});
+
+describe.skipIf(!PG)('Migration Lebenszyklus: Bestand gegen Postgres (RL_TEST_PG)', () => {
+  const zeilen = PG
+    ? szenarioZeilen(PG, 'rl_migrationstest_bestand_i4e', '20261206000000', ['sql/rls-szenario-bestand-i4e.sql'], {
+        vor: '20261206000000',
+        datei: 'sql/bestand-vor-i4e.sql',
+      })
+    : [];
+  it('Szenario liefert Fälle', () => {
+    expect(zeilen.length).toBe(5);
+  });
+  it.each(zeilen.map((z) => [z.fall, z] as const))('%s', (_fall, { erwartung, ergebnis }) => {
+    if (erwartung === 'FEHLER') expect(ergebnis).toMatch(/^FEHLER /);
+    else expect(ergebnis).toBe(erwartung);
+  });
+});
 
 describe.skipIf(!PG)('Migration Lebenszyklus gegen Postgres (RL_TEST_PG)', () => {
   const zeilen = PG

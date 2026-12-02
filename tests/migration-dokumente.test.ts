@@ -22,12 +22,12 @@ describe('Migration Dokumente (statisch)', () => {
     expect(tabelle).toContain("pfad = organisation_id::text || '/' || geraet_id::text || '/' || id::text || '.pdf'");
   });
 
-  it('RLS an; SELECT über app.sieht_geraet; INSERT ADM/VER (Bereich) mit hochgeladen_von = auth.uid(); keine UPDATE/DELETE-Policy', () => {
+  it('RLS an; nur SELECT über app.sieht_geraet; kein INSERT für authenticated (Q-104); keine UPDATE/DELETE-Policy', () => {
     expect(klein).toContain('alter table public.geraet_dokument enable row level security');
     expect(klein).toMatch(/for select to authenticated using \(app\.sieht_geraet\(geraet_id\)\)/);
-    expect(klein).toContain('hochgeladen_von = auth.uid()');
-    expect(klein).not.toMatch(/create policy [^;]* for (update|delete|all)/);
-    expect(klein).toContain('revoke update, delete, truncate on public.geraet_dokument from authenticated');
+    expect(klein).not.toMatch(/create policy [^;]* for (insert|update|delete|all)/);
+    expect(klein).toContain('revoke insert, update, delete, truncate on public.geraet_dokument from authenticated');
+    expect(klein).toContain('grant select on public.geraet_dokument to authenticated');
     expect(klein).toContain('revoke all on public.geraet_dokument from anon');
     expect(klein).not.toMatch(/grant [^;]* to [^;]*\banon\b/);
   });
@@ -41,10 +41,21 @@ describe('Migration Dokumente (statisch)', () => {
     for (const k of ["'dokument_hochgeladen'", "'dokumentid'", "'art'", "'titel'", "'dateiname'"]) expect(e).toContain(k);
   });
 
-  it('Bucket dokumente privat, 10 MB, nur PDF; Storage-Policies nur SELECT/INSERT', () => {
+  it('Bucket dokumente privat, 10 MB, nur PDF; Storage-Policy nur SELECT (kein direkter Upload, Q-104)', () => {
     expect(klein).toContain(`values ('dokumente', 'dokumente', false, ${DOKUMENT_MAX_BYTES}, array['application/pdf'])`);
     const policies = [...klein.matchAll(/create policy (dokumente_\w+) on storage\.objects\s+for (\w+)/g)].map((m) => `${m[1]}:${m[2]}`);
-    expect(policies.sort()).toEqual(['dokumente_insert:insert', 'dokumente_select:select']);
+    expect(policies).toEqual(['dokumente_select:select']);
+  });
+
+  it('RPC geraet_dokument_anlegen: security definer, Rolle ADM/VER-Bereich, Datei mit Größe vorhanden, hochgeladen_von = auth.uid()', () => {
+    const r = rumpf('public.geraet_dokument_anlegen');
+    expect(r).toContain('security definer');
+    expect(r).toContain("app.hat_rolle(g.organisation_id, array['admin'])");
+    expect(r).toContain('app.verantwortet_bereich(g.bereich_id)');
+    expect(r).toContain("o.bucket_id = 'dokumente' and o.name = v_pfad");
+    expect(r).toContain("(o.metadata ->> 'size')::bigint = p_groesse");
+    expect(r).toContain('auth.uid());');
+    expect(klein).toContain('revoke execute on function public.geraet_dokument_anlegen(uuid, uuid, text, text, integer, text) from public, anon');
   });
 });
 

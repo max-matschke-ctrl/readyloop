@@ -281,10 +281,11 @@ async function lebenszyklusDetail(
     ausgemustert ? repo.holeAufbewahrung(sitzung.organisation.id) : Promise.resolve(null),
   ]);
   let ausmusterung: GeraetDetail['ausmusterung'] = null;
-  if (ausgemustert && geraet.ausgemustertAm !== null) {
-    const bis = aufbewahrungBis(geraet.ausgemustertAm, aufbewahrung?.jahre ?? null);
+  if (ausgemustert) {
+    // Bestand vor I4e ohne bekannten Zeitpunkt: keine Schätzung, Aufbewahrung unbegrenzt (nie „abgelaufen“).
+    const bis = geraet.ausgemustertAm !== null ? aufbewahrungBis(geraet.ausgemustertAm, aufbewahrung?.jahre ?? null) : 'unbegrenzt';
     ausmusterung = {
-      am: datumVon(geraet.ausgemustertAm),
+      am: geraet.ausgemustertAm !== null ? datumVon(geraet.ausgemustertAm) : null,
       grund: geraet.ausgemustertGrund ?? '',
       aufbewahrungBis: bis,
       nachfristAbgelaufen: nachfristAbgelaufen(bis, heute),

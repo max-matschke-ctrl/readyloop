@@ -68,3 +68,17 @@ select 'ADM liest mail_versand direkt (erw. FEHLER): ' || t($$select * from mail
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select 'Protokoll: Sofort-Versände mit Empfänger und in_summe (erw. true|true|true): ' || q($$select (x -> 'versand' -> 0 ->> 'empfaenger_name' is not null)::text || '|' || bool_and(p ? 'in_summe')::text || '|' || bool_and(p ->> 'art' = 'mangel_sofort')::text from (select mail_protokoll('00000000-0000-0000-0000-0000000000a1', app.heute(), app.heute(), null, 'mangel_sofort') x) s cross join lateral jsonb_array_elements(x -> 'posten') p group by x$$);
 reset role;
+
+\echo '== Rolle des Melders zum Meldezeitpunkt (F-76)'
+select 'Ohne Sitzung erfasst: Rolle unbekannt (erw. -): ' || q($$select erfasst_rolle from mangel where id = '00000000-0000-0000-0000-000000004d01'$$);
+set role authenticated;
+set request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+select 'VER meldet Mangel (erw. OK 1): ' || t($$insert into mangel (id, organisation_id, geraet_id, beschreibung, schwere, termin, verantwortlich_id, erfasst_rolle) values ('00000000-0000-0000-0000-000000004d04','00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-0000000000e3','Sprosse verbogen','gefaehrlich',app.heute(),'33333333-3333-3333-3333-333333333333','admin')$$);
+reset role;
+set request.jwt.claim.sub = '';
+select 'Rolle beim INSERT aus Mitgliedschaft, nicht vorgegeben (erw. verantwortlicher): ' || q($$select erfasst_rolle from mangel where id = '00000000-0000-0000-0000-000000004d04'$$);
+update mitgliedschaft set rolle = 'pruefer' where benutzer_id = '33333333-3333-3333-3333-333333333333' and organisation_id = '00000000-0000-0000-0000-0000000000a1';
+select 'Rollenwechsel ändert gespeicherte Rolle nicht (erw. verantwortlicher): ' || q($$select erfasst_rolle from mangel where id = '00000000-0000-0000-0000-000000004d04'$$);
+select t($$update mangel set erfasst_rolle = 'admin' where id = '00000000-0000-0000-0000-000000004d04'$$);
+select 'Rolle nicht änderbar (erw. verantwortlicher): ' || q($$select erfasst_rolle from mangel where id = '00000000-0000-0000-0000-000000004d04'$$);
+update mitgliedschaft set rolle = 'verantwortlicher' where benutzer_id = '33333333-3333-3333-3333-333333333333' and organisation_id = '00000000-0000-0000-0000-0000000000a1';

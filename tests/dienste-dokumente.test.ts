@@ -100,7 +100,7 @@ describe('holeDokumentPdf (Lesen, Q-103)', () => {
     const r = await hochladen('L-003');
     if (!r.ok) throw new Error(r.fehler);
     for (const rolle of ['admin', 'sifa', 'verantwortlicher'] as const) {
-      expect(await holeDokumentPdf(await sitzung(rolle), repo, r.id)).toEqual({ dateiname: 'Anleitung Regal.pdf', inhalt: PDF });
+      expect(await holeDokumentPdf(await sitzung(rolle), repo, r.id)).toEqual({ dateiname: 'Anleitung Regal.pdf', inhalt: PDF, sha256: sha256Hex(PDF) });
     }
     const p = await hochladen('P-005', 'admin');
     if (!p.ok) throw new Error(p.fehler);

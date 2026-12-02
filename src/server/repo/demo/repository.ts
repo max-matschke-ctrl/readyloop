@@ -240,6 +240,9 @@ export class DemoRepository implements Repository {
   }
   async erfasseMangel({ mangel, ereignis }: Parameters<Repository['erfasseMangel']>[0]) {
     this.stand.maengel.push(kopie(mangel));
+    // F-76: Rolle des Melders zum Meldezeitpunkt festhalten (wie Trigger mangel_erfasst_rolle).
+    const rolle = this.stand.mitgliedschaften.find((m) => m.organisationId === mangel.organisationId && m.benutzerId === mangel.erfasstVon)?.rolle;
+    if (rolle) this.stand.melderRollen = { ...this.stand.melderRollen, [mangel.id]: rolle };
     this.stand.ereignisse.push(kopie(ereignis));
   }
   async aktualisiereMangel({ mangel, ereignis }: Parameters<Repository['aktualisiereMangel']>[0]) {

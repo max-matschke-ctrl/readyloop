@@ -33,6 +33,7 @@ import type {
   Mitgliedschaft,
   Nachweis,
   Organisation,
+  Rolle,
   PruefErgebnis,
   Standort,
   Uebernahme,
@@ -72,6 +73,8 @@ export interface DemoStand {
   aufbewahrungen: AufbewahrungEinstellung[];
   dokumente: GeraetDokument[];
   dokumentInhalte: Map<Id, Uint8Array>;
+  // F-76 (wie mangel.erfasst_rolle): Rolle des Melders zum Meldezeitpunkt je Mangel-ID; fehlt = unbekannt
+  melderRollen?: Record<Id, Rolle>;
 }
 
 /** I4b (F-63): wie Tabelle ki_aufruf – ohne Benutzer. */
@@ -787,5 +790,11 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
     aufbewahrungen: [],
     dokumente: [],
     dokumentInhalte: new Map(),
+    melderRollen: Object.fromEntries(
+      maengel.flatMap((m) => {
+        const r = mitgliedschaften.find((x) => x.organisationId === m.organisationId && x.benutzerId === m.erfasstVon)?.rolle;
+        return r ? [[m.id, r] as const] : [];
+      }),
+    ),
   };
 }

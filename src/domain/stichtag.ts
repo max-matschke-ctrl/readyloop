@@ -233,7 +233,9 @@ export function standZumStichtag(e: StichtagEingabe, stichtag: IsoDate): Stichta
     const aus = ereignisse
       .filter((x) => x.typ === 'betriebsstatus_geaendert' && x.daten.neu === 'ausgemustert' && zeitwert(x.zeitpunkt) <= ende)
       .sort(nachZeitAbsteigend)[0];
-    ausgemustertAm = aus ? datumBerlin(aus.zeitpunkt) : null;
+    // Ohne Ereignis (z. B. Altdaten): Zeitpunkt aus dem Gerät, falls bekannt und nicht nach dem Stichtag.
+    const ausGeraet = g.betriebsstatus === 'ausgemustert' && g.ausgemustertAm && zeitwert(g.ausgemustertAm) <= ende ? g.ausgemustertAm : null;
+    ausgemustertAm = aus ? datumBerlin(aus.zeitpunkt) : ausGeraet ? datumBerlin(ausGeraet) : null;
   }
 
   const freigegeben = new Set(e.katalog.filter((k) => k.freigabestatus === 'freigegeben').map((k) => k.schluessel));
@@ -316,7 +318,9 @@ export function standZumStichtag(e: StichtagEingabe, stichtag: IsoDate): Stichta
     bereichAmStichtag: bereichIdAmS !== g.bereichId ? { id: bereichIdAmS, name: bereichName(bereichIdAmS) } : null,
     betriebsstatus,
     ausgemustertAm,
-    aufbewahrungBis: ausgemustertAm !== null ? aufbewahrungBisAus(ausgemustertAm, e.aufbewahrungJahre) : null,
+    // ausgemustert ohne bekannten Zeitpunkt (Bestand vor I4e): unbegrenzt, keine Schätzung
+    aufbewahrungBis:
+      betriebsstatus !== 'ausgemustert' ? null : ausgemustertAm !== null ? aufbewahrungBisAus(ausgemustertAm, e.aufbewahrungJahre) : 'unbegrenzt',
     gesamtStatus: gesamt.status,
     gesamtStatusGrund: gesamt.grund,
     naechsteFaelligkeit: naechsteFaelligkeit(pruefarten.map((p) => p.status)),

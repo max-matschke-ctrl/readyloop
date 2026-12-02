@@ -9,7 +9,7 @@ export type LaufMitglied = PlanMitglied;
 export interface MangelSofortEingabe {
   organisation: Organisation;
   mangel: Pick<Mangel, 'id' | 'geraetId' | 'geraetPruefartId' | 'schwere' | 'status' | 'erfasstVon' | 'erfasstAm'>;
-  melderRolle: Rolle; // Rolle der Mitgliedschaft des Erfassers (Name wird nie übergeben)
+  melderRolle: Rolle | null; // Rolle des Erfassers zum Meldezeitpunkt (Name wird nie übergeben); null = unbekannt
   geraet: Pick<Geraet, 'id' | 'bezeichnung' | 'inventarnummer' | 'bereichId' | 'betriebsstatus'>;
   bereich: Bereich;
   pruefartBezeichnung: string | null;

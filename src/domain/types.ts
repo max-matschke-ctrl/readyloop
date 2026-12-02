@@ -379,7 +379,7 @@ export interface Geraet {
   angelegtAm: IsoDateTime;
   zugeordnetAn: Id | null; // Benutzer-ID eines Mitarbeiters; nur kategorie 'personenbezogen' (F-22)
   importId: Id | null; // I4a: gesetzt nur bei Anlage durch Import
-  ausgemustertAm: IsoDateTime | null; // I4e (F-79): gesetzt ⇔ betriebsstatus 'ausgemustert'
+  ausgemustertAm: IsoDateTime | null; // I4e (F-79): nur bei 'ausgemustert'; null dort = Bestand vor I4e, Zeitpunkt unbekannt
   ausgemustertGrund: string | null; // I4e (F-79): gesetzt ⇔ betriebsstatus 'ausgemustert'
 }
 
@@ -1645,6 +1645,8 @@ export const MANGEL_SOFORT_BEGRUENDUNG =
 export const MANGEL_GEMELDET_MIT_MAIL =
   'Mangel gemeldet. Der Verantwortliche erhält sofort eine E-Mail. Bei unmittelbarer Gefahr bitte zusätzlich direkt Bescheid geben.';
 
+/** F-76: Rolle des Melders unbekannt (ohne Sitzung erfasst, Mitgliedschaft fehlt). */
+export const MELDER_UNBEKANNT = 'Mitglied des Betriebs';
 /** F-76: Rolle statt Name in der Sofortmail. */
 export const MELDER_ROLLE_LABEL: Record<Rolle, string> = {
   admin: 'Admin',
@@ -1678,7 +1680,7 @@ export interface LebenszyklusFolgen {
 }
 
 export interface Ausmusterung {
-  am: IsoDate;
+  am: IsoDate | null; // null = vor I4e ausgemustert, Zeitpunkt unbekannt (Aufbewahrung dann unbegrenzt)
   grund: string;
   aufbewahrungBis: IsoDate | 'unbegrenzt';
   nachfristAbgelaufen: boolean;

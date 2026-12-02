@@ -231,8 +231,7 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
     const organisation = s.organisationen.find((o) => o.id === organisationId);
     const geraet = s.geraete.find((g) => g.id === mangel.geraetId && g.organisationId === organisationId);
     const bereich = geraet ? s.bereiche.find((b) => b.id === geraet.bereichId && b.organisationId === organisationId) : undefined;
-    const melder = s.mitgliedschaften.find((m) => m.organisationId === organisationId && m.benutzerId === mangel.erfasstVon);
-    if (!organisation || !geraet || !bereich || !melder) return null;
+    if (!organisation || !geraet || !bereich) return null;
     const pruefart = mangel.geraetPruefartId ? s.pruefarten.find((p) => p.id === mangel.geraetPruefartId) : undefined;
     const benutzer = new Map(s.benutzer.map((b) => [b.id, b]));
     const mitglieder: LaufMitglied[] = s.mitgliedschaften
@@ -257,7 +256,7 @@ export class DemoSystemRepository implements ErinnerungsSystemRepository {
         erfasstVon: mangel.erfasstVon,
         erfasstAm: mangel.erfasstAm,
       },
-      melderRolle: melder.rolle,
+      melderRolle: s.melderRollen?.[mangel.id] ?? null, // F-76: zum Meldezeitpunkt; fehlt = unbekannt
       geraet: { id: geraet.id, bezeichnung: geraet.bezeichnung, inventarnummer: geraet.inventarnummer, bereichId: geraet.bereichId, betriebsstatus: geraet.betriebsstatus },
       bereich,
       pruefartBezeichnung: pruefart?.bezeichnung ?? null,

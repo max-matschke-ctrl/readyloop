@@ -11,6 +11,7 @@ import {
   MAIL_MAX_POSTEN,
   MANGEL_SOFORT_BEGRUENDUNG,
   MELDER_ROLLE_LABEL,
+  MELDER_UNBEKANNT,
   PFLICHTMAIL_BEGRUENDUNG,
   POSTEN_ROLLE_LABEL,
   ROLLE_LABEL,
@@ -556,7 +557,7 @@ export interface MangelSofortKontext {
   pruefartBezeichnung: string | null;
   mangelId: Id;
   gemeldetAm: IsoDateTime;
-  melderRolle: Rolle;
+  melderRolle: Rolle | null; // null = unbekannt → MELDER_UNBEKANNT
   siteUrl: string;
   versandId: Id;
 }
@@ -600,7 +601,7 @@ export function renderMangelSofort(mail: MangelSofortMail, kontext: MangelSofort
   const inventar = kontext.geraet.inventarnummer ? einzeilig(kontext.geraet.inventarnummer) : null;
   const pruefart = kontext.pruefartBezeichnung ? einzeilig(kontext.pruefartBezeichnung) : null;
   const zeit = meldeZeitText(kontext.gemeldetAm);
-  const melder = MELDER_ROLLE_LABEL[kontext.melderRolle];
+  const melder = kontext.melderRolle ? MELDER_ROLLE_LABEL[kontext.melderRolle] : MELDER_UNBEKANNT;
   const betreff = sofortBetreff(betrieb, bezeichnung);
   const vorschau = kuerze(
     einzeilig(`${bezeichnung} (${bereich}): Gefährlicher Mangel gemeldet. Gerät nicht verwenden lassen und Mangel bearbeiten.`),

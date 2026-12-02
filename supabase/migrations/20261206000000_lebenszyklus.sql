@@ -30,15 +30,19 @@ alter table public.geraet
   add column ausgemustert_am timestamptz,
   add column ausgemustert_grund text;
 
--- Bestand: vor I4e konnte nur die Plattform ausmustern – Zeitpunkt = Anlage, Grund als Platzhalter (vor dem Check).
+-- Bestand: vor I4e konnte nur die Plattform ausmustern. Der Zeitpunkt ist unbekannt – ausgemustert_am bleibt null
+-- (kein geschätztes Datum; Aufbewahrung gilt dann als unbegrenzt), Grund als Platzhalter (vor dem Check).
+-- Zuordnung lösen (wie geraet_ausmustern), damit der Austritt eines Mitarbeiters nicht am P0001 des Gerätetriggers
+-- scheitert. Läuft vor dem neuen app.geraet_aenderung (alter Trigger erlaubt das ohne auth.uid()).
 update public.geraet
-set ausgemustert_am = angelegt_am, ausgemustert_grund = 'Ausgemustert vor Inkrement 4 (Bestand)'
-where betriebsstatus = 'ausgemustert' and ausgemustert_am is null;
+set ausgemustert_grund = 'Ausgemustert vor Inkrement 4 (Bestand, Zeitpunkt unbekannt)', zugeordnet_an = null
+where betriebsstatus = 'ausgemustert' and ausgemustert_grund is null;
 
+-- ausgemustert ⇔ Grund gesetzt; ausgemustert_am nur bei ausgemustert (null = Bestand, Zeitpunkt unbekannt).
 alter table public.geraet
   add constraint geraet_ausgemustert check (
-    (betriebsstatus = 'ausgemustert') = (ausgemustert_am is not null)
-    and (ausgemustert_am is null) = (ausgemustert_grund is null)
+    (betriebsstatus = 'ausgemustert') = (ausgemustert_grund is not null)
+    and (ausgemustert_am is null or betriebsstatus = 'ausgemustert')
   ),
   add constraint geraet_ausgemustert_grund_laenge check (
     ausgemustert_grund is null or length(trim(ausgemustert_grund)) between 10 and 500
@@ -519,3 +523,16 @@ revoke execute on function public.geraet_reaktivieren(uuid, text) from public, a
 revoke execute on function public.geraet_stammdaten_speichern(uuid, jsonb, boolean) from public, anon;
 grant execute on function public.geraet_ausmustern(uuid, text), public.geraet_reaktivieren(uuid, text),
   public.geraet_stammdaten_speichern(uuid, jsonb, boolean) to authenticated;
+
+-- Review I4: Neue Geräte entstehen nie ausgemustert (nur über geraet_ausmustern)
+create or replace function app.geraet_neu_nicht_ausgemustert()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if new.betriebsstatus = 'ausgemustert' or new.ausgemustert_am is not null or new.ausgemustert_grund is not null then
+    raise exception 'Ein neues Gerät kann nicht ausgemustert angelegt werden.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger geraet_neu_nicht_ausgemustert before insert on public.geraet
+  for each row execute function app.geraet_neu_nicht_ausgemustert();
+revoke execute on function app.geraet_neu_nicht_ausgemustert() from public, anon;

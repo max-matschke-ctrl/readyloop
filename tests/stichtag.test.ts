@@ -360,6 +360,19 @@ describe('Existenz und Ausmusterung', () => {
     expect(stand(e, '2026-11-24')).toMatchObject({ betriebsstatus: 'in_betrieb', ausgemustertAm: null, aufbewahrungBis: null });
     expect(stand({ ...e, aufbewahrungJahre: null }, '2026-11-26').aufbewahrungBis).toBe('unbegrenzt');
   });
+
+  it('ohne Ereignis: Zeitpunkt aus dem Gerät; unbekannter Zeitpunkt (Bestand) → unbegrenzt, keine Schätzung', () => {
+    const mitDatum = eingabe({
+      geraet: geraet({ betriebsstatus: 'ausgemustert', ausgemustertAm: '2026-11-25T09:00:00.000Z', ausgemustertGrund: 'Gerät verschrottet' }),
+      aufbewahrungJahre: 10,
+    });
+    expect(stand(mitDatum, '2026-11-26')).toMatchObject({ ausgemustertAm: '2026-11-25', aufbewahrungBis: '2036-11-25' });
+    const bestand = eingabe({
+      geraet: geraet({ betriebsstatus: 'ausgemustert', ausgemustertAm: null, ausgemustertGrund: 'Ausgemustert vor Inkrement 4 (Bestand, Zeitpunkt unbekannt)' }),
+      aufbewahrungJahre: 1,
+    });
+    expect(stand(bestand, '2026-11-26')).toMatchObject({ betriebsstatus: 'ausgemustert', ausgemustertAm: null, aufbewahrungBis: 'unbegrenzt' });
+  });
 });
 
 describe('Katalog-Entwurf und Gruppe', () => {

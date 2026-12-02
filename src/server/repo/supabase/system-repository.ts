@@ -11,10 +11,12 @@ import {
   type Benutzer,
   type Ereignis,
   type Id,
+  type Rolle,
   type IsoDate,
 } from '@/domain/types';
 import type { ErinnerungsSystemRepository, LaufDaten, MangelSofortDaten } from '../types';
 import {
+  DOKUMENT_BUCKET,
   RepositoryFehler,
   SPALTEN,
   SPALTEN_I3,
@@ -254,9 +256,9 @@ export function supabaseSystemRepository(client: SupabaseClient): ErinnerungsSys
 
     async holeMangelSofortDaten(org: Id, mangelId: Id): Promise<MangelSofortDaten | null> {
       const [mangelZeile] = (pruefe(
-        await client.from('mangel').select(SPALTEN.mangel).eq('organisation_id', org).eq('id', mangelId),
+        await client.from('mangel').select(`${SPALTEN.mangel}, erfasst_rolle`).eq('organisation_id', org).eq('id', mangelId),
         'mangel lesen (System)',
-      ) ?? []) as MangelZeile[];
+      ) ?? []) as (MangelZeile & { erfasst_rolle?: Rolle | null })[];
       if (!mangelZeile) return null;
       const mangel = zuMangel(mangelZeile);
       const [orgZeilen, geraete, mitglieder, verantwortung] = await Promise.all([
@@ -281,8 +283,8 @@ export function supabaseSystemRepository(client: SupabaseClient): ErinnerungsSys
       const einstellung = ((pruefe(einstellungen, 'erinnerung_einstellung lesen (System)') ?? []) as ErinnerungEinstellungZeile[])[0];
       const pruefart = ((pruefe(pruefarten, 'geraet_pruefart lesen (System)') ?? []) as PruefartZeile[])[0];
 
-      const melder = mitglieder.find((m) => m.benutzer_id === mangel.erfasstVon);
-      if (!melder) return null;
+      // F-76: Rolle zum Meldezeitpunkt (mangel.erfasst_rolle), nicht die heutige Mitgliedschaft; fehlt sie → unbekannt.
+      const melderRolle = mangelZeile.erfasst_rolle ?? null;
       const bereicheJe = new Map<Id, Id[]>();
       for (const v of verantwortung) bereicheJe.set(v.mitgliedschaft_id, [...(bereicheJe.get(v.mitgliedschaft_id) ?? []), v.bereich_id]);
       const aktive: LaufMitglied[] = mitglieder
@@ -313,7 +315,7 @@ export function supabaseSystemRepository(client: SupabaseClient): ErinnerungsSys
           erfasstVon: mangel.erfasstVon,
           erfasstAm: mangel.erfasstAm,
         },
-        melderRolle: melder.rolle,
+        melderRolle,
         geraet: { id: geraet.id, bezeichnung: geraet.bezeichnung, inventarnummer: geraet.inventarnummer, bereichId: geraet.bereichId, betriebsstatus: geraet.betriebsstatus },
         bereich: zuBereich(bereichZeile),
         pruefartBezeichnung: pruefart ? zuPruefart(pruefart).bezeichnung : null,
@@ -350,4 +352,23 @@ export function supabaseSystemRepository(client: SupabaseClient): ErinnerungsSys
 export async function standardSystemRepository(): Promise<ErinnerungsSystemRepository> {
   const { erzeugeSystemClient } = await import('../../supabase/system');
   return supabaseSystemRepository(erzeugeSystemClient());
+}
+
+/**
+ * Q-104 (F-84): Ablage einer serverseitig geprüften Betriebsanleitung (PDF-Signatur, Größe, SHA-256 in
+ * dienste-dokumente.ts) im privaten Bucket `dokumente`. authenticated hat dort kein INSERT; die Zeile legt danach die
+ * RPC geraet_dokument_anlegen mit dem Benutzer-Client an (Rollenprüfung, Datei muss mit dieser Größe vorliegen).
+ * Pfad nur in der Form {organisation_id}/{geraet_id}/{dokument_id}.pdf, nie überschreibend.
+ */
+export async function legeDokumentDateiAb(pfad: string, inhalt: Uint8Array): Promise<void> {
+  const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  if (!new RegExp(`^${uuid}/${uuid}/${uuid}\\.pdf$`).test(pfad)) throw new RepositoryFehler('Ungültiger Dokumentpfad.');
+  const { erzeugeSystemClient } = await import('../../supabase/system');
+  const hoch = await erzeugeSystemClient()
+    .storage.from(DOKUMENT_BUCKET)
+    .upload(pfad, inhalt, { contentType: 'application/pdf', upsert: false });
+  if (hoch.error) {
+    console.error('supabase dokument-upload', hoch.error.message);
+    throw new RepositoryFehler('Die Datei konnte nicht gespeichert werden.');
+  }
 }

@@ -4,8 +4,11 @@
 --   * Dokumente sind unveränderlich und nicht löschbar (Q-102) – UPDATE/DELETE per Trigger verboten, auch für service_role.
 --   * Höchstens 10 je Gerät; nicht an ausgemusterten Geräten (F-80); nur PDF bis 10 MB (Bucket und Check).
 --   * Lesen wie die Geräteakte (app.sieht_geraet: ADM/SIF, VER im Bereich, PRF mit zugewiesener Prüfart); MA und anon nie.
---   * Datei im privaten Bucket `dokumente`, Pfad {organisation_id}/{geraet_id}/{dokument_id}.pdf. Upload vor dem INSERT;
---     verwaiste Dateien ohne Zeile sind unschädlich (nur über die Zeile lesbar).
+--   * Datei im privaten Bucket `dokumente`, Pfad {organisation_id}/{geraet_id}/{dokument_id}.pdf. Kein direkter Upload
+--     (Q-104): Der Server prüft PDF-Signatur, Größe und SHA-256 und legt die Datei mit service_role ab; danach legt
+--     die RPC geraet_dokument_anlegen (security definer, Rollenprüfung ADM/VER-Bereich) die Zeile an. authenticated
+--     hat weder Storage-INSERT im Bucket noch INSERT auf geraet_dokument. Verwaiste Dateien ohne Zeile sind
+--     unschädlich (nur über die Zeile lesbar).
 
 -- =====================================================================
 -- Tabelle geraet_dokument
@@ -32,19 +35,12 @@ create index on public.geraet_dokument (organisation_id, geraet_id);
 alter table public.geraet_dokument enable row level security;
 
 revoke all on public.geraet_dokument from anon;
-revoke update, delete, truncate on public.geraet_dokument from authenticated;
-grant select, insert on public.geraet_dokument to authenticated;
+revoke insert, update, delete, truncate on public.geraet_dokument from authenticated;
+grant select on public.geraet_dokument to authenticated;
 
+-- Nur SELECT-Policy. Anlegen ausschließlich über public.geraet_dokument_anlegen (Q-104: kein direkter Upload).
 create policy geraet_dokument_select on public.geraet_dokument
   for select to authenticated using (app.sieht_geraet(geraet_id));
-create policy geraet_dokument_insert on public.geraet_dokument
-  for insert to authenticated with check (
-    hochgeladen_von = auth.uid()
-    and (
-      app.hat_rolle(organisation_id, array['admin'])
-      or (app.hat_rolle(organisation_id, array['verantwortlicher']) and app.verantwortet_geraet(geraet_id))
-    )
-  );
 
 -- Stempel, Grenze je Gerät (Sperre gegen parallele Uploads), nicht ausgemustert (F-80).
 create or replace function app.geraet_dokument_pruefen()
@@ -104,23 +100,45 @@ create policy dokumente_select on storage.objects
     )
   );
 
--- Hochladen (vor dem INSERT) nur in den Ordner eines Geräts, an das der Nutzer Dokumente hängen darf; Dateiname = UUID.pdf.
-create policy dokumente_insert on storage.objects
-  for insert to authenticated with check (
-    bucket_id = 'dokumente'
-    and objects.name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$'
-    and exists (
-      select 1 from public.geraet g
-      where g.id = app.uuid_oder_null((storage.foldername(objects.name))[2])
-        and g.organisation_id = app.uuid_oder_null((storage.foldername(objects.name))[1])
-        and g.betriebsstatus <> 'ausgemustert'
-        and (
-          app.hat_rolle(g.organisation_id, array['admin'])
-          or (app.hat_rolle(g.organisation_id, array['verantwortlicher']) and app.verantwortet_bereich(g.bereich_id))
-        )
-    )
-  );
+-- Keine INSERT-Policy (Q-104): Dateien legt nur der Server nach der PDF-Prüfung mit service_role ab.
 -- Keine UPDATE-/DELETE-Policies auf storage.objects für den Bucket: Dokumente sind unveränderlich (Q-102).
+
+-- =====================================================================
+-- RPC geraet_dokument_anlegen (F-84, Q-104): nach serverseitiger Prüfung und Ablage der Datei.
+-- Rolle wie bisher die INSERT-Policy: ADM oder VER mit Verantwortung für den Bereich des Geräts.
+-- Die Datei muss im Bucket unter dem abgeleiteten Pfad liegen und die angegebene Größe haben.
+-- Stempel, Grenze, Ausmusterung und Ereignis wie bisher über die Trigger.
+-- =====================================================================
+
+create or replace function public.geraet_dokument_anlegen(
+  p_id uuid, p_geraet uuid, p_titel text, p_dateiname text, p_groesse integer, p_sha256 text)
+returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  g public.geraet;
+  v_pfad text;
+begin
+  if auth.uid() is null or p_id is null then
+    raise exception 'Keine Berechtigung' using errcode = '42501';
+  end if;
+  select * into g from public.geraet where id = p_geraet;
+  if not found or not (app.hat_rolle(g.organisation_id, array['admin'])
+                       or (app.hat_rolle(g.organisation_id, array['verantwortlicher'])
+                           and app.verantwortet_bereich(g.bereich_id))) then
+    raise exception 'Gerät nicht gefunden oder keine Berechtigung' using errcode = '42501';
+  end if;
+  v_pfad := g.organisation_id::text || '/' || g.id::text || '/' || p_id::text || '.pdf';
+  if not exists (
+    select 1 from storage.objects o
+    where o.bucket_id = 'dokumente' and o.name = v_pfad
+      and (o.metadata ->> 'size') ~ '^[0-9]+$' and (o.metadata ->> 'size')::bigint = p_groesse
+  ) then
+    raise exception 'Die Datei fehlt oder passt nicht zur Angabe.' using errcode = '23514';
+  end if;
+  insert into public.geraet_dokument (id, organisation_id, geraet_id, titel, dateiname, groesse, sha256, pfad, hochgeladen_von)
+  values (p_id, g.organisation_id, g.id, p_titel, p_dateiname, p_groesse, p_sha256, v_pfad, auth.uid());
+  return p_id;
+end;
+$$;
 
 -- =====================================================================
 -- Rechte
@@ -128,3 +146,5 @@ create policy dokumente_insert on storage.objects
 
 revoke execute on function app.geraet_dokument_pruefen() from public, anon;
 revoke execute on function app.geraet_dokument_ereignis() from public, anon;
+revoke execute on function public.geraet_dokument_anlegen(uuid, uuid, text, text, integer, text) from public, anon;
+grant execute on function public.geraet_dokument_anlegen(uuid, uuid, text, text, integer, text) to authenticated;

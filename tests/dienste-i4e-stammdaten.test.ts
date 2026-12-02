@@ -189,4 +189,16 @@ describe('Aufbewahrungs-Nachfrist (US-65, F-82)', () => {
     expect(d.ausmusterung).toMatchObject({ aufbewahrungBis: '2027-12-01', nachfristAbgelaufen: true });
     expect(d.nachweise.length).toBeGreaterThan(0);
   });
+
+  it('Bestand vor I4e ohne Zeitpunkt: am null, Aufbewahrung unbegrenzt, nie abgelaufen', async () => {
+    const l008 = await geraetVon('L-008');
+    const g = demoStandVon(repo).geraete.find((x) => x.id === l008.id)!;
+    Object.assign(g, { betriebsstatus: 'ausgemustert', ausgemustertAm: null, ausgemustertGrund: 'Ausgemustert vor Inkrement 4 (Bestand, Zeitpunkt unbekannt)' });
+    await aufbewahrungSetzen(await sitzung('admin'), repo, 1, JETZT);
+    const spaeter = '2040-01-01';
+    const d = (await holeGeraetDetail(await sitzung('sifa'), repo, spaeter, l008.id, new Date(`${spaeter}T09:00:00Z`)))!;
+    expect(d.ausmusterung).toEqual({
+      am: null, grund: 'Ausgemustert vor Inkrement 4 (Bestand, Zeitpunkt unbekannt)', aufbewahrungBis: 'unbegrenzt', nachfristAbgelaufen: false,
+    });
+  });
 });

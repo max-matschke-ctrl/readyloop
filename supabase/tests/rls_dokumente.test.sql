@@ -2,7 +2,7 @@
 -- Lokal ohne pgTAP laufen dieselben Fälle (und mehr) über tests/sql/rls-szenario-dokumente.sql (RL_TEST_PG).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 -- Testdaten als Service (RLS umgangen)
 insert into auth.users (id, email) values
@@ -33,18 +33,25 @@ insert into public.geraet_pruefart (id, organisation_id, geraet_id, bezeichnung,
 select ok((select relrowsecurity from pg_class where oid = 'public.geraet_dokument'::regclass), 'RLS an');
 select is((select public from storage.buckets where id = 'dokumente'), false, 'Bucket dokumente privat');
 
+-- Server legt Dateien nach der PDF-Prüfung ab (service_role; hier als Plattform).
+insert into storage.objects (bucket_id, name, metadata)
+select 'dokumente', '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000004f01/00000000-0000-0000-0000-0000000e00' || lpad(n::text, 2, '0') || '.pdf',
+       '{"size": 100}'::jsonb
+from generate_series(1, 11) n;
+insert into storage.objects (bucket_id, name, metadata) values
+  ('dokumente', '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000004f02/00000000-0000-0000-0000-00000000df02.pdf', '{"size": 100}');
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}';
-select lives_ok($$insert into public.geraet_dokument (id, organisation_id, geraet_id, titel, dateiname, groesse, sha256, pfad, hochgeladen_von)
-  values ('00000000-0000-0000-0000-00000000df01', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000004f01',
-          'Betriebsanleitung', 'anleitung.pdf', 2097152, repeat('a', 64),
-          '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000004f01/00000000-0000-0000-0000-00000000df01.pdf',
-          '33333333-3333-3333-3333-333333333333')$$, 'VER Lager lädt für Lager hoch');
 select throws_ok($$insert into public.geraet_dokument (id, organisation_id, geraet_id, titel, dateiname, groesse, sha256, pfad, hochgeladen_von)
-  values ('00000000-0000-0000-0000-00000000df02', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000004f02',
-          'Betriebsanleitung', 'presse.pdf', 100, repeat('a', 64),
-          '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000004f02/00000000-0000-0000-0000-00000000df02.pdf',
-          '33333333-3333-3333-3333-333333333333')$$, '42501', null, 'VER für Produktion → Fehler');
+  values ('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000004f01',
+          'Betriebsanleitung', 'anleitung.pdf', 100, repeat('a', 64),
+          '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000004f01/00000000-0000-0000-0000-0000000e0001.pdf',
+          '33333333-3333-3333-3333-333333333333')$$, '42501', null, 'direkter INSERT → Fehler (Q-104)');
+select lives_ok($$select public.geraet_dokument_anlegen('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-000000004f01',
+  'Betriebsanleitung', 'anleitung.pdf', 100, repeat('a', 64))$$, 'VER Lager legt über RPC an');
+select throws_ok($$select public.geraet_dokument_anlegen('00000000-0000-0000-0000-00000000df02', '00000000-0000-0000-0000-000000004f02',
+  'Betriebsanleitung', 'presse.pdf', 100, repeat('a', 64))$$, '42501', null, 'VER für Produktion → Fehler');
 select throws_ok($$delete from public.geraet_dokument where id = '00000000-0000-0000-0000-00000000df01'$$, null, null, 'DELETE → Fehler');
 
 set local request.jwt.claims = '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}';
@@ -55,16 +62,11 @@ set local request.jwt.claims = '{"sub":"66666666-6666-6666-6666-666666666666","r
 select is((select count(*)::int from public.geraet_dokument), 0, 'MA: 0 Zeilen');
 
 set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
-select lives_ok($$insert into public.geraet_dokument (id, organisation_id, geraet_id, titel, dateiname, groesse, sha256, pfad, hochgeladen_von)
-  select x.id, '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000004f01', 'Anleitung ' || x.n, 'teil.pdf', 100,
-         repeat('b', 64), '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000004f01/' || x.id || '.pdf',
-         '11111111-1111-1111-1111-111111111111'
-  from (select gen_random_uuid() as id, n from generate_series(1, 9) n) x$$, 'zehn Dokumente erlaubt');
-select throws_ok($$insert into public.geraet_dokument (id, organisation_id, geraet_id, titel, dateiname, groesse, sha256, pfad, hochgeladen_von)
-  values ('00000000-0000-0000-0000-00000000df11', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-000000004f01',
-          'Anleitung elf', 'elf.pdf', 100, repeat('b', 64),
-          '00000000-0000-0000-0000-0000000000a1/00000000-0000-0000-0000-000000004f01/00000000-0000-0000-0000-00000000df11.pdf',
-          '11111111-1111-1111-1111-111111111111')$$, '23514', null, 'elftes Dokument → Fehler');
+select lives_ok($$select count(public.geraet_dokument_anlegen(('00000000-0000-0000-0000-0000000e00' || lpad(n::text, 2, '0'))::uuid,
+  '00000000-0000-0000-0000-000000004f01', 'Anleitung ' || n, 'teil.pdf', 100, repeat('b', 64))) from generate_series(2, 10) n$$,
+  'zehn Dokumente erlaubt');
+select throws_ok($$select public.geraet_dokument_anlegen('00000000-0000-0000-0000-0000000e0011', '00000000-0000-0000-0000-000000004f01',
+  'Anleitung elf', 'elf.pdf', 100, repeat('b', 64))$$, '23514', null, 'elftes Dokument → Fehler');
 
 reset role;
 select is((select count(*)::int from public.ereignis where typ = 'dokument_hochgeladen'), 10, 'Ereignis je Dokument');

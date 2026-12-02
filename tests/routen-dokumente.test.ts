@@ -64,6 +64,7 @@ describe('GET /api/dokumente/[id]', () => {
     expect(r.headers.get('content-type')).toBe('application/pdf');
     expect(r.headers.get('cache-control')).toBe('private, no-store');
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(r.headers.get('content-security-policy')).toBe('sandbox');
     expect(r.headers.get('content-disposition')).toBe(
       `inline; filename="Anleitung Hebeb_hne.pdf"; filename*=UTF-8''${encodeURIComponent('Anleitung Hebebühne.pdf')}`,
     );
@@ -99,6 +100,21 @@ describe('GET /api/dokumente/[id]', () => {
     als('admin');
     const id = await hochladen('P-005');
     als('verantwortlicher');
+    expect((await hole(id)).status).toBe(404);
+  });
+
+  it('Q-104: Datei ohne %PDF- oder mit abweichender SHA-256 → 404, nichts ausgeliefert', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    als('admin');
+    const id = await hochladen('L-001');
+    const inhalte = demoStandVon(demoRepository(heuteBerlin())).dokumentInhalte;
+    const geaendert = new Uint8Array(PDF);
+    geaendert[geaendert.length - 1] ^= 0xff;
+    inhalte.set(id, geaendert);
+    const sha = await hole(id);
+    expect(sha.status).toBe(404);
+    expect(sha.headers.get('content-security-policy')).toBe('sandbox');
+    inhalte.set(id, new TextEncoder().encode('<html><script>alert(1)</script></html>'));
     expect((await hole(id)).status).toBe(404);
   });
 });

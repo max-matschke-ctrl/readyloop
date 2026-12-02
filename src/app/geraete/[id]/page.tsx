@@ -198,7 +198,9 @@ export default async function GeraetDetailSeite({ params, searchParams }: { para
                     {ausmusterung.nachfristAbgelaufen ? (
                       `${NACHFRIST_ABGELAUFEN_HINWEIS}.`
                     ) : ausmusterung.aufbewahrungBis === 'unbegrenzt' ? (
-                      'Nachweise aufzubewahren: unbegrenzt.'
+                      ausmusterung.am === null
+                        ? 'Nachweise aufzubewahren: unbegrenzt (Zeitpunkt der Ausmusterung unbekannt).'
+                        : 'Nachweise aufzubewahren: unbegrenzt.'
                     ) : (
                       <>
                         Nachweise aufzubewahren bis{' '}
@@ -221,7 +223,13 @@ export default async function GeraetDetailSeite({ params, searchParams }: { para
                 </div>
               }
             >
-              Ausgemustert am <span className="font-mono tabular-nums">{datum(ausmusterung.am)}</span>
+              {ausmusterung.am !== null ? (
+                <>
+                  Ausgemustert am <span className="font-mono tabular-nums">{datum(ausmusterung.am)}</span>
+                </>
+              ) : (
+                'Ausgemustert vor Einführung der Ausmusterung, Zeitpunkt unbekannt'
+              )}
               {ausmusterung.grund && <> – {ausmusterung.grund}</>}
             </Meldung>
           )}

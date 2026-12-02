@@ -75,6 +75,36 @@ alter table public.erinnerung_posten add constraint erinnerung_posten_pruefart_j
 create index erinnerung_posten_schluessel on public.erinnerung_posten (schluessel) where art = 'mangel_sofort';
 
 -- =====================================================================
+-- mangel.erfasst_rolle (F-76): Rolle des Melders zum Meldezeitpunkt – die Sofortmail nennt die Rolle statt des Namens.
+-- Gesetzt beim INSERT aus der Mitgliedschaft von auth.uid(); danach unveränderlich. null = unbekannt (ohne Sitzung
+-- erfasst bzw. Bestand ohne Mitgliedschaft) → Mail nennt „Mitglied des Betriebs“. Bestand: Rolle zum Migrationszeitpunkt.
+-- =====================================================================
+
+alter table public.mangel add column erfasst_rolle text
+  check (erfasst_rolle is null or erfasst_rolle in ('admin', 'sifa', 'verantwortlicher', 'pruefer', 'mitarbeiter'));
+
+update public.mangel m set erfasst_rolle = ms.rolle
+from public.mitgliedschaft ms
+where ms.organisation_id = m.organisation_id and ms.benutzer_id = m.erfasst_von and m.erfasst_rolle is null;
+
+create or replace function app.mangel_erfasst_rolle()
+returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if tg_op = 'INSERT' then
+    new.erfasst_rolle := (select ms.rolle from public.mitgliedschaft ms
+                          where ms.organisation_id = new.organisation_id and ms.benutzer_id = auth.uid());
+  else
+    new.erfasst_rolle := old.erfasst_rolle;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger mangel_erfasst_rolle before insert or update on public.mangel
+  for each row execute function app.mangel_erfasst_rolle();
+revoke execute on function app.mangel_erfasst_rolle() from public, anon;
+
+-- =====================================================================
 -- erinnerung_lauf_starten (F-36, F-77): zusätzlich hängende Sofort-Versände (> 15 Min.) → fehler/abgebrochen
 -- =====================================================================
 

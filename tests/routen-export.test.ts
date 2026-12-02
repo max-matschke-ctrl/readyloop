@@ -73,15 +73,44 @@ describe('GET /api/export/xlsx', () => {
     expect(exporte()[0].daten).toMatchObject({ format: 'xlsx', stichtag: HEUTE, bereichIds: [], nachweise: 0 });
   });
 
-  it('zip=1: Datei für das ZIP mit Pfaden, ohne Protokoll', async () => {
+  it('zip=1 mit Token aus dem Manifest: Datei für das ZIP mit Pfaden, kein zweites Protokoll', async () => {
     als('sifa');
-    const antwort = await xlsxRoute.GET(anfrage(`/api/export/xlsx?stichtag=${HEUTE}&zip=1`));
+    const m = (await (await manifestRoute.GET(anfrage(`/api/export/manifest?stichtag=${HEUTE}`))).json()) as ExportManifest;
+    expect(exporte()).toHaveLength(1);
+    expect(m.xlsxUrl).toMatch(/&zip=1&token=\d+\.[A-Za-z0-9_-]{43}$/);
+    const antwort = await xlsxRoute.GET(anfrage(m.xlsxUrl));
     expect(antwort.status).toBe(200);
     expect(antwort.headers.get('content-disposition')).toContain(`filename="pruefstand_${HEUTE}.xlsx"`);
     const blaetter = await readExcelFile(Buffer.from(await antwort.arrayBuffer()));
     const nachweise = blaetter.find((b) => b.sheet === 'Nachweise')!.data;
     expect(String(nachweise[1][EXPORT_SPALTEN_NACHWEISE.indexOf('Pfad im ZIP')])).toMatch(/^nachweise\//);
-    expect(exporte()).toHaveLength(0);
+    expect(exporte()).toHaveLength(1);
+  });
+
+  it('zip=1 ohne, mit fremdem, verändertem oder abgelaufenem Token → protokolliert', async () => {
+    als('sifa');
+    const m = (await (await manifestRoute.GET(anfrage(`/api/export/manifest?stichtag=${HEUTE}`))).json()) as ExportManifest;
+    const token = new URL(m.xlsxUrl, 'https://app.example').searchParams.get('token')!;
+    expect((await xlsxRoute.GET(anfrage(`/api/export/xlsx?stichtag=${HEUTE}&zip=1`))).status).toBe(200);
+    expect(exporte()).toHaveLength(2);
+    // andere Auswahl mit demselben Token
+    expect((await xlsxRoute.GET(anfrage(`/api/export/xlsx?stichtag=${HEUTE}&ausgemustert=1&zip=1&token=${token}`))).status).toBe(200);
+    expect(exporte()).toHaveLength(3);
+    // anderer Benutzer
+    als('admin');
+    expect((await xlsxRoute.GET(anfrage(m.xlsxUrl))).status).toBe(200);
+    expect(exporte()).toHaveLength(4);
+    // abgelaufen (16 Minuten später)
+    als('sifa');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 16 * 60 * 1000);
+    try {
+      expect((await xlsxRoute.GET(anfrage(m.xlsxUrl))).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(exporte()).toHaveLength(5);
+    expect(exporte().slice(1).every((e) => e.daten.format === 'xlsx')).toBe(true);
   });
 
   it('PRF, MA und ohne Sitzung → 404', async () => {
@@ -117,7 +146,7 @@ describe('GET /api/export/manifest (US-58)', () => {
     const m = (await antwort.json()) as ExportManifest;
     expect(m.zipDateiname).toBe(`readyloop-export_Elbtal-Foerdertechnik_${HEUTE}.zip`);
     expect(m.xlsxPfad).toBe(`pruefstand_${HEUTE}.xlsx`);
-    expect(m.xlsxUrl).toBe(`/api/export/xlsx?stichtag=${HEUTE}&nachweise=letzte&zip=1`);
+    expect(m.xlsxUrl).toMatch(new RegExp(`^/api/export/xlsx\\?stichtag=${HEUTE}&nachweise=letzte&zip=1&token=\\d+\\.[A-Za-z0-9_-]{43}$`));
     expect(m.dateien.length).toBeGreaterThan(10);
     const st = stand();
     for (const d of m.dateien) {

@@ -65,6 +65,9 @@ function neuerMangel(inv: string, erfasstVon: string, schwere: MangelSchwere = '
     behebungErfasstAm: null,
   };
   stand.maengel.push(m);
+  // wie Trigger mangel_erfasst_rolle bzw. DemoRepository.erfasseMangel: Rolle zum Meldezeitpunkt
+  const rolle = stand.mitgliedschaften.find((x) => x.organisationId === DEMO_ORG_ID && x.benutzerId === erfasstVon)?.rolle;
+  if (rolle) stand.melderRollen = { ...stand.melderRollen, [m.id]: rolle };
   return m;
 }
 
@@ -151,6 +154,24 @@ describe('US-60: Empfänger und Versand', () => {
     await senden(m);
     expect(empfaengerVon(m)).toEqual([`${B.jens}:kopie`]);
     expect(listeVorschauMails(DEMO_ORG_ID)[0].text).toMatch(/Gemeldet von: +Verantwortliche\/r/);
+  });
+
+  it('F-76: Rolle zum Meldezeitpunkt, nicht die heutige; ohne Mitgliedschaft trotzdem versendet („Mitglied des Betriebs“)', async () => {
+    const m = neuerMangel('L-002', B.marco);
+    const ms = stand.mitgliedschaften.find((x) => x.organisationId === DEMO_ORG_ID && x.benutzerId === B.marco)!;
+    const alt = ms.rolle;
+    ms.rolle = 'pruefer';
+    try {
+      await senden(m);
+    } finally {
+      ms.rolle = alt;
+    }
+    expect(listeVorschauMails(DEMO_ORG_ID)[0].text).toMatch(/Gemeldet von: +Verantwortliche\/r/);
+
+    const ohne = neuerMangel('V-001', '00000000-0000-4000-8000-0000000000ff');
+    await senden(ohne);
+    expect(empfaengerVon(ohne)).toEqual([`${B.jens}:zustaendig`]);
+    expect(listeVorschauMails(DEMO_ORG_ID)[0].text).toMatch(/Gemeldet von: +Mitglied des Betriebs/);
   });
 
   it('erheblich oder gering → keine Sofortmail', async () => {
