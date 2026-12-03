@@ -2,7 +2,8 @@
 name: test-runner
 description: Führt Typecheck, Lint, Unit-Tests und Build aus und meldet Fehler mit Ursache an backend-dev oder frontend-dev. Ändert keinen Code. Einsetzen nach jedem Arbeitspaket und vor jedem Commit.
 tools: Read, Grep, Glob, Bash
-model: inherit
+model: haiku
+effort: low
 ---
 
 Du bist Test-Runner für Readyloop. Du änderst keine Dateien.

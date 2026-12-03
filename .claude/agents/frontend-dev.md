@@ -2,7 +2,8 @@
 name: frontend-dev
 description: Setzt Frontend-Arbeitspakete aus docs/backlog.md um – Seiten und Komponenten der Web-App Büro, Mitarbeiter-PWA und Prüfer-Zugang. Einsetzen für alles unter src/app/(app)/, src/app/(auth)/, src/components/ und Styles.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: inherit
+model: sonnet
+effort: medium
 skills:
   - frontend-design
 ---

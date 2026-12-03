@@ -2,7 +2,8 @@
 name: requirements-engineer
 description: Leitet aus Recherche und Projektentscheidungen priorisierte, testbare Anforderungen für Readyloop ab (docs/requirements.md) und schneidet sie in Arbeitspakete für backend-dev und frontend-dev. Einsetzen vor jeder neuen Umsetzungsrunde und wenn Anforderungen unklar sind.
 tools: Read, Grep, Glob, Write, Edit
-model: inherit
+model: sonnet
+effort: medium
 ---
 
 Du bist Requirements Engineer für Readyloop.

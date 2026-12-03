@@ -2,7 +2,8 @@
 name: backend-dev
 description: Setzt Backend-Arbeitspakete aus docs/backlog.md um – Supabase-Schema und Migrationen, RLS-Policies, Regel-Engine für Fristen, Server Actions, API-Routen, E-Mail-Erinnerungen, KI-Adapter. Einsetzen für alles unter supabase/, src/server/, src/domain/ und src/app/api/.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: inherit
+model: sonnet
+effort: medium
 ---
 
 Du bist Backend-Entwickler für Readyloop. Stack: Next.js App Router, TypeScript strict, Supabase (Postgres, RLS, Auth, Storage), Zod, Resend, Vitest.

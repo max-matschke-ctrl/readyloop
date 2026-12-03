@@ -23,6 +23,27 @@ Fachlicher Kontext: `docs/context/projektstand.md`. Anforderungen: `docs/require
 6. code-reviewer → blockierende Befunde zurück an den Entwickler.
 7. Commit erst, wenn test-runner grün und keine blockierenden Befunde offen sind.
 
+## Modell und Aufwand (tokenschonend)
+Standard je Agent steht im Kopf der Datei in `.claude/agents/` (`model`, `effort`). Wer einen Agenten startet, darf das je Aufgabe überschreiben (Parameter `model`), nie nach oben „zur Sicherheit“.
+
+| Agent | Standard | Hochstufen auf Opus nur bei |
+|---|---|---|
+| test-runner | haiku, low | nie (führt Befehle aus, meldet Fehler) |
+| researcher | sonnet, medium | widersprüchlicher Rechtslage, neuer Verbindlichkeitsstufe A/B |
+| requirements-engineer | sonnet, medium | Umbau von Datenmodell oder Rechte-Matrix |
+| designer | sonnet, medium | neuem Designsystem von Grund auf |
+| frontend-dev | sonnet, medium | schwer reproduzierbaren Browser-Fehlern |
+| backend-dev | sonnet, medium | RLS-Policies, Migrationen mit Altdaten, Auth/Mandantentrennung, schwierigen Bugs |
+| code-reviewer | opus, high | – (Nachprüfung eines kleinen Fixes: sonnet, medium) |
+
+Arbeitsregeln gegen Tokenverbrauch:
+- `docs/backlog.md` und `docs/requirements.md` sind sehr lang. Nie ganz lesen: per `grep -n` die Paket-ID oder F-/Q-Nummer suchen und nur diesen Abschnitt lesen.
+- Pakete bündeln, wenn sie dieselben Dateien berühren; ein Agent je Paketgruppe statt je Paket.
+- Tests: nach einem Fehler nur die betroffenen Testdateien neu laufen lassen, die ganze Suite einmal am Ende. Datenbank-Tests (`RL_TEST_PG`) nur bei Änderungen unter `supabase/`.
+- Browser-Abnahme (Playwright, Screenshots) nur bei neuer oder geänderter Oberfläche, nicht bei reinen Backend-Paketen.
+- Review: ein code-reviewer je Inkrement oder bei Änderungen an Rechten, Auth, Migrationen, Datei-Upload. Reine Text- oder Stilkorrekturen brauchen keinen. Die Nachprüfung beschränkt sich auf `git diff` der Fixes.
+- Berichte kurz halten (10 bis 12 Zeilen), keine Wiederholung des Auftrags.
+
 ## Nicht verhandelbar
 - Fristen nur aus freigegebenen Katalogeinträgen. Ohne Eintrag: „Frist über GBU festlegen“. Nie raten.
 - Jede Frist zeigt in den Büro-Ansichten Quelle und Stufe (A–D). Mitarbeiter-Ansicht und QR-Seite dürfen ein reines „geprüft bis“ zeigen (Entscheidung Max, 25.11.2026).
