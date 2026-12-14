@@ -50,6 +50,8 @@ export const RECHTE: Record<Aktion, readonly Rolle[]> = {
   'geraet.reaktivieren': ['admin'], // I4e (F-81)
   'aufbewahrung.einstellen': ['admin'], // I4e (F-82)
   'mangel.foto_entfernen': ['admin'], // I5 (F-95)
+  'geraet.vorschlagen': ['mitarbeiter', 'verantwortlicher', 'admin'], // Geräte-Vorschlag; Vorschläge sieht jeder nur eigene
+  'geraet.vorschlag.entscheiden': ['admin', 'verantwortlicher'], // VER nur Vorschläge für eigene Bereiche
 };
 
 export function can(rolle: Rolle, aktion: Aktion): boolean {

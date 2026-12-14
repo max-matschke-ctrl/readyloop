@@ -411,3 +411,31 @@ export async function markiereMangelFotoDateiGeloescht(fotoId: string): Promise<
   const { error } = await erzeugeSystemClient().rpc('mangel_foto_datei_geloescht', { p_foto: fotoId });
   if (error) throw new RepositoryFehler(pgFehlerText(error.code, error.message), error.code);
 }
+
+const VORSCHLAG_FOTO_PFAD = new RegExp(`^${UUID_MUSTER}/${UUID_MUSTER}\\.(jpg|png|webp)$`);
+export const VORSCHLAG_FOTO_BUCKET = 'geraet_vorschlag_fotos';
+
+/**
+ * Geräte-Vorschlag: Ablage des geprüften, bereinigten Typenschild-Fotos im privaten Bucket `geraet_vorschlag_fotos`
+ * per Service-Role (Pfad {organisation}/{vorschlag}.{endung}). authenticated hat dort kein INSERT. Nie überschreibend.
+ */
+export async function legeVorschlagFotoAb(pfad: string, inhalt: Uint8Array): Promise<void> {
+  const treffer = VORSCHLAG_FOTO_PFAD.exec(pfad);
+  if (!treffer) throw new RepositoryFehler('Ungültiger Fotopfad.');
+  const { erzeugeSystemClient } = await import('../../supabase/system');
+  const hoch = await erzeugeSystemClient()
+    .storage.from(VORSCHLAG_FOTO_BUCKET)
+    .upload(pfad, inhalt, { contentType: FOTO_MIME[treffer[1]], upsert: false });
+  if (hoch.error) {
+    console.error('supabase vorschlag-foto-upload', hoch.error.message);
+    throw new RepositoryFehler('Das Foto konnte nicht gespeichert werden.');
+  }
+}
+
+/** Aufräumen einer verwaisten Datei, wenn die RPC geraet_vorschlag_anlegen scheitert (Service-Role). */
+export async function loescheVorschlagFotoDatei(pfad: string): Promise<void> {
+  if (!VORSCHLAG_FOTO_PFAD.test(pfad)) throw new RepositoryFehler('Ungültiger Fotopfad.');
+  const { erzeugeSystemClient } = await import('../../supabase/system');
+  const { error } = await erzeugeSystemClient().storage.from(VORSCHLAG_FOTO_BUCKET).remove([pfad]);
+  if (error) throw new RepositoryFehler('Die Fotodatei konnte nicht gelöscht werden.');
+}

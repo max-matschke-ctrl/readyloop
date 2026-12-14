@@ -58,6 +58,8 @@ const MATRIX: Record<Aktion, Record<Rolle, boolean>> = {
   'geraet.reaktivieren':    { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4e (F-81)
   'aufbewahrung.einstellen':{ admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I4e (F-82)
   'mangel.foto_entfernen':  { admin: true, sifa: false, verantwortlicher: false, pruefer: false, mitarbeiter: false }, // I5 (F-95)
+  'geraet.vorschlagen':     { admin: true, sifa: false, verantwortlicher: true,  pruefer: false, mitarbeiter: true },
+  'geraet.vorschlag.entscheiden': { admin: true, sifa: false, verantwortlicher: true, pruefer: false, mitarbeiter: false },
 };
 
 describe('can', () => {

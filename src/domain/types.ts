@@ -289,6 +289,8 @@ export const AKTIONEN = [
   'geraet.reaktivieren', // I4e: Ausmusterung zurücknehmen (F-81), nur ADM
   'aufbewahrung.einstellen', // I4e: Aufbewahrungs-Nachfrist (F-82), nur ADM
   'mangel.foto_entfernen', // I5: Foto zum Mangel entfernen (F-95), nur ADM
+  'geraet.vorschlagen', // Geräte-Vorschlag: MA/VER/ADM schlagen ein Gerät vor (kein direktes Anlegen durch MA)
+  'geraet.vorschlag.entscheiden', // Geräte-Vorschlag: ADM/VER nehmen an oder lehnen ab
 ] as const;
 export type Aktion = (typeof AKTIONEN)[number];
 
@@ -1897,3 +1899,42 @@ export const NFC_ERNEUERN_HINWEIS =
   'Ein NFC-Aufkleber an diesem Gerät zeigt danach ebenfalls auf die alte Adresse und muss neu beschrieben oder – wenn schreibgeschützt – ersetzt werden.';
 export const NFC_OHNE_WEB_NFC =
   'NFC-Aufkleber beschreiben Sie mit einer NFC-App oder lassen sie beim Lieferanten beschreiben (URL-Liste unter Etiketten).';
+
+
+// ---------- Geräte-Vorschlag durch Mitarbeiter ----------
+
+export const GERAET_VORSCHLAG_STATUS = ['offen', 'angenommen', 'abgelehnt'] as const;
+export type GeraetVorschlagStatus = (typeof GERAET_VORSCHLAG_STATUS)[number];
+
+export interface GeraetVorschlag {
+  id: Id;
+  organisationId: Id;
+  bereichId: Id;
+  bezeichnung: string;
+  hersteller: string | null;
+  typ: string | null;
+  seriennummer: string | null;
+  inventarnummer: string | null;
+  /** Typenschild-Foto (bereinigt, ohne EXIF/GPS); null = kein Foto. */
+  foto: { mime: MangelFotoMime; groesse: number; sha256: string; breite: number; hoehe: number } | null;
+  vorgeschlagenVon: Id;
+  vorgeschlagenVonName: string;
+  vorgeschlagenAm: IsoDateTime;
+  status: GeraetVorschlagStatus;
+  /** Nur bei status 'angenommen'. */
+  geraetId: Id | null;
+  entschiedenVon: Id | null;
+  entschiedenVonName: string | null;
+  entschiedenAm: IsoDateTime | null;
+  /** Nur bei 'abgelehnt', optional. */
+  ablehnGrund: string | null;
+}
+
+export const GERAET_VORSCHLAG_TEXTE = {
+  keinRecht: 'Keine Berechtigung, Geräte vorzuschlagen.',
+  keinRechtEntscheiden: 'Keine Berechtigung, Vorschläge zu entscheiden.',
+  nichtGefunden: 'Vorschlag nicht gefunden.',
+  bereitsEntschieden: 'Der Vorschlag wurde bereits entschieden.',
+  einFoto: 'Bitte höchstens ein Foto wählen.',
+  inventarnummerVergeben: 'Inventarnummer bereits vergeben.',
+} as const;

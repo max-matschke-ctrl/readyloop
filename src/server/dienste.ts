@@ -476,6 +476,22 @@ export async function geraetAnlegen(
   eingabe: GeraetAnlegenEingabe,
   zeit: { heute: IsoDate; jetzt: Date },
 ): Promise<DienstErgebnis<{ id: Id }>> {
+  const v = await bereiteGeraetAnlageVor(sitzung, repo, eingabe, zeit);
+  if (!v.ok) return v;
+  await repo.legeGeraetAn(v.anlage);
+  return { ok: true, id: v.anlage.geraet.id };
+}
+
+/**
+ * Prüft die Eingabe wie geraetAnlegen (Recht, Bereich im Geltungsbereich, Katalog, Inventarnummer) und baut Gerät,
+ * Prüfarten ohne Frist, Token und Ereignis – ohne zu speichern (auch für die Annahme eines Geräte-Vorschlags).
+ */
+export async function bereiteGeraetAnlageVor(
+  sitzung: Sitzung,
+  repo: Repository,
+  eingabe: GeraetAnlegenEingabe,
+  zeit: { heute: IsoDate; jetzt: Date },
+): Promise<DienstErgebnis<{ anlage: Parameters<Repository['legeGeraetAn']>[0] }>> {
   if (!can(sitzung.rolle, 'geraet.anlegen')) return fehler('Keine Berechtigung, Geräte anzulegen.');
   const org = sitzung.organisation.id;
   const bereich = (await repo.listeBereiche(org)).find((b) => b.id === eingabe.bereichId);
@@ -542,7 +558,7 @@ export async function geraetAnlegen(
     zugewiesenerPrueferId: null,
     gbuDokument: null,
   }));
-  await repo.legeGeraetAn({
+  const anlage: Parameters<Repository['legeGeraetAn']>[0] = {
     geraet,
     pruefarten,
     // F-24: genau ein aktiver Token je Gerät, entsteht beim Anlegen (Supabase: Trigger)
@@ -557,8 +573,8 @@ export async function geraetAnlegen(
       zeitpunkt: jetzt,
       daten: { bezeichnung: geraet.bezeichnung, bereichId: bereich.id, pruefarten: pruefarten.map((p) => p.bezeichnung) },
     },
-  });
-  return { ok: true, id: geraet.id };
+  };
+  return { ok: true, anlage };
 }
 
 async function ladePruefartImBereich(sitzung: Sitzung, repo: Repository, pruefartId: Id) {

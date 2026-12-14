@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   DATUMSHERKUNFT_LABEL,
   EINSATZORT_LABEL,
@@ -13,7 +14,7 @@ import {
   type GeraetegruppeOption,
   type IsoDate,
 } from '@/domain/types';
-import { geraetAnlegen } from '@/server/actions';
+import { geraetAnlegen, geraetVorschlagAnnehmen } from '@/server/actions';
 import { StufeBadge } from './StufeBadge';
 import { Meldung } from './Meldung';
 import {
@@ -117,13 +118,34 @@ interface Props {
   bereiche: Bereich[];
   gruppen: GeraetegruppeOption[];
   heute: IsoDate;
+  /** Vorschlag eines Mitarbeiters annehmen: Felder vorbelegt, Aktion geraetVorschlagAnnehmen, danach Weiterleitung zum Gerät. */
+  vorschlag?: {
+    id: string;
+    bereichId: string;
+    bezeichnung: string;
+    hersteller: string | null;
+    typ: string | null;
+    seriennummer: string | null;
+    inventarnummer: string | null;
+  };
 }
 
-/** Gerät anlegen (§8.6): Gruppen „Gerät“, „Kennung“, „Prüfarten“, einspaltig, 40 rem. */
-export function GeraetAnlegenForm({ bereiche, gruppen, heute }: Props) {
-  const { state, formAction, pending, onSubmit, noValidate } = useGeprueftesFormular(geraetAnlegen);
+/**
+ * Gerät anlegen (§8.6): Gruppen „Gerät“, „Kennung“, „Prüfarten“, einspaltig, 40 rem.
+ * Mit `vorschlag` (Geräte-Vorschlag annehmen): vorbelegt, Abbrechen führt zurück zum Vorschlag. Die Auswahl der
+ * Prüfarten bleibt wie beim Anlegen; Fristen kommen nur aus freigegebenen Katalogeinträgen.
+ */
+export function GeraetAnlegenForm({ bereiche, gruppen, heute, vorschlag }: Props) {
+  const { state, formAction, pending, onSubmit, noValidate } = useGeprueftesFormular(vorschlag ? geraetVorschlagAnnehmen : geraetAnlegen);
+  const router = useRouter();
   const uid = useId();
-  const [bereichId, setBereichId] = useState(bereiche.length === 1 ? bereiche[0]!.id : '');
+  const [bereichId, setBereichId] = useState(
+    vorschlag && bereiche.some((b) => b.id === vorschlag.bereichId) ? vorschlag.bereichId : bereiche.length === 1 ? bereiche[0]!.id : '',
+  );
+  const neuesGeraetId = vorschlag && state.status === 'ok' ? state.id : undefined;
+  useEffect(() => {
+    if (neuesGeraetId) router.replace(`/geraete/${neuesGeraetId}`);
+  }, [neuesGeraetId, router]);
   const [gruppe, setGruppe] = useState('');
   const [zeilen, setZeilen] = useState<Zeile[]>([]);
 
@@ -172,12 +194,13 @@ export function GeraetAnlegenForm({ bereiche, gruppen, heute }: Props) {
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate={noValidate} className="max-w-[40rem] space-y-8">
       <Fehleruebersicht state={state} felder={felder} />
+      {vorschlag && <input type="hidden" name="vorschlagId" value={vorschlag.id} />}
 
       <fieldset>
         <legend className={LEGENDE}>Gerät</legend>
         <div className="space-y-4">
           <FeldGruppe id={f('bezeichnung')} feld="bezeichnung" label="Bezeichnung" state={state} hilfe="So, wie es im Betrieb genannt wird, z. B. „Bohrhammer Hilti TE 30“.">
-            {(p) => <input {...p} name="bezeichnung" required minLength={2} maxLength={120} className="feld" />}
+            {(p) => <input {...p} name="bezeichnung" required minLength={2} maxLength={120} defaultValue={vorschlag?.bezeichnung} className="feld" />}
           </FeldGruppe>
           <FeldGruppe id={f('kategorie')} feld="kategorie" label="Kategorie" state={state}>
             {(p) => (
@@ -233,16 +256,16 @@ export function GeraetAnlegenForm({ bereiche, gruppen, heute }: Props) {
         <legend className={LEGENDE}>Kennung</legend>
         <div className="space-y-4">
           <FeldGruppe id={f('inventarnummer')} feld="inventarnummer" label="Inventarnummer" optional state={state}>
-            {(p) => <input {...p} name="inventarnummer" maxLength={60} className="feld max-w-xs font-mono" />}
+            {(p) => <input {...p} name="inventarnummer" maxLength={60} defaultValue={vorschlag?.inventarnummer ?? undefined} className="feld max-w-xs font-mono" />}
           </FeldGruppe>
           <FeldGruppe id={f('seriennummer')} feld="seriennummer" label="Seriennummer" optional state={state}>
-            {(p) => <input {...p} name="seriennummer" maxLength={120} className="feld max-w-xs font-mono" />}
+            {(p) => <input {...p} name="seriennummer" maxLength={120} defaultValue={vorschlag?.seriennummer ?? undefined} className="feld max-w-xs font-mono" />}
           </FeldGruppe>
           <FeldGruppe id={f('hersteller')} feld="hersteller" label="Hersteller" optional state={state}>
-            {(p) => <input {...p} name="hersteller" maxLength={120} className="feld" />}
+            {(p) => <input {...p} name="hersteller" maxLength={120} defaultValue={vorschlag?.hersteller ?? undefined} className="feld" />}
           </FeldGruppe>
           <FeldGruppe id={f('typ')} feld="typ" label="Typ" optional state={state}>
-            {(p) => <input {...p} name="typ" maxLength={120} className="feld" />}
+            {(p) => <input {...p} name="typ" maxLength={120} defaultValue={vorschlag?.typ ?? undefined} className="feld" />}
           </FeldGruppe>
           <FeldGruppe id={f('baujahr')} feld="baujahr" label="Baujahr" optional state={state}>
             {(p) => <input {...p} name="baujahr" type="number" inputMode="numeric" min={1950} max={2100} className="feld w-32 font-mono" />}
@@ -443,10 +466,10 @@ export function GeraetAnlegenForm({ bereiche, gruppen, heute }: Props) {
 
       <ActionMeldung state={state} />
       <Aktionsleiste fest>
-        <AbsendenButton pending={pending}>
-          Gerät anlegen
+        <AbsendenButton pending={pending || Boolean(neuesGeraetId)}>
+          {vorschlag ? 'Vorschlag annehmen und Gerät anlegen' : 'Gerät anlegen'}
         </AbsendenButton>
-        <Link href="/geraete" className="btn btn-still">
+        <Link href={vorschlag ? `/geraete/vorschlaege/${vorschlag.id}` : '/geraete'} className="btn btn-still">
           Abbrechen
         </Link>
       </Aktionsleiste>

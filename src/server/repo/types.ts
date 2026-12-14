@@ -20,6 +20,7 @@ import type {
   GbuDokument,
   Geraet,
   GeraetDokument,
+  GeraetVorschlag,
   MangelFoto,
   GeraetImport,
   GeraetPruefart,
@@ -381,4 +382,28 @@ export interface Repository {
   loescheEntfernteMangelFotoDatei(fotoId: Id, jetzt: Date): Promise<boolean>;
   /** Supabase: RPC nfc_beschrieben_protokollieren (`ereignis` → nur geraetId/schreibgeschuetzt). Demo: speichert `ereignis`. */
   protokolliereNfcBeschrieben(ereignis: Ereignis): Promise<void>;
+
+  // Geräte-Vorschlag durch Mitarbeiter (kein Löschen, nur Status; Ereignis 'geraet_angelegt' erzeugt der Anlegen-Pfad)
+  /** Neueste zuerst. Supabase: RLS (MA/VER nur eigene bzw. eigene Bereiche, ADM alle). Demo: ungefiltert, der Dienst filtert. */
+  listeGeraetVorschlaege(organisationId: Id): Promise<GeraetVorschlag[]>;
+  holeGeraetVorschlag(id: Id): Promise<GeraetVorschlag | null>;
+  /** Supabase: Upload in Bucket `geraet_vorschlag_fotos` ({org}/{id}.{endung}), danach RPC geraet_vorschlag_anlegen
+   *  (Recht, Bereich, Datei vorhanden). Status immer 'offen'. Demo: speichert Zeile und Inhalt im Prozess. */
+  speichereGeraetVorschlag(vorschlag: GeraetVorschlag, foto: Uint8Array | null): Promise<void>;
+  /** Zählt offene Vorschläge (nur Anzahl, ohne Zeilen). Supabase: RLS (nur sichtbare). Demo: alle der Organisation;
+   *  optional nur in `bereichIds` (Geltungsbereich VER). */
+  zaehleOffeneGeraetVorschlaege(organisationId: Id, bereichIds: Id[] | null): Promise<number>;
+  /** Atomar: Vorschlag sperren, offen prüfen, Gerät wie legeGeraetAn anlegen, Status angenommen + geraetId setzen.
+   *  Ist der Vorschlag nicht (mehr) offen, entsteht kein Gerät (Fehler). Supabase: RPC geraet_vorschlag_annehmen. */
+  nimmGeraetVorschlagAn(daten: {
+    vorschlagId: Id;
+    anlage: Parameters<Repository['legeGeraetAn']>[0];
+    jetzt: Date;
+    akteurId: Id;
+    akteurName: string;
+  }): Promise<void>;
+  /** Einmaliger Übergang offen → abgelehnt (grund optional). Sonst Fehler. Supabase: RPC geraet_vorschlag_ablehnen. */
+  lehneGeraetVorschlagAb(daten: { id: Id; grund: string | null; jetzt: Date; akteurId: Id; akteurName: string }): Promise<void>;
+  /** Supabase: Datei über den Benutzer-Client (Storage-RLS wie Zeile). */
+  holeGeraetVorschlagFotoInhalt(id: Id): Promise<{ vorschlag: GeraetVorschlag; inhalt: Uint8Array } | null>;
 }

@@ -29,6 +29,7 @@ import {
   type KiQuelle,
   type Mangel,
   type MangelFoto,
+  type GeraetVorschlag,
   type Nachweis,
   type Uebernahme,
 } from '@/domain/types';
@@ -926,6 +927,82 @@ export class DemoRepository implements Repository {
     this.stand.mangelFotoInhalte.delete(fotoId);
     foto.dateiGeloeschtAm ??= jetzt.toISOString();
     return true;
+  }
+
+  // ---------- Geräte-Vorschlag ----------
+  async listeGeraetVorschlaege(organisationId: Id): Promise<GeraetVorschlag[]> {
+    return kopie(
+      this.stand.geraetVorschlaege
+        .filter((v) => v.organisationId === organisationId)
+        .sort((a, b) => b.vorgeschlagenAm.localeCompare(a.vorgeschlagenAm) || a.id.localeCompare(b.id)),
+    );
+  }
+
+  async holeGeraetVorschlag(id: Id): Promise<GeraetVorschlag | null> {
+    const v = this.stand.geraetVorschlaege.find((x) => x.id === id);
+    return v ? kopie(v) : null;
+  }
+
+  /** Wie RPC geraet_vorschlag_anlegen: Bereich der Organisation, Status offen, keine Entscheidungsfelder. */
+  async speichereGeraetVorschlag(vorschlag: GeraetVorschlag, foto: Uint8Array | null): Promise<void> {
+    const bereich = this.stand.bereiche.find((b) => b.id === vorschlag.bereichId);
+    if (!bereich || bereich.organisationId !== vorschlag.organisationId) throw new Error('Bereich nicht gefunden');
+    if (this.stand.geraetVorschlaege.some((v) => v.id === vorschlag.id)) throw new Error('Vorschlag existiert bereits');
+    if ((vorschlag.foto === null) !== (foto === null)) throw new Error('Foto und Metadaten passen nicht zusammen');
+    this.stand.geraetVorschlaege.push(
+      kopie({ ...vorschlag, status: 'offen', geraetId: null, entschiedenVon: null, entschiedenVonName: null, entschiedenAm: null, ablehnGrund: null }),
+    );
+    if (foto) this.stand.geraetVorschlagFotos.set(vorschlag.id, new Uint8Array(foto));
+  }
+
+  /** Wie Zähl-Abfrage status = 'offen' (ohne Zeilen zu kopieren); optional nur in `bereichIds`. */
+  async zaehleOffeneGeraetVorschlaege(organisationId: Id, bereichIds: Id[] | null): Promise<number> {
+    return this.stand.geraetVorschlaege.filter(
+      (v) => v.organisationId === organisationId && v.status === 'offen' && (bereichIds === null || bereichIds.includes(v.bereichId)),
+    ).length;
+  }
+
+  /** Offenen Vorschlag finden (synchron, damit Prüfen und Setzen ohne await dazwischen atomar bleiben). */
+  private offenerVorschlag(id: Id): GeraetVorschlag {
+    const v = this.stand.geraetVorschlaege.find((x) => x.id === id);
+    if (!v) throw new Error('Vorschlag nicht gefunden');
+    if (v.status !== 'offen') throw new Error('Der Vorschlag wurde bereits entschieden.');
+    return v;
+  }
+
+  /** Wie RPC geraet_vorschlag_annehmen: Prüfen, Gerät anlegen und Status setzen ohne await dazwischen (kein Doppel). */
+  async nimmGeraetVorschlagAn(d: Parameters<Repository['nimmGeraetVorschlagAn']>[0]): Promise<void> {
+    const v = this.offenerVorschlag(d.vorschlagId);
+    const { geraet, pruefarten, ereignis, token } = d.anlage;
+    if (geraet.organisationId !== v.organisationId) throw new Error('Gerät nicht gefunden');
+    if (this.stand.geraete.some((g) => g.id === geraet.id)) throw new Error('Gerät existiert bereits');
+    this.stand.geraete.push(kopie(geraet));
+    this.stand.pruefarten.push(...kopie(pruefarten));
+    this.stand.tokens.push(kopie(token));
+    this.stand.ereignisse.push(kopie(ereignis));
+    v.status = 'angenommen';
+    v.geraetId = geraet.id;
+    v.ablehnGrund = null;
+    v.entschiedenVon = d.akteurId;
+    v.entschiedenVonName = d.akteurName;
+    v.entschiedenAm = d.jetzt.toISOString();
+  }
+
+  /** Wie RPC geraet_vorschlag_ablehnen: einmalig, Grund optional. */
+  async lehneGeraetVorschlagAb(d: Parameters<Repository['lehneGeraetVorschlagAb']>[0]): Promise<void> {
+    const v = this.offenerVorschlag(d.id);
+    v.status = 'abgelehnt';
+    v.geraetId = null;
+    v.ablehnGrund = d.grund;
+    v.entschiedenVon = d.akteurId;
+    v.entschiedenVonName = d.akteurName;
+    v.entschiedenAm = d.jetzt.toISOString();
+  }
+
+  async holeGeraetVorschlagFotoInhalt(id: Id): Promise<{ vorschlag: GeraetVorschlag; inhalt: Uint8Array } | null> {
+    const v = this.stand.geraetVorschlaege.find((x) => x.id === id);
+    const inhalt = this.stand.geraetVorschlagFotos.get(id);
+    return v && inhalt ? { vorschlag: kopie(v), inhalt: new Uint8Array(inhalt) } : null;
   }
 
   /** Wie RPC nfc_beschrieben_protokollieren: nicht bei ausgemusterten Geräten. */

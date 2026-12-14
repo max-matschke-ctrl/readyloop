@@ -2,7 +2,7 @@
 // damit RLS als zweite Verteidigungslinie greift (P-07). Ereignisse entstehen per Trigger: der Parameter `ereignis`
 // wird ignoriert (Ausnahme: Zusatzdaten wie `eingeladen` gehen an die RPC).
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { PROTOKOLL_PRO_SEITE, type AbbestellbareMailArt, type Id } from '@/domain/types';
+import { PROTOKOLL_PRO_SEITE, type AbbestellbareMailArt, type Geraet, type GeraetPruefart, type Id } from '@/domain/types';
 import type { Repository } from '../types';
 import {
   aufbewahrungStandard,
@@ -11,6 +11,11 @@ import {
   MANGEL_FOTO_BUCKET,
   mangelFotoPfad,
   SPALTEN_I5,
+  VORSCHLAG_SPALTEN,
+  vonGeraetVorschlagRpc,
+  vorschlagFotoPfad,
+  zuGeraetVorschlag,
+  type GeraetVorschlagZeile,
   vonMangelFotoRpc,
   zuMangelFoto,
   type MangelFotoZeile,
@@ -98,6 +103,36 @@ interface PgFehler {
   message?: string;
 }
 
+/** Parameter der RPC geraet_anlegen (auch geraet_vorschlag_annehmen): snake_case, Prüfarten ohne Frist. */
+function geraetAnlegenArgumente(geraet: Geraet, pruefarten: GeraetPruefart[]) {
+  const g = vonGeraet(geraet);
+  return {
+    p_geraet: {
+      id: g.id,
+      organisation_id: g.organisation_id,
+      bereich_id: g.bereich_id,
+      bezeichnung: g.bezeichnung,
+      inventarnummer: g.inventarnummer,
+      geraetegruppe: g.geraetegruppe,
+      kategorie: g.kategorie,
+      hersteller: g.hersteller,
+      typ: g.typ,
+      seriennummer: g.seriennummer,
+      baujahr: g.baujahr,
+      einsatzort: g.einsatzort,
+    },
+    p_pruefarten: pruefarten.map((p) => ({
+      id: p.id,
+      katalog_schluessel: p.katalogSchluessel,
+      bezeichnung: p.bezeichnung,
+      herstellerfrist_monate: p.herstellerfristMonate,
+      herstellerfrist_quelle: p.herstellerfristQuelle,
+      letzte_pruefung: p.letztePruefung,
+      letzte_pruefung_herkunft: p.letztePruefungHerkunft,
+    })),
+  };
+}
+
 /** Supabase-Antwort prüfen; Fehler als RepositoryFehler mit deutscher Meldung. */
 export function pruefe<T>(antwort: { data: T; error: PgFehler | null }, kontext: string): T {
   if (antwort.error) {
@@ -118,6 +153,10 @@ export interface SupabaseRepositoryOptionen {
   fotoLoeschen?: (pfad: string) => Promise<void>;
   /** I5: gelöschte Datei an der Zeile markieren (RPC mangel_foto_datei_geloescht per Service-Role); für Tests ersetzbar. */
   fotoDateiMarkieren?: (fotoId: string) => Promise<void>;
+  /** Geräte-Vorschlag: Ablage des bereinigten Fotos per Service-Role (Standard: legeVorschlagFotoAb); für Tests ersetzbar. */
+  vorschlagFotoAblegen?: (pfad: string, inhalt: Uint8Array) => Promise<void>;
+  /** Geräte-Vorschlag: verwaiste Datei löschen (Standard: loescheVorschlagFotoDatei); für Tests ersetzbar. */
+  vorschlagFotoLoeschen?: (pfad: string) => Promise<void>;
 }
 
 async function standardEinladen(daten: { email: string; name: string }) {
@@ -145,6 +184,16 @@ async function standardFotoDateiMarkieren(fotoId: string) {
   return markiereMangelFotoDateiGeloescht(fotoId);
 }
 
+async function standardVorschlagFotoAblegen(pfad: string, inhalt: Uint8Array) {
+  const { legeVorschlagFotoAb } = await import('./system-repository');
+  return legeVorschlagFotoAb(pfad, inhalt);
+}
+
+async function standardVorschlagFotoLoeschen(pfad: string) {
+  const { loescheVorschlagFotoDatei } = await import('./system-repository');
+  return loescheVorschlagFotoDatei(pfad);
+}
+
 export function supabaseRepository(
   client: SupabaseClient,
   organisationId: Id | null,
@@ -155,6 +204,8 @@ export function supabaseRepository(
   const fotoAblegen = optionen.fotoAblegen ?? standardFotoAblegen;
   const fotoLoeschen = optionen.fotoLoeschen ?? standardFotoLoeschen;
   const fotoDateiMarkieren = optionen.fotoDateiMarkieren ?? standardFotoDateiMarkieren;
+  const vorschlagFotoAblegen = optionen.vorschlagFotoAblegen ?? standardVorschlagFotoAblegen;
+  const vorschlagFotoLoeschen = optionen.vorschlagFotoLoeschen ?? standardVorschlagFotoLoeschen;
 
   /** Datei löschen (ein Wiederholversuch), danach markieren. false, wenn Löschen oder Markieren scheitert (geloggt). */
   const fotoDateiEntsorgen = async (fotoId: string, pfad: string): Promise<boolean> => {
@@ -304,35 +355,7 @@ export function supabaseRepository(
     // ------------------------------------------------------------ Schreiben I1
     /** RPC geraet_anlegen: Gerät + Prüfarten ohne Frist in einer Transaktion; Ereignis und Token (F-24) per Trigger. */
     async legeGeraetAn({ geraet, pruefarten }) {
-      const g = vonGeraet(geraet);
-      pruefe(
-        await client.rpc('geraet_anlegen', {
-          p_geraet: {
-            id: g.id,
-            organisation_id: g.organisation_id,
-            bereich_id: g.bereich_id,
-            bezeichnung: g.bezeichnung,
-            inventarnummer: g.inventarnummer,
-            geraetegruppe: g.geraetegruppe,
-            kategorie: g.kategorie,
-            hersteller: g.hersteller,
-            typ: g.typ,
-            seriennummer: g.seriennummer,
-            baujahr: g.baujahr,
-            einsatzort: g.einsatzort,
-          },
-          p_pruefarten: pruefarten.map((p) => ({
-            id: p.id,
-            katalog_schluessel: p.katalogSchluessel,
-            bezeichnung: p.bezeichnung,
-            herstellerfrist_monate: p.herstellerfristMonate,
-            herstellerfrist_quelle: p.herstellerfristQuelle,
-            letzte_pruefung: p.letztePruefung,
-            letzte_pruefung_herkunft: p.letztePruefungHerkunft,
-          })),
-        }),
-        'geraet_anlegen',
-      );
+      pruefe(await client.rpc('geraet_anlegen', geraetAnlegenArgumente(geraet, pruefarten)), 'geraet_anlegen');
     },
     /** RPC frist_setzen: Trigger stempeln Freigabe (auth.uid, now) und schreiben frist_freigegeben mit nachweisId/richtung. */
     async setzeFrist({ pruefartId, frist, nachweisId }) {
@@ -831,6 +854,64 @@ export function supabaseRepository(
       if (!z || !z.entfernt_am) throw new RepositoryFehler('Das Foto ist nicht entfernt.');
       if (z.datei_geloescht_am) return true;
       return fotoDateiEntsorgen(z.id, z.pfad);
+    },
+    // ------------------------------------------------------------ Geräte-Vorschlag
+    /** RLS: MA/VER eigene bzw. eigene Bereiche, ADM alle. */
+    async listeGeraetVorschlaege(org) {
+      const z = await liste<GeraetVorschlagZeile>('geraet_vorschlag', VORSCHLAG_SPALTEN, [['organisation_id', org]]);
+      return z.map(zuGeraetVorschlag).sort((a, b) => b.vorgeschlagenAm.localeCompare(a.vorgeschlagenAm) || a.id.localeCompare(b.id));
+    },
+    async holeGeraetVorschlag(id) {
+      const z = await eine<GeraetVorschlagZeile>('geraet_vorschlag', VORSCHLAG_SPALTEN, id);
+      return z ? zuGeraetVorschlag(z) : null;
+    },
+    /** Datei (geprüft, bereinigt) per Service-Role ablegen, danach RPC geraet_vorschlag_anlegen; bei Fehler Datei entfernen. */
+    async speichereGeraetVorschlag(vorschlag, inhalt) {
+      const pfad = vorschlag.foto && inhalt ? vorschlagFotoPfad({ ...vorschlag, foto: vorschlag.foto }) : null;
+      if (pfad && inhalt) await vorschlagFotoAblegen(pfad, inhalt);
+      const antwort = await client.rpc('geraet_vorschlag_anlegen', { p_vorschlag: vonGeraetVorschlagRpc(vorschlag) });
+      if (antwort.error) {
+        if (pfad) {
+          try {
+            await vorschlagFotoLoeschen(pfad);
+          } catch (e) {
+            console.error('supabase vorschlag-foto: Datei verwaist', pfad, antwort.error.code, e instanceof Error ? e.message : '');
+          }
+        }
+        throw new RepositoryFehler(pgFehlerText(antwort.error.code, antwort.error.message), antwort.error.code);
+      }
+    },
+    /** Nur Anzahl (head + count), RLS begrenzt auf sichtbare Vorschläge; VER zusätzlich auf eigene Bereiche. */
+    async zaehleOffeneGeraetVorschlaege(org, bereichIds) {
+      if (bereichIds !== null && bereichIds.length === 0) return 0;
+      let q = client.from('geraet_vorschlag').select('id', { count: 'exact', head: true }).eq('organisation_id', org).eq('status', 'offen');
+      if (bereichIds !== null) q = q.in('bereich_id', bereichIds);
+      const antwort = await q;
+      if (antwort.error) throw new RepositoryFehler(pgFehlerText(antwort.error.code, antwort.error.message), antwort.error.code);
+      return antwort.count ?? 0;
+    },
+    /** RPC geraet_vorschlag_annehmen: Sperre, Rechte, Einmaligkeit, Gerät (geraet_anlegen) und Status in einer Transaktion. */
+    async nimmGeraetVorschlagAn({ vorschlagId, anlage }) {
+      const { p_geraet, p_pruefarten } = geraetAnlegenArgumente(anlage.geraet, anlage.pruefarten);
+      pruefe(
+        await client.rpc('geraet_vorschlag_annehmen', { p_id: vorschlagId, p_geraet, p_pruefarten }),
+        'geraet_vorschlag_annehmen',
+      );
+    },
+    /** RPC geraet_vorschlag_ablehnen: Rechte, Einmaligkeit und Stempel (Entscheider, Zeit) in der Datenbank. */
+    async lehneGeraetVorschlagAb({ id, grund }) {
+      pruefe(await client.rpc('geraet_vorschlag_ablehnen', { p_id: id, p_grund: grund }), 'geraet_vorschlag_ablehnen');
+    },
+    /** Zeile per RLS, Datei über den Benutzer-Client (Storage-RLS: Sicht des Vorschlags). */
+    async holeGeraetVorschlagFotoInhalt(id) {
+      const z = await eine<GeraetVorschlagZeile>('geraet_vorschlag', VORSCHLAG_SPALTEN, id);
+      if (!z || !z.foto_pfad) return null;
+      const { data, error } = await client.storage.from('geraet_vorschlag_fotos').download(z.foto_pfad);
+      if (error || !data) {
+        console.error('supabase vorschlag-foto lesen', error?.message);
+        return null;
+      }
+      return { vorschlag: zuGeraetVorschlag(z), inhalt: new Uint8Array(await data.arrayBuffer()) };
     },
     /** F-96: nur geraetId und schreibgeschuetzt gehen an die RPC (ohne URL, ohne Token). */
     async protokolliereNfcBeschrieben(ereignis) {

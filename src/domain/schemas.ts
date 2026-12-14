@@ -10,6 +10,7 @@ import {
   EINSATZORTE,
   ERSTERFASSUNG_HERKUNFT,
   ESKALATION_MAX_TAGE,
+  GERAET_VORSCHLAG_TEXTE,
   ETIKETTEN_MAX,
   GERAETE_KATEGORIEN,
   IMPORT_DATEITYPEN,
@@ -605,3 +606,32 @@ export const mangelFotoDateiLoeschenSchema = z.object({ fotoId: pflichtId });
 export type MangelFotoDateiLoeschenEingabe = z.infer<typeof mangelFotoDateiLoeschenSchema>;
 export const nfcBeschriebenSchema = z.object({ geraetId: pflichtId, schreibgeschuetzt: z.enum(['0', '1']).transform((v) => v === '1') });
 export type NfcBeschriebenEingabe = z.infer<typeof nfcBeschriebenSchema>;
+
+// ---------- Geräte-Vorschlag durch Mitarbeiter ----------
+
+/** Höchstens ein Foto (Typenschild); leere Dateifelder zählen nicht. Inhalt prüft der Dienst (pruefeFotos). */
+const einFotoFeld = z.preprocess(
+  (v) => (Array.isArray(v) ? v : v == null ? [] : [v]).filter((f) => f instanceof File && f.size > 0),
+  z.array(z.file()).max(1, GERAET_VORSCHLAG_TEXTE.einFoto),
+);
+
+export const geraetVorschlagenSchema = z.object({
+  bereichId: pflichtId,
+  bezeichnung: z.string().trim().min(2).max(120),
+  hersteller: optText(120),
+  typ: optText(120),
+  seriennummer: optText(120),
+  inventarnummer: optText(60),
+  fotos: einFotoFeld,
+});
+export type GeraetVorschlagenEingabe = z.infer<typeof geraetVorschlagenSchema>;
+
+/** Annehmen = normales Anlegen (Prüfarten ohne Frist, Frist nur über Katalog/GBU-Freigabe) + Verweis auf den Vorschlag. */
+export const geraetVorschlagAnnehmenSchema = geraetAnlegenSchema.extend({ vorschlagId: pflichtId });
+export type GeraetVorschlagAnnehmenEingabe = z.infer<typeof geraetVorschlagAnnehmenSchema>;
+
+export const geraetVorschlagAblehnenSchema = z.object({
+  vorschlagId: pflichtId,
+  grund: optText(500),
+});
+export type GeraetVorschlagAblehnenEingabe = z.infer<typeof geraetVorschlagAblehnenSchema>;

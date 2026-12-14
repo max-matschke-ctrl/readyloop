@@ -31,6 +31,7 @@ import type {
   MailVersand,
   Mangel,
   MangelFoto,
+  GeraetVorschlag,
   Mitgliedschaft,
   Nachweis,
   Organisation,
@@ -79,6 +80,9 @@ export interface DemoStand {
   // I5 (F-95, F-97): Fotos zum Mangel (inkl. entfernte) + Inhalte (bereinigt; entfernte ohne Inhalt)
   mangelFotos: MangelFoto[];
   mangelFotoInhalte: Map<Id, Uint8Array>;
+  // Geräte-Vorschläge durch Mitarbeiter (kein Löschen) + Foto-Inhalte
+  geraetVorschlaege: GeraetVorschlag[];
+  geraetVorschlagFotos: Map<Id, Uint8Array>;
   // F-76 (wie mangel.erfasst_rolle): Rolle des Melders zum Meldezeitpunkt je Mangel-ID; fehlt = unbekannt
   melderRollen?: Record<Id, Rolle>;
 }
@@ -832,6 +836,8 @@ export function erzeugeDemoStand(heute: IsoDate): DemoStand {
     dokumentInhalte: new Map(),
     mangelFotos,
     mangelFotoInhalte,
+    geraetVorschlaege: [],
+    geraetVorschlagFotos: new Map(),
     melderRollen: Object.fromEntries(
       maengel.flatMap((m) => {
         const r = mitgliedschaften.find((x) => x.organisationId === m.organisationId && x.benutzerId === m.erfasstVon)?.rolle;

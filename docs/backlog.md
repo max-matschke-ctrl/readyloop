@@ -6632,3 +6632,9 @@ export async function nfcBeschrieben(sitzung: Sitzung, repo: Repository, e: { ge
 ### 20.11 Umgebungsvariablen I5
 
 Keine neuen. NFC-URLs und CSV nutzen `NEXT_PUBLIC_SITE_URL` wie F-24 (ohne Variable `http://localhost:3000`, im Demo-Modus mit Hinweis F-88).
+
+## 21. Geräte-Vorschlag und Kamera (Entscheidung Max, 14.12.2026)
+- F-90: Mitarbeiter schlagen am Handy ein Gerät vor (Bereich, Bezeichnung, optionale Kennung, 1 Typenschild-Foto mit `capture="environment"`). Rechte `geraet.vorschlagen`, `geraet.vorschlag.entscheiden` (admin, verantwortlicher). Sifa ohne Zugriff.
+- Annehmen legt das Gerät in einer Transaktion an (RPC `geraet_vorschlag_annehmen`, Sperre gegen Doppelannahme), Fristen weiter nur über freigegebenen Katalog oder GBU. Ablehnen mit optionalem Grund. Nichts wird gelöscht.
+- Seiten: `/geraete/vorschlagen`, `/geraete/vorschlaege`, `/geraete/vorschlaege/[id]`. Migration `20261209000000_geraet_vorschlag.sql`.
+- Offen: Offline-Puffer für Vorschläge, eigene Ereignistypen, echtes Handy testen.

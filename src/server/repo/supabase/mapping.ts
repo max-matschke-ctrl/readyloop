@@ -3,6 +3,8 @@ import { istStandard } from '@/domain/erinnerungen';
 import { AUSGEMUSTERT_FEHLER } from '@/domain/types';
 import type {
   MangelFoto,
+  GeraetVorschlag,
+  GeraetVorschlagStatus,
   MangelFotoMime,
   Anlass,
   AufbewahrungEinstellung,
@@ -1356,4 +1358,75 @@ export const vonMangelFotoRpc = (f: MangelFoto): Record<string, string | number>
   sha256: f.sha256,
   breite: f.breite,
   hoehe: f.hoehe,
+});
+
+// ---------- Geräte-Vorschlag durch Mitarbeiter
+
+export const VORSCHLAG_SPALTEN =
+  'id, organisation_id, bereich_id, bezeichnung, hersteller, typ, seriennummer, inventarnummer, foto_mime, foto_groesse, foto_sha256, foto_breite, foto_hoehe, foto_pfad, vorgeschlagen_von, vorgeschlagen_von_name, vorgeschlagen_am, status, geraet_id, entschieden_von, entschieden_von_name, entschieden_am, ablehn_grund';
+
+export interface GeraetVorschlagZeile {
+  id: string;
+  organisation_id: string;
+  bereich_id: string;
+  bezeichnung: string;
+  hersteller: string | null;
+  typ: string | null;
+  seriennummer: string | null;
+  inventarnummer: string | null;
+  foto_mime: MangelFotoMime | null;
+  foto_groesse: number | null;
+  foto_sha256: string | null;
+  foto_breite: number | null;
+  foto_hoehe: number | null;
+  foto_pfad: string | null;
+  vorgeschlagen_von: string;
+  vorgeschlagen_von_name: string;
+  vorgeschlagen_am: string;
+  status: GeraetVorschlagStatus;
+  geraet_id: string | null;
+  entschieden_von: string | null;
+  entschieden_von_name: string | null;
+  entschieden_am: string | null;
+  ablehn_grund: string | null;
+}
+
+/** Pfad im Bucket `geraet_vorschlag_fotos`: {organisation_id}/{vorschlag_id}.{jpg|png|webp} (Check geraet_vorschlag_foto_pfad). */
+export const vorschlagFotoPfad = (v: Pick<GeraetVorschlag, 'id' | 'organisationId'> & { foto: { mime: MangelFotoMime } }): string =>
+  `${v.organisationId}/${v.id}.${FOTO_ENDUNG[v.foto.mime]}`;
+
+export const zuGeraetVorschlag = (z: GeraetVorschlagZeile): GeraetVorschlag => ({
+  id: z.id,
+  organisationId: z.organisation_id,
+  bereichId: z.bereich_id,
+  bezeichnung: z.bezeichnung,
+  hersteller: z.hersteller ?? null,
+  typ: z.typ ?? null,
+  seriennummer: z.seriennummer ?? null,
+  inventarnummer: z.inventarnummer ?? null,
+  foto:
+    z.foto_mime && z.foto_sha256
+      ? { mime: z.foto_mime, groesse: Number(z.foto_groesse), sha256: z.foto_sha256, breite: Number(z.foto_breite), hoehe: Number(z.foto_hoehe) }
+      : null,
+  vorgeschlagenVon: z.vorgeschlagen_von,
+  vorgeschlagenVonName: z.vorgeschlagen_von_name,
+  vorgeschlagenAm: z.vorgeschlagen_am,
+  status: z.status,
+  geraetId: z.geraet_id ?? null,
+  entschiedenVon: z.entschieden_von ?? null,
+  entschiedenVonName: z.entschieden_von_name ?? null,
+  entschiedenAm: z.entschieden_am ?? null,
+  ablehnGrund: z.ablehn_grund ?? null,
+});
+
+/** p_vorschlag der RPC geraet_vorschlag_anlegen; Organisation, Stempel und Pfad setzt die Datenbank. */
+export const vonGeraetVorschlagRpc = (v: GeraetVorschlag): Record<string, unknown> => ({
+  id: v.id,
+  bereichId: v.bereichId,
+  bezeichnung: v.bezeichnung,
+  hersteller: v.hersteller,
+  typ: v.typ,
+  seriennummer: v.seriennummer,
+  inventarnummer: v.inventarnummer,
+  foto: v.foto,
 });

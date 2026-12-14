@@ -8,6 +8,7 @@ import { MeinGeraetKarte, geraetAnker } from '@/components/MeinGeraetKarte';
 import { Meldung } from '@/components/Meldung';
 import { OfflineSchnappschuss } from '@/components/OfflineSchnappschuss';
 import { Seitenkopf } from '@/components/Seitenkopf';
+import { can } from '@/domain/rechte';
 import { offlineMeineGeraete } from '@/domain/offline';
 import type { MeinGeraet } from '@/domain/types';
 import { erfordereSitzung, listeMeineGeraete } from '@/server/data';
@@ -85,9 +86,16 @@ export default async function MeineGeraeteSeite() {
           titel="Meine Geräte"
           kontext={`bei ${sitzung.organisation.name}`}
           aktion={
-            <Link href="/meine-geraete/suchen" className="btn btn-sekundaer btn-halle">
-              Gerät suchen
-            </Link>
+            <>
+              <Link href="/meine-geraete/suchen" className="btn btn-sekundaer btn-halle">
+                Gerät suchen
+              </Link>
+              {can(sitzung.rolle, 'geraet.vorschlagen') && (
+                <Link href="/geraete/vorschlagen" className="btn btn-sekundaer btn-halle">
+                  Gerät vorschlagen
+                </Link>
+              )}
+            </>
           }
         />
         <MaMeldungsBereich>

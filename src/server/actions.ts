@@ -29,6 +29,9 @@ import {
   gbuDokumentSetzenSchema,
   geraetAktionSchema,
   geraetAnlegenSchema,
+  geraetVorschlagAblehnenSchema,
+  geraetVorschlagAnnehmenSchema,
+  geraetVorschlagenSchema,
   geraetVerschiebenSchema,
   geraetZuordnenSchema,
   importDateiSchema,
@@ -76,6 +79,7 @@ import * as lebenszyklus from './dienste-lebenszyklus';
 import * as kiDienste from './dienste-ki';
 import * as maengel from './dienste-maengel';
 import * as mangelFotos from './dienste-mangel-fotos';
+import * as geraetVorschlag from './dienste-geraet-vorschlag';
 import type { HochgeladeneDatei } from './import/datei';
 import * as mitarbeiter from './dienste-mitarbeiter';
 import * as verwaltung from './dienste-verwaltung';
@@ -1153,4 +1157,66 @@ export async function nfcBeschrieben(prev: ActionState, formData: FormData): Pro
     id: r.ergebnis.geraetId,
     meldung: r.ergebnis.schreibgeschuetzt ? 'NFC-Aufkleber beschrieben und schreibgeschützt.' : 'NFC-Aufkleber beschrieben.',
   };
+}
+
+// ---------------------------------------------------------------------------
+// Geräte-Vorschlag durch Mitarbeiter
+// ---------------------------------------------------------------------------
+
+const GERAET_VORGESCHLAGEN = 'Danke, der Vorschlag ist gespeichert. Der Verantwortliche prüft ihn.';
+
+/**
+ * geraet.vorschlagen (MA, VER, ADM). Felder bereichId, bezeichnung, hersteller, typ, seriennummer, inventarnummer,
+ * fotos (höchstens 1 Typenschild-Foto, optional). Erfolg: { status: 'ok', id: vorschlagId, meldung: GERAET_VORGESCHLAGEN }.
+ */
+export async function geraetVorschlagen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'geraet.vorschlagen',
+    geraetVorschlagenSchema,
+    { ...felder(formData, ['bereichId', 'bezeichnung', 'hersteller', 'typ', 'seriennummer', 'inventarnummer']), fotos: fotosRoh(formData) },
+    async (s, e) => {
+      const { fotos, ...rest } = e;
+      return geraetVorschlag.geraetVorschlagen(s, await holeRepository(s), { ...rest, dateien: await zuDateien(fotos) }, new Date());
+    },
+    'geraetVorschlagen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath('/geraete/vorschlaege');
+  return { status: 'ok', id: r.ergebnis.id, meldung: GERAET_VORGESCHLAGEN };
+}
+
+/**
+ * geraet.vorschlag.entscheiden + Bereich im Geltungsbereich. Felder wie geraetAnlegen plus vorschlagId (Formular mit den
+ * Werten des Vorschlags vorbelegen; Prüfarten ohne Frist, Fristen nur aus freigegebenen Katalogeinträgen).
+ * Erfolg: { status: 'ok', id: geraetId, meldung: 'Vorschlag angenommen, Gerät angelegt' } – das Frontend leitet auf /geraete/{id}.
+ */
+export async function geraetVorschlagAnnehmen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'geraet.vorschlag.entscheiden',
+    geraetVorschlagAnnehmenSchema,
+    felder(formData, ['vorschlagId', 'bezeichnung', 'inventarnummer', 'bereichId', 'geraetegruppe', 'kategorie', 'hersteller', 'typ', 'seriennummer', 'baujahr', 'einsatzort', 'pruefartenJson']),
+    async (s, e) => geraetVorschlag.geraetVorschlagAnnehmen(s, await holeRepository(s), e, zeit()),
+    'geraetVorschlagAnnehmen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath('/geraete');
+  revalidatePath('/geraete/vorschlaege');
+  return { status: 'ok', id: r.ergebnis.id, meldung: 'Vorschlag angenommen, Gerät angelegt' };
+}
+
+/** geraet.vorschlag.entscheiden. Felder vorschlagId, grund (optional, ≤ 500). Erfolg: meldung 'Vorschlag abgelehnt'. */
+export async function geraetVorschlagAblehnen(prev: ActionState, formData: FormData): Promise<ActionState> {
+  void prev;
+  const r = await fuehreAus(
+    'geraet.vorschlag.entscheiden',
+    geraetVorschlagAblehnenSchema,
+    felder(formData, ['vorschlagId', 'grund']),
+    async (s, e) => geraetVorschlag.geraetVorschlagAblehnen(s, await holeRepository(s), e, new Date()),
+    'geraetVorschlagAblehnen',
+  );
+  if (!r.ok) return r.state;
+  revalidatePath('/geraete/vorschlaege');
+  return { status: 'ok', id: r.ergebnis.vorschlagId, meldung: 'Vorschlag abgelehnt' };
 }

@@ -3,6 +3,7 @@ import { Bell, ChevronDown } from 'lucide-react';
 import { offlineSchluessel } from '@/domain/offline';
 import { can } from '@/domain/rechte';
 import { ROLLE_LABEL, type Sitzung } from '@/domain/types';
+import { zaehleOffeneGeraetVorschlaege } from '@/server/data';
 import { AbmeldenKnopf } from './AbmeldenKnopf';
 import { OfflineAbgleich } from './OfflineAbgleich';
 import { PlaketteGlyph } from './PlaketteGlyph';
@@ -36,10 +37,12 @@ interface Props {
  * registriert den Service Worker); Abmelden löscht die Offline-Daten vor dem Absenden.
  * I4c (E-20): „Export“ bei export.erstellen nach „Mängel“, vor „Etiketten“; aktiv auf /export und /export/bericht.
  */
-export function AppHeader({ sitzung, aktiv }: Props) {
-  const nav: { href: string; label: string; key: NavSchluessel }[] = [];
+export async function AppHeader({ sitzung, aktiv }: Props) {
+  // Offene Geräte-Vorschläge (nur mit Recht geraet.vorschlag.entscheiden; sonst 0). Die Zahl ist ein Hinweis, die Seite prüft selbst.
+  const offeneVorschlaege = can(sitzung.rolle, 'geraet.vorschlag.entscheiden') ? await zaehleOffeneGeraetVorschlaege().catch(() => 0) : 0;
+  const nav: { href: string; label: string; key: NavSchluessel; zaehler?: number }[] = [];
   if (can(sitzung.rolle, 'geraet.lesen') && sitzung.rolle !== 'pruefer') {
-    nav.push({ href: '/geraete', label: 'Geräte', key: 'geraete' });
+    nav.push({ href: '/geraete', label: 'Geräte', key: 'geraete', zaehler: offeneVorschlaege });
   }
   if (can(sitzung.rolle, 'pruefaufgaben.lesen')) {
     nav.push({ href: '/pruefer', label: 'Prüfaufgaben', key: 'pruefer' });
@@ -104,6 +107,16 @@ export function AppHeader({ sitzung, aktiv }: Props) {
                     }`}
                   >
                     {n.label}
+                    {n.zaehler ? (
+                      <>
+                        <span aria-hidden="true" className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold text-steel">
+                          {n.zaehler}
+                        </span>
+                        <span className="sr-only">
+                          , {n.zaehler === 1 ? '1 offener Geräte-Vorschlag' : `${n.zaehler} offene Geräte-Vorschläge`}
+                        </span>
+                      </>
+                    ) : null}
                   </Link>
                 </li>
               ))}

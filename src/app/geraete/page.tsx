@@ -12,7 +12,7 @@ import { StatusZaehler } from '@/components/StatusZaehler';
 import { STATUS_KURZ } from '@/components/status';
 import { can } from '@/domain/rechte';
 import { FRIST_STATUS, type FristStatus, type GeraeteFilter as Filter } from '@/domain/types';
-import { erfordereSitzung, heute, listeBereiche, listeGeraete } from '@/server/data';
+import { erfordereSitzung, heute, listeBereiche, listeGeraete, zaehleOffeneGeraetVorschlaege } from '@/server/data';
 
 export const metadata: Metadata = { title: 'Geräte' };
 
@@ -65,6 +65,8 @@ export default async function GeraeteSeite({ searchParams }: { searchParams: Suc
   const zaehler = Object.fromEntries(FRIST_STATUS.map((s) => [s, 0])) as Record<FristStatus, number>;
   for (const g of ohneStatusGefuehrt) zaehler[g.gesamtStatus] += 1;
 
+  const darfEntscheiden = can(sitzung.rolle, 'geraet.vorschlag.entscheiden');
+  const offeneVorschlaege = darfEntscheiden ? await zaehleOffeneGeraetVorschlaege() : 0;
   const darfAnlegen = can(sitzung.rolle, 'geraet.anlegen');
   const darfImportieren = can(sitzung.rolle, 'geraet.importieren');
   const filterAktiv = Boolean(bereich || status || q || ausgemustert);
@@ -90,8 +92,19 @@ export default async function GeraeteSeite({ searchParams }: { searchParams: Suc
           pfad={[]}
           titel="Geräte"
           aktion={
-            (darfImportieren || darfAnlegen) && (
+            (darfImportieren || darfAnlegen || darfEntscheiden) && (
               <>
+                {darfEntscheiden && (
+                  <Link href="/geraete/vorschlaege" className="btn btn-sekundaer">
+                    Vorschläge
+                    {offeneVorschlaege > 0 && (
+                      <span className="rounded-full bg-steel px-1.5 text-xs font-semibold text-white">
+                        {offeneVorschlaege}
+                        <span className="sr-only"> offen</span>
+                      </span>
+                    )}
+                  </Link>
+                )}
                 {darfImportieren && (
                   <Link href="/import" className="btn btn-sekundaer">
                     Importieren

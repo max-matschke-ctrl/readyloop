@@ -1,6 +1,7 @@
 // Vertrag §3.5/§5.4/§13.7/§17.8 – Datenzugriffsschicht (BE-6, BE-11, BE-30, BE-42).
 // Nur aus Server Components, Server Actions und Route Handlern importieren.
 import { notFound, redirect } from 'next/navigation';
+import { cache } from 'react';
 import { istTokenFormat } from '@/domain/nutzung';
 import { can } from '@/domain/rechte';
 import type {
@@ -20,6 +21,7 @@ import type {
   ExportStand,
   GeraetKurzansicht,
   GeraetDetail,
+  GeraetVorschlag,
   GeraetImport,
   GeraeteFilter,
   GeraetegruppeOption,
@@ -56,6 +58,7 @@ import * as exportDienste from './dienste-export';
 import * as lebenszyklus from './dienste-lebenszyklus';
 import * as importDienste from './dienste-import';
 import * as kiDienste from './dienste-ki';
+import * as geraetVorschlagDienste from './dienste-geraet-vorschlag';
 import * as maengel from './dienste-maengel';
 import * as mangelFotoDienste from './dienste-mangel-fotos';
 import * as mitarbeiter from './dienste-mitarbeiter';
@@ -408,4 +411,41 @@ export async function holeMangelFoto(id: Id): Promise<{ mime: MangelFotoMime; da
   if (!sitzung) return null;
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;
   return mangelFotoDienste.holeMangelFoto(sitzung, await holeRepository(sitzung), id);
+}
+
+// --- Geräte-Vorschlag ---
+
+/** geraet.vorschlagen: alle Bereiche der Organisation als Auswahl. Sonst []. */
+export async function listeBereicheFuerVorschlag(): Promise<Bereich[]> {
+  const { sitzung, repo } = await mitRepo();
+  return geraetVorschlagDienste.listeBereicheFuerVorschlag(sitzung, repo);
+}
+
+/** Eigene Vorschläge (MA) bzw. alle im Geltungsbereich (VER/ADM), neueste zuerst; optional nach Status. */
+export async function listeGeraetVorschlaege(filter?: { status?: GeraetVorschlag['status'] }): Promise<GeraetVorschlag[]> {
+  const { sitzung, repo } = await mitRepo();
+  return geraetVorschlagDienste.listeGeraetVorschlaege(sitzung, repo, filter);
+}
+
+/** Ein sichtbarer Vorschlag + darfEntscheiden (Recht, Bereich, offen); sonst null. */
+export async function holeGeraetVorschlag(id: Id): Promise<{ vorschlag: GeraetVorschlag; darfEntscheiden: boolean } | null> {
+  const { sitzung, repo } = await mitRepo();
+  return geraetVorschlagDienste.holeGeraetVorschlag(sitzung, repo, id);
+}
+
+/**
+ * Zähler offener, entscheidbarer Vorschläge (VER/ADM); sonst 0. Nur Zähl-Abfrage (status = 'offen'), je Request einmal
+ * (React cache: AppHeader und /geraete teilen das Ergebnis).
+ */
+export const zaehleOffeneGeraetVorschlaege = cache(async (): Promise<number> => {
+  const { sitzung, repo } = await mitRepo();
+  return geraetVorschlagDienste.zaehleOffeneGeraetVorschlaege(sitzung, repo);
+});
+
+/** Nur für src/app/api/geraet-vorschlaege/[id]/foto/route.ts. Sichtbarkeit wie der Vorschlag; sonst null. */
+export async function holeGeraetVorschlagFoto(id: Id): Promise<{ mime: string; dateiname: string; inhalt: Uint8Array } | null> {
+  const sitzung = await leseSitzung();
+  if (!sitzung) return null;
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  return geraetVorschlagDienste.holeGeraetVorschlagFoto(sitzung, await holeRepository(sitzung), id);
 }

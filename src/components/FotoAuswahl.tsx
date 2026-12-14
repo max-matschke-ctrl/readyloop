@@ -32,6 +32,14 @@ interface Props {
   pflicht?: boolean;
   /** Absenden sperren, solange Fotos vorbereitet werden oder die Summe zu groß ist. */
   onSperre?: (gesperrt: boolean) => void;
+  /** Kamera direkt öffnen (`capture="environment"`, `accept="image/*"`); Geräte ohne Unterstützung zeigen die Galerie. */
+  kamera?: boolean;
+  /** Eigener Hinweis statt MANGEL_FOTO_HINWEIS (Mangel-Wortlaut passt nicht überall). */
+  hinweis?: ReactNode;
+  /** Eigene Zeile zu Formaten und Größe. */
+  grenzen?: ReactNode;
+  /** Beschriftung des Knopfs für das erste Foto. */
+  knopfText?: string;
 }
 
 /** id der Zählerzeile; der Absende-Knopf verweist während der Verarbeitung per aria-describedby darauf. */
@@ -55,7 +63,7 @@ function kannVerarbeiten(): boolean {
  * JPEG neu kodiert (entfernt EXIF/GPS, HEIC wo der Browser es kann), alle Ergebnisse stehen per DataTransfer als
  * foto-{n}.jpg wieder im Feld. Der Server prüft und bereinigt trotzdem jedes Foto.
  */
-export function FotoAuswahl({ id, max = MANGEL_FOTO_MAX_JE_MANGEL, state, groesse, label = 'Fotos (optional, bis 3)', pflicht, onSperre }: Props) {
+export function FotoAuswahl({ id, max = MANGEL_FOTO_MAX_JE_MANGEL, state, groesse, label = 'Fotos (optional, bis 3)', pflicht, onSperre, kamera, hinweis, grenzen, knopfText }: Props) {
   const [mitJs, setMitJs] = useState(false);
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [inArbeit, setInArbeit] = useState(0);
@@ -158,10 +166,10 @@ export function FotoAuswahl({ id, max = MANGEL_FOTO_MAX_JE_MANGEL, state, groess
         {label}
       </label>
       <p id={hinweisId} className={halle ? 'text-sm text-ink' : '-mt-0.5 text-xs text-ink'}>
-        {MANGEL_FOTO_HINWEIS}
+        {hinweis ?? MANGEL_FOTO_HINWEIS}
       </p>
       <p id={grenzenId} className="mb-2 text-xs text-steel">
-        JPEG, PNG oder WebP, zusammen höchstens 4 MB.
+        {grenzen ?? 'JPEG, PNG oder WebP, zusammen höchstens 4 MB.'}
       </p>
 
       <div className={mitJs ? 'w-full rounded-feld has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-steel sm:w-fit' : ''}>
@@ -170,8 +178,9 @@ export function FotoAuswahl({ id, max = MANGEL_FOTO_MAX_JE_MANGEL, state, groess
           id={id}
           type="file"
           name="fotos"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
+          accept={kamera ? 'image/*' : 'image/jpeg,image/png,image/webp'}
+          capture={kamera ? 'environment' : undefined}
+          multiple={max > 1}
           required={pflicht && !mitJs ? true : undefined}
           tabIndex={mitJs && voll ? -1 : undefined}
           aria-invalid={hatFehler || undefined}
@@ -182,7 +191,7 @@ export function FotoAuswahl({ id, max = MANGEL_FOTO_MAX_JE_MANGEL, state, groess
         {mitJs && !voll && (
           <label htmlFor={id} className={`btn btn-sekundaer w-full cursor-pointer sm:w-auto ${ziel}`}>
             <Camera aria-hidden="true" size={halle ? 20 : 16} strokeWidth={1.75} />
-            {fotos.length > 0 ? 'Weiteres Foto hinzufügen' : 'Foto hinzufügen'}
+            {fotos.length > 0 ? 'Weiteres Foto hinzufügen' : (knopfText ?? 'Foto hinzufügen')}
           </label>
         )}
       </div>
