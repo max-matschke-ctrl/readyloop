@@ -654,6 +654,10 @@ export function supabaseRepository(
         'ki_aufruf_abschliessen',
       );
     },
+    /** RPC ki_import_aktiv: nur ja/nein, für ADM, VER und MA. */
+    async kiImportAktiv(org) {
+      return pruefe(await client.rpc('ki_import_aktiv', { p_org: org }), 'ki_import_aktiv') === true;
+    },
     async kiAufrufeHeute(org) {
       const n = pruefe(await client.rpc('ki_aufrufe_heute', { p_org: org }), 'ki_aufrufe_heute');
       return typeof n === 'number' ? n : Number(n ?? 0) || 0;

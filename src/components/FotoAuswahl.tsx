@@ -40,6 +40,8 @@ interface Props {
   grenzen?: ReactNode;
   /** Beschriftung des Knopfs für das erste Foto. */
   knopfText?: string;
+  /** Meldet die vorbereiteten (verkleinerten) Fotos, z. B. um das Typenschild auslesen zu lassen. Nur mit JavaScript. */
+  onFotos?: (dateien: File[]) => void;
 }
 
 /** id der Zählerzeile; der Absende-Knopf verweist während der Verarbeitung per aria-describedby darauf. */
@@ -63,7 +65,7 @@ function kannVerarbeiten(): boolean {
  * JPEG neu kodiert (entfernt EXIF/GPS, HEIC wo der Browser es kann), alle Ergebnisse stehen per DataTransfer als
  * foto-{n}.jpg wieder im Feld. Der Server prüft und bereinigt trotzdem jedes Foto.
  */
-export function FotoAuswahl({ id, max = MANGEL_FOTO_MAX_JE_MANGEL, state, groesse, label = 'Fotos (optional, bis 3)', pflicht, onSperre, kamera, hinweis, grenzen, knopfText }: Props) {
+export function FotoAuswahl({ id, max = MANGEL_FOTO_MAX_JE_MANGEL, state, groesse, label = 'Fotos (optional, bis 3)', pflicht, onSperre, kamera, hinweis, grenzen, knopfText, onFotos }: Props) {
   const [mitJs, setMitJs] = useState(false);
   const [fotos, setFotos] = useState<Foto[]>([]);
   const [inArbeit, setInArbeit] = useState(0);
@@ -86,9 +88,17 @@ export function FotoAuswahl({ id, max = MANGEL_FOTO_MAX_JE_MANGEL, state, groess
     feld.files = dt.files;
   }, []);
 
+  const onFotosRef = useRef(onFotos);
+  useEffect(() => {
+    onFotosRef.current = onFotos;
+  });
+
   useEffect(() => {
     fotosRef.current = fotos;
-    if (mitJs) insFeld(fotos);
+    if (mitJs) {
+      insFeld(fotos);
+      onFotosRef.current?.(fotos.map((f, i) => new File([f.blob], fotoDateiname(i + 1), { type: 'image/jpeg' })));
+    }
   }, [fotos, mitJs, insFeld]);
 
   // Objekt-URLs beim Verlassen freigeben.

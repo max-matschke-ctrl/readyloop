@@ -30,6 +30,7 @@ import type {
   IsoDateTime,
   KatalogEintrag,
   KiEinstellung,
+  KiKontingent,
   KiQuelle,
   LaufAusloeser,
   LaufStatus,
@@ -319,11 +320,14 @@ export interface Repository {
     modell: string | null,
     akteur?: { id: Id; name: string },
   ): Promise<KiEinstellung>;
-  /** Atomar (Limit KI_MAX_AUFRUFE_TAG je Organisation und Tag Europe/Berlin); null = Limit erreicht oder KI nicht aktiv.
-   *  Supabase: RPC ki_aufruf_reservieren (heute = app.heute() in der Datenbank; der Parameter dient der Demo). */
-  kiAufrufReservieren(organisationId: Id, quelle: KiQuelle, modell: string, heute: IsoDate): Promise<Id | null>;
+  /** Atomar (Limit KI_MAX_AUFRUFE_TAG je Organisation und Tag Europe/Berlin, darin höchstens KI_MAX_AUFRUFE_MA_TAG für
+   *  das Kontingent 'mitarbeiter'); null = Limit erreicht oder KI nicht aktiv. Supabase: RPC ki_aufruf_reservieren
+   *  (heute = app.heute() und Kontingent aus der Rolle bestimmt die Datenbank; `heute` und `kontingent` dienen der Demo). */
+  kiAufrufReservieren(organisationId: Id, quelle: KiQuelle, modell: string, heute: IsoDate, kontingent: KiKontingent): Promise<Id | null>;
   /** Nur Zeilen im Status 'reserviert' der eigenen Organisation. Supabase: RPC ki_aufruf_abschliessen. */
   kiAufrufAbschliessen(id: Id, status: 'ok' | 'fehler', tokenEin: number | null, tokenAus: number | null): Promise<void>;
+  /** Nur ja/nein, ob die Admin-Einwilligung gilt; auch für Mitarbeiter (Typenschild-Foto). Supabase: RPC ki_import_aktiv. */
+  kiImportAktiv(organisationId: Id): Promise<boolean>;
   /** Supabase: RPC ki_aufrufe_heute. */
   kiAufrufeHeute(organisationId: Id, heute: IsoDate): Promise<number>;
   /** F-61 (b): Anzeigenamen aller Mitgliedschaften (auch inaktive) + Prüfernamen aus Nachweisen. Verlässt den Server nie.

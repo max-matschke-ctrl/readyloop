@@ -1404,6 +1404,21 @@ export interface ImportDateiState extends ActionState {
   zuordnungKonfidenz?: Partial<Record<ImportZielfeld, number>>; // I4b: nur nach KI-Spaltenvorschlag
 }
 
+/** Typenschild-Foto lesen (Gerät vorschlagen / anlegen): genau ein Gerät, nur Stammdaten, nichts gespeichert, keine Frist. */
+export interface TypenschildFelder {
+  bezeichnung: string | null;
+  hersteller: string | null;
+  typ: string | null;
+  seriennummer: string | null;
+  baujahr: number | null;
+}
+
+export interface TypenschildState extends ActionState {
+  felder?: TypenschildFelder;
+  /** true: KI ist nicht eingerichtet oder nicht eingeschaltet; die Felder werden von Hand ausgefüllt (Warnung statt Fehler). */
+  kiAus?: boolean;
+}
+
 export interface ImportVorschauState extends ActionState {
   vorschau?: ImportVorschau;
 }
@@ -1417,6 +1432,10 @@ export type KiQuelle = (typeof KI_QUELLEN)[number];
 
 export const KI_MODELL_STANDARD = 'claude-sonnet-5-5';
 export const KI_MAX_AUFRUFE_TAG = 20;
+/** Teilkontingent der Mitarbeiter-Aufrufe (Typenschild-Foto) innerhalb von KI_MAX_AUFRUFE_TAG; der Rest bleibt dem Büro. */
+export const KI_MAX_AUFRUFE_MA_TAG = 8;
+/** Zählung nach Rollenart, nicht nach Person: 'buero' = ADM/VER, 'mitarbeiter' = MA. */
+export type KiKontingent = 'buero' | 'mitarbeiter';
 export const KI_MAX_AUSGABE_TOKEN = 8_000;
 export const KI_ZEITLIMIT_MS = 45_000; // unter maxDuration 60 s der Import-Seite (Puffer für Lesen, Prüfen, Signieren)
 export const KI_BEISPIELZEILEN = 5;

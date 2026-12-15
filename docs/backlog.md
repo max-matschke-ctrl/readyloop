@@ -6638,3 +6638,8 @@ Keine neuen. NFC-URLs und CSV nutzen `NEXT_PUBLIC_SITE_URL` wie F-24 (ohne Varia
 - Annehmen legt das Gerät in einer Transaktion an (RPC `geraet_vorschlag_annehmen`, Sperre gegen Doppelannahme), Fristen weiter nur über freigegebenen Katalog oder GBU. Ablehnen mit optionalem Grund. Nichts wird gelöscht.
 - Seiten: `/geraete/vorschlagen`, `/geraete/vorschlaege`, `/geraete/vorschlaege/[id]`. Migration `20261209000000_geraet_vorschlag.sql`.
 - Offen: Offline-Puffer für Vorschläge, eigene Ereignistypen, echtes Handy testen.
+
+### 21.1 Typenschild-Foto füllt Felder (Max, 15.12.2026)
+- F-91: In „Gerät vorschlagen“ und „Gerät anlegen“ liest die KI (serverseitig, optional, nur mit Admin-Einwilligung, Gate G-7) bezeichnung/hersteller/typ/seriennummer/baujahr vom Typenschild; Felder werden vorbelegt, Nutzer prüft. Ohne KI: Hinweis, Handeingabe. Nichts wird gespeichert außer dem Zähler.
+- Mitarbeiter-Teilkontingent 8 von 20 Aufrufen je Tag (Migration `20261210000000_ki_typenschild.sql`).
+- Offen (Max): Namensabgleich der KI-Ausgabe entfällt für Mitarbeiter; Einwilligungstext um Mitarbeiter erweitern.

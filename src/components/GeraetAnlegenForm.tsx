@@ -17,6 +17,7 @@ import {
 import { geraetAnlegen, geraetVorschlagAnnehmen } from '@/server/actions';
 import { StufeBadge } from './StufeBadge';
 import { Meldung } from './Meldung';
+import { TypenschildAuslesen } from './TypenschildAuslesen';
 import {
   AbsendenButton,
   ActionMeldung,
@@ -195,6 +196,18 @@ export function GeraetAnlegenForm({ bereiche, gruppen, heute, vorschlag }: Props
     <form action={formAction} onSubmit={onSubmit} noValidate={noValidate} className="max-w-[40rem] space-y-8">
       <Fehleruebersicht state={state} felder={felder} />
       {vorschlag && <input type="hidden" name="vorschlagId" value={vorschlag.id} />}
+
+      {!vorschlag && (
+        <TypenschildAuslesen
+          ziele={{
+            bezeichnung: { id: f('bezeichnung'), label: 'Bezeichnung' },
+            hersteller: { id: f('hersteller'), label: 'Hersteller' },
+            typ: { id: f('typ'), label: 'Typ' },
+            seriennummer: { id: f('seriennummer'), label: 'Seriennummer' },
+            baujahr: { id: f('baujahr'), label: 'Baujahr' },
+          }}
+        />
+      )}
 
       <fieldset>
         <legend className={LEGENDE}>Gerät</legend>

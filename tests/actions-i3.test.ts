@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({
 const revalidiert: string[] = [];
 vi.mock('next/cache', () => ({ revalidatePath: (p: string) => revalidiert.push(p) }));
 
+import { heuteBerlin } from '@/domain/datum';
 import { INITIAL_ACTION_STATE, type DemoRolle } from '@/domain/types';
 import {
   benachrichtigungSetzen,
@@ -183,25 +184,27 @@ describe('benachrichtigungSetzen / mailAbmeldenPerToken', () => {
 });
 
 describe('erinnerungslaufStarten (Vorschau)', () => {
+  // Die Demo-Daten liegen relativ zum Systemdatum; der Lauf daher mit dem heutigen Tag (Europe/Berlin), nicht fest.
+  const LAUF_HEUTE = heuteBerlin();
   it('ADM: Lauf mit Datum (Demo) → Mails in der Vorschau; zweiter Lauf → „Keine neuen Mails (bereits erinnert).“', async () => {
     als('admin');
-    const r = await erinnerungslaufStarten(INITIAL_ACTION_STATE, form({ heute: '2026-11-30' }));
+    const r = await erinnerungslaufStarten(INITIAL_ACTION_STATE, form({ heute: LAUF_HEUTE }));
     expect(r.status).toBe('ok');
     expect(r.meldung).toMatch(/^Lauf ausgeführt: \d+ Mails in der Vorschau\.$/);
     expect(revalidiert).toEqual(['/admin/mails', '/erinnerungen/protokoll']);
     const vorschau = await holeMailVorschau();
     expect(vorschau.mails.length).toBeGreaterThan(0);
     expect(new Set(vorschau.mails.map((m) => m.art))).toEqual(new Set(['frist_digest', 'pruefer_woche', 'ma_hinweis']));
-    expect(await erinnerungslaufStarten(INITIAL_ACTION_STATE, form({ heute: '2026-11-30' }))).toEqual({
+    expect(await erinnerungslaufStarten(INITIAL_ACTION_STATE, form({ heute: LAUF_HEUTE }))).toEqual({
       status: 'ok',
       meldung: 'Keine neuen Mails (bereits erinnert).',
     });
   });
   it('manueller Lauf nur für die Organisation der Sitzung', async () => {
     als('admin');
-    expect((await erinnerungslaufStarten(INITIAL_ACTION_STATE, form({ heute: '2026-11-30' }))).status).toBe('ok');
-    const stand = demoStandVon(demoRepository('2026-11-30'));
-    const heutige = stand.mailVersand.filter((v) => v.laufDatum === '2026-11-30');
+    expect((await erinnerungslaufStarten(INITIAL_ACTION_STATE, form({ heute: LAUF_HEUTE }))).status).toBe('ok');
+    const stand = demoStandVon(demoRepository(LAUF_HEUTE));
+    const heutige = stand.mailVersand.filter((v) => v.laufDatum === LAUF_HEUTE);
     expect(heutige.length).toBeGreaterThan(0);
     expect(heutige.every((v) => v.organisationId === DEMO_ORG_ID)).toBe(true);
     expect((await holeMailVorschau()).mails.every((m) => m.organisationId === DEMO_ORG_ID)).toBe(true);

@@ -18,6 +18,7 @@ import { can } from '@/domain/rechte';
 import {
   KI_BILD_MAX_BYTES,
   KI_GRUPPE_SCHWELLE,
+  KI_MAX_AUFRUFE_MA_TAG,
   KI_MAX_AUFRUFE_TAG,
   KI_PDF_MAX_BYTES,
   KI_QUELLEN,
@@ -33,9 +34,11 @@ import {
   type KiAusgabe,
   type KiEingabe,
   type KiGeraetVorschlag,
+  type KiKontingent,
   type KiKatalogGruppe,
   type KiQuelle,
   type KiStatus,
+  type TypenschildState,
   type Sitzung,
 } from '@/domain/types';
 import { listeGeraetegruppen } from './dienste';
@@ -111,7 +114,8 @@ async function kiZugang(sitzung: Sitzung, repo: Repository): Promise<ImportDatei
 
 type Aufruf<T> = { ok: true; wert: T } | { ok: false; state: ImportDateiState };
 
-/** F-63: reservieren (null → Limit, kein Aufruf), Adapter, Prüfung, abschließen – auch bei Fehlern (zählt fürs Limit). */
+/** F-63: reservieren (null → Limit, kein Aufruf), Adapter, Prüfung, abschließen – auch bei Fehlern (zählt fürs Limit).
+ *  `kontingent`/`limitMeldung`: Mitarbeiter-Aufrufe zählen in ihr Teilkontingent (KI_MAX_AUFRUFE_MA_TAG). */
 async function rufeKi<T>(
   repo: Repository,
   adapter: KiAdapter,
@@ -120,9 +124,10 @@ async function rufeKi<T>(
   heute: IsoDate,
   eingabe: KiEingabe,
   pruefe: (roh: unknown) => { ok: true; wert: T } | { ok: false },
+  { kontingent, limitMeldung }: { kontingent: KiKontingent; limitMeldung: string } = { kontingent: 'buero', limitMeldung: KI_MELDUNG.limit },
 ): Promise<Aufruf<T>> {
-  const id = await repo.kiAufrufReservieren(org, quelle, adapter.modell, heute);
-  if (id === null) return { ok: false, state: { status: 'fehler', meldung: KI_MELDUNG.limit } };
+  const id = await repo.kiAufrufReservieren(org, quelle, adapter.modell, heute, kontingent);
+  if (id === null) return { ok: false, state: { status: 'fehler', meldung: limitMeldung } };
   let status: 'ok' | 'fehler' = 'fehler';
   let tokenEin: number | null = null;
   let tokenAus: number | null = null;
@@ -320,5 +325,71 @@ export async function kiDokumentLesen(
     meldung: quelle === 'pdf' ? `${gelesen} ${bereinigungsText(bereinigung)}` : gelesen,
     tabelle,
     zuordnung: kiZuordnungFuerTabelle(tabelle),
+  };
+}
+
+export const TYPENSCHILD_MELDUNG = {
+  aus: 'Automatisches Ausfüllen ist nicht eingeschaltet. Bitte Felder von Hand ausfüllen.',
+  keinRecht: 'Keine Berechtigung für diese Aktion.',
+  nichtsGelesen: 'Auf dem Foto war kein Typenschild lesbar. Bitte Felder von Hand ausfüllen.',
+  gelesen: 'Aus dem Foto ausgefüllt. Bitte jedes Feld prüfen.',
+  limit: 'Für heute sind keine Foto-Auslesungen mehr frei. Bitte die Felder von Hand ausfüllen; morgen geht es wieder.',
+  limitMitarbeiter: `Das Tageskontingent für Typenschild-Fotos von Mitarbeitern (${KI_MAX_AUFRUFE_MA_TAG} je Tag) ist erreicht. Bitte die Felder von Hand ausfüllen; morgen geht es wieder.`,
+} as const;
+
+/**
+ * Typenschild-Foto → genau ein Gerät (bezeichnung, hersteller, typ, seriennummer, baujahr). Recht: geraet.vorschlagen
+ * ODER geraet.anlegen (Mitarbeiter haben geraet.importieren nicht; es wird nichts importiert oder gespeichert).
+ * Keine Frist, kein Prüfdatum. Ohne Adapter oder ohne Admin-Einwilligung: kiAus (Handmeldung, kein Aufruf, kein Zähler).
+ * Namensentfernung: das Bild enthält nur das Typenschild (Bestätigung Pflicht); bekannte Namen filtern die Ausgabe,
+ * für Rollen ohne Zugriff auf die Namensliste (Mitarbeiter) entfällt nur diese Ausgabeprüfung.
+ */
+export async function typenschildLesen(
+  sitzung: Sitzung,
+  repo: Repository,
+  adapter: KiAdapter | null,
+  datei: Pick<HochgeladeneDatei, 'inhalt'>,
+  keineNamenBestaetigt: boolean,
+  heute: IsoDate,
+): Promise<TypenschildState> {
+  if (!can(sitzung.rolle, 'geraet.vorschlagen') && !can(sitzung.rolle, 'geraet.anlegen')) {
+    return { status: 'fehler', meldung: TYPENSCHILD_MELDUNG.keinRecht };
+  }
+  const org = sitzung.organisation.id;
+  if (adapter === null || !(await repo.kiImportAktiv(org))) return { status: 'fehler', meldung: TYPENSCHILD_MELDUNG.aus, kiAus: true };
+
+  const inhalt = datei.inhalt;
+  const mime = bildTyp(inhalt);
+  if (mime === null) return feldfehler('datei', KI_MELDUNG.falscherTyp);
+  if (inhalt.byteLength > KI_BILD_MAX_BYTES) return feldfehler('datei', KI_MELDUNG.fotoZuGross);
+  if (!keineNamenBestaetigt) return feldfehler('keineNamenBestaetigt', KI_MELDUNG.fotoBestaetigen);
+
+  const namen = can(sitzung.rolle, 'geraet.importieren') ? await repo.bekannteNamen(org) : [];
+  const gruppen = await kiGruppen(repo);
+  // Kontingent nach Rollenart (keine Person); die Datenbank bestimmt es unabhängig davon selbst aus der Rolle.
+  const kontingent: KiKontingent = sitzung.rolle === 'admin' || sitzung.rolle === 'verantwortlicher' ? 'buero' : 'mitarbeiter';
+  const limitMeldung = kontingent === 'mitarbeiter' ? TYPENSCHILD_MELDUNG.limitMitarbeiter : TYPENSCHILD_MELDUNG.limit;
+  const ergebnis = await rufeKi<KiGeraetVorschlag[]>(
+    repo,
+    adapter,
+    org,
+    'bild',
+    heute,
+    { art: 'bild', daten: inhalt, mime, gruppen },
+    (roh) => {
+      const p = pruefeKiAusgabe(roh, { art: 'bild', gruppen, quelltext: null, bekannteNamen: namen, heute, spaltenAnzahl: 0 });
+      return p.ok && p.ausgabe.art === 'geraete' ? { ok: true, wert: p.ausgabe.geraete } : { ok: false };
+    },
+    { kontingent, limitMeldung },
+  );
+  if (!ergebnis.ok) return ergebnis.state;
+  const g = ergebnis.wert[0];
+  if (!g || (g.bezeichnung === null && g.hersteller === null && g.typ === null && g.seriennummer === null && g.baujahr === null)) {
+    return { status: 'fehler', meldung: TYPENSCHILD_MELDUNG.nichtsGelesen };
+  }
+  return {
+    status: 'ok',
+    meldung: TYPENSCHILD_MELDUNG.gelesen,
+    felder: { bezeichnung: g.bezeichnung, hersteller: g.hersteller, typ: g.typ, seriennummer: g.seriennummer, baujahr: g.baujahr },
   };
 }

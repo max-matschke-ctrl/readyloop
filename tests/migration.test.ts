@@ -377,7 +377,7 @@ describe('Migration Inkrement I3M', () => {
     expect(new Set(versionen).size).toBe(versionen.length);
     // I4 (§16.0.1): Zeitstempel fest; neue Migrationen nur danach (BE-46, BE-50, …; I5: BE-65)
     expect(versionen.indexOf('20261203000000')).toBeGreaterThanOrEqual(0);
-    expect(versionen.filter((v) => v > '20261203000000').every((v) => ['20261204000000', '20261205000000', '20261206000000', '20261207000000', '20261208000000', '20261209000000'].includes(v))).toBe(true);
+    expect(versionen.filter((v) => v > '20261203000000').every((v) => ['20261204000000', '20261205000000', '20261206000000', '20261207000000', '20261208000000', '20261209000000', '20261210000000'].includes(v))).toBe(true);
   });
 
   it('neue Tabellen geraet_token und uebernahme mit RLS und organisation_id', () => {

@@ -26,6 +26,7 @@ import type {
   IsoDateTime,
   KatalogEintrag,
   KiEinstellung,
+  KiKontingent,
   KiQuelle,
   AbbestellbareMailArt,
   MailVersand,
@@ -96,6 +97,8 @@ export interface DemoKiAufruf {
   quelle: KiQuelle;
   modell: string;
   status: 'reserviert' | 'ok' | 'fehler' | 'abgelehnt';
+  /** Rollenart, keine Person (wie Spalte ki_aufruf.kontingent); fehlt = 'buero'. */
+  kontingent?: KiKontingent;
   tokenEin: number | null;
   tokenAus: number | null;
 }

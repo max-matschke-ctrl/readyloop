@@ -10,6 +10,7 @@ import {
   DOKUMENT_MAX_JE_GERAET,
   MANGEL_FOTO_MAX_JE_MANGEL,
   IMPORT_MAX_ZEILEN,
+  KI_MAX_AUFRUFE_MA_TAG,
   KI_MAX_AUFRUFE_TAG,
   PROTOKOLL_PRO_SEITE,
   VERSAND_PROBLEME,
@@ -26,6 +27,7 @@ import {
   type Id,
   type IsoDate,
   type KiEinstellung,
+  type KiKontingent,
   type KiQuelle,
   type Mangel,
   type MangelFoto,
@@ -666,15 +668,18 @@ export class DemoRepository implements Repository {
     return kopie(neu);
   }
 
-  /** Wie RPC ki_aufruf_reservieren: nur mit aktiver Einstellung; ≥ KI_MAX_AUFRUFE_TAG nicht abgelehnte Aufrufe am Tag → null
-   *  (abgelehnter Versuch wird ohne Personenbezug gezählt). Synchron, daher ohne Wettlauf. */
-  async kiAufrufReservieren(organisationId: Id, quelle: KiQuelle, modell: string, heute: IsoDate): Promise<Id | null> {
+  /** Wie RPC ki_aufruf_reservieren: nur mit aktiver Einstellung; ≥ KI_MAX_AUFRUFE_TAG nicht abgelehnte Aufrufe am Tag → null,
+   *  im Kontingent 'mitarbeiter' schon ab KI_MAX_AUFRUFE_MA_TAG (abgelehnter Versuch wird ohne Personenbezug gezählt).
+   *  Synchron, daher ohne Wettlauf. */
+  async kiAufrufReservieren(organisationId: Id, quelle: KiQuelle, modell: string, heute: IsoDate, kontingent: KiKontingent): Promise<Id | null> {
     const einstellung = this.stand.kiEinstellungen.find((x) => x.organisationId === organisationId);
     if (!einstellung?.aktiv) return null;
-    const anzahl = this.stand.kiAufrufe.filter((a) => a.organisationId === organisationId && a.datum === heute && a.status !== 'abgelehnt').length;
+    const zaehlend = this.stand.kiAufrufe.filter((a) => a.organisationId === organisationId && a.datum === heute && a.status !== 'abgelehnt');
+    const anzahlMa = zaehlend.filter((a) => a.kontingent === 'mitarbeiter').length;
     const id = randomUUID();
-    const status = anzahl >= KI_MAX_AUFRUFE_TAG ? 'abgelehnt' : 'reserviert';
-    this.stand.kiAufrufe.push({ id, organisationId, zeitpunkt: new Date().toISOString(), datum: heute, quelle, modell, status, tokenEin: null, tokenAus: null });
+    const voll = zaehlend.length >= KI_MAX_AUFRUFE_TAG || (kontingent === 'mitarbeiter' && anzahlMa >= KI_MAX_AUFRUFE_MA_TAG);
+    const status = voll ? 'abgelehnt' : 'reserviert';
+    this.stand.kiAufrufe.push({ id, organisationId, zeitpunkt: new Date().toISOString(), datum: heute, quelle, modell, status, kontingent, tokenEin: null, tokenAus: null });
     return status === 'abgelehnt' ? null : id;
   }
 
@@ -684,6 +689,10 @@ export class DemoRepository implements Repository {
     a.status = status;
     a.tokenEin = tokenEin;
     a.tokenAus = tokenAus;
+  }
+
+  async kiImportAktiv(organisationId: Id): Promise<boolean> {
+    return (await this.holeKiEinstellung(organisationId)).aktiv;
   }
 
   async kiAufrufeHeute(organisationId: Id, heute: IsoDate): Promise<number> {

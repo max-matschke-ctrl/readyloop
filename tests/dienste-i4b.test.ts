@@ -261,7 +261,7 @@ describe('Tageslimit (F-63, US-54)', () => {
     expect((await holeKiStatus(s, repo, HEUTE))!.aufrufeHeute).toBe(20);
 
     await repo.speichereKiEinstellung(DEMO_ORG2_ID, true, 1, FAKE_MODELL);
-    expect(await repo.kiAufrufReservieren(DEMO_ORG2_ID, 'tabelle', FAKE_MODELL, HEUTE)).not.toBeNull();
+    expect(await repo.kiAufrufReservieren(DEMO_ORG2_ID, 'tabelle', FAKE_MODELL, HEUTE, 'buero')).not.toBeNull();
     expect((await kiSpaltenVorschlagen(s, repo, ki, e, '2026-12-02')).status).toBe('ok');
     expect(ki.aufrufe()).toBe(21);
   });

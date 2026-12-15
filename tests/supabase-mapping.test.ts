@@ -352,7 +352,7 @@ describe('Mapping und Repository I4b (BE-41)', () => {
       optionen: { onConflict: 'organisation_id' },
     });
     expect(JSON.stringify(aufrufe[1]!.werte)).not.toMatch(/geaendert/);
-    expect(await repo.kiAufrufReservieren(ORG, 'pdf', 'm', '2026-12-01')).toBeNull();
+    expect(await repo.kiAufrufReservieren(ORG, 'pdf', 'm', '2026-12-01', 'buero')).toBeNull();
     expect(aufrufe[2]).toMatchObject({ art: 'rpc', name: 'ki_aufruf_reservieren', args: { p_org: ORG, p_quelle: 'pdf', p_modell: 'm' } });
     await repo.kiAufrufAbschliessen('k1', 'ok', 10, 2);
     expect(aufrufe[3]).toMatchObject({ name: 'ki_aufruf_abschliessen', args: { p_id: 'k1', p_status: 'ok', p_token_ein: 10, p_token_aus: 2 } });

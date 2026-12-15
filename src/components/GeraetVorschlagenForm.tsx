@@ -14,6 +14,7 @@ import {
 } from './formular';
 import { FotoAuswahl, fotoStandId } from './FotoAuswahl';
 import { Meldung } from './Meldung';
+import { TypenschildAuslesen } from './TypenschildAuslesen';
 
 interface Props {
   bereiche: Bereich[];
@@ -38,6 +39,7 @@ export function GeraetVorschlagenForm({ bereiche, zurueck, zurueckLabel }: Props
 function Formular({ bereiche, zurueck, zurueckLabel, nochmal }: Props & { nochmal: () => void }) {
   const { state, formAction, pending, onSubmit, noValidate } = useGeprueftesFormular(geraetVorschlagen);
   const [fotoSperre, setFotoSperre] = useState(false);
+  const [foto, setFoto] = useState<File | null>(null);
   const erfolgRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const erfolg = state.status === 'ok';
@@ -131,6 +133,18 @@ function Formular({ bereiche, zurueck, zurueckLabel, nochmal }: Props & { nochma
         grenzen="Die Kamera öffnet sich direkt. Wenn nicht, wählen Sie das Foto aus der Galerie. Höchstens 4 MB."
         state={state}
         onSperre={setFotoSperre}
+        onFotos={(d) => setFoto(d[0] ?? null)}
+      />
+
+      {/* Ohne JavaScript gibt es keine Vorbereitung des Fotos; dann bleibt das Formular wie bisher (von Hand ausfüllen). */}
+      <TypenschildAuslesen
+        foto={foto}
+        ziele={{
+          bezeichnung: { id: 'vorschlag-bezeichnung', label: 'Bezeichnung' },
+          hersteller: { id: 'vorschlag-hersteller', label: 'Hersteller' },
+          typ: { id: 'vorschlag-typ', label: 'Typ' },
+          seriennummer: { id: 'vorschlag-seriennummer', label: 'Seriennummer' },
+        }}
       />
 
       <Meldung art="hinweis" live={false} className="text-base!">

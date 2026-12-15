@@ -65,6 +65,7 @@ import {
   type Aktion,
   type ActionState,
   type ImportDateiState,
+  type TypenschildState,
   type ImportVorschauState,
   type Sitzung,
 } from '@/domain/types';
@@ -965,6 +966,31 @@ export async function kiDokumentLesen(prev: ImportDateiState, formData: FormData
       heute(),
     ),
   );
+}
+
+/** geraet.vorschlagen ODER geraet.anlegen. Felder datei (Foto ≤ KI_BILD_MAX_BYTES), keineNamenBestaetigt (Pflicht).
+ *  Erfolg: { status: 'ok', felder } mit genau einem Gerät, nichts gespeichert, keine Frist. KI aus/nicht eingerichtet:
+ *  { status: 'fehler', kiAus: true, meldung: „Automatisches Ausfüllen ist nicht eingeschaltet. …“ }. */
+export async function typenschildLesen(prev: TypenschildState, formData: FormData): Promise<TypenschildState> {
+  void prev;
+  const sitzung = await leseSitzung();
+  if (!sitzung) redirect('/login');
+  if (!can(sitzung.rolle, 'geraet.vorschlagen') && !can(sitzung.rolle, 'geraet.anlegen')) return KEIN_RECHT;
+  const optionen = kiDokumentSchema.safeParse(felder(formData, ['keineNamenBestaetigt']));
+  if (!optionen.success) return validierungsfehler(optionen.error);
+  const datei = formData.get('datei');
+  if (!(datei instanceof File) || datei.size === 0) return { status: 'fehler', meldung: KI_DATEI_FEHLT, feldfehler: { datei: [KI_DATEI_FEHLT] } };
+  if (datei.size > KI_BILD_MAX_BYTES) return { status: 'fehler', meldung: KI_DATEI_ZU_GROSS, feldfehler: { datei: [KI_DATEI_ZU_GROSS] } };
+  return importSicher('typenschildLesen', async () =>
+    kiDienste.typenschildLesen(
+      sitzung,
+      await holeRepository(sitzung),
+      holeKiAdapter(),
+      { inhalt: new Uint8Array(await datei.arrayBuffer()) },
+      optionen.data.keineNamenBestaetigt,
+      heute(),
+    ),
+  ) as Promise<TypenschildState>;
 }
 
 // ---------------------------------------------------------------------------
